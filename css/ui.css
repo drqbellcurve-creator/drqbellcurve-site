@@ -1,0 +1,29 @@
+/* Hover and current-page states. Colors only — no sizes or positions change. */
+
+/* every link, including the hotglue boxes inside it */
+a, a * { cursor: pointer; }
+
+/* menu items (main menu, sub-menus, Image/Video tabs) and the red Contact buttons */
+.menu-item { transition: background-color .12s ease, color .12s ease; }
+a:hover .menu-item,
+a:focus-visible .menu-item {
+  background-color: rgb(255, 240, 31) !important;  /* the site's yellow sticker */
+  color: rgb(242, 32, 15) !important;
+}
+a:focus-visible { outline: none; }
+
+/* the ZIP logo on the Vault page: yellow sticker only while it's hovered, to show it's a link */
+.zip-link { transition: background-color .12s ease; }
+a:hover .zip-link,
+a:focus-visible .zip-link { background-color: rgb(255, 240, 31) !important; }
+/* same sticker in the site blue (front-page announcements box) */
+a:hover .zip-link-blue,
+a:focus-visible .zip-link-blue { background-color: rgb(0, 10, 168) !important; }
+
+/* picture frames that are links (gallery): the red frame turns yellow while hovered */
+.frame-link { transition: border-color .12s ease; }
+a:hover .frame-link,
+a:focus-visible .frame-link { border-color: rgb(255, 240, 31) !important; }
+
+/* the menu item for the page you're on */
+.menu-item.is-current { background-color: rgb(242, 32, 15) !important; }
