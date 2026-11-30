@@ -124,6 +124,9 @@
       var best = null;
       live.forEach(function (c) {
         if (c === u || !c.decorated || c.kind === 'bar' || c.kind === 'media' || area(c) <= area(u)) return;
+        // an empty box with no border is a plain patch of colour (YQ-YQs has one covering its desktop copyright),
+        // never a frame around other things
+        if (c.kind === 'box' && !hasBorder(c.main.style)) return;
         if (within(u, c) && (!best || area(c) < area(best))) best = c;
       });
       u.parent = best;
@@ -256,6 +259,10 @@
     if (!u.decorated) ['Top', 'Right', 'Bottom', 'Left'].forEach(function (s) {
       if (px(st['padding' + s]) > 10) st['padding' + s] = '10px';
     });
+    // the X in the page's top-left corner sits right at the screen's left edge
+    if (!u.parent && u.x < 100 && u.y < 80 && u.r - u.x < 200 && u.el.tagName === 'A') {
+      st.paddingLeft = '0px'; st.marginLeft = '-6px';
+    }
     if (u.text) scaleFont(o);
     // the copyright line always stays on one line; fitLines() sizes its font to the screen
     if (/^\s*©/.test(o.textContent)) o.classList.add('m-oneline');
@@ -305,7 +312,9 @@
     var rows = [];
     groups.forEach(function (u) {
       var row = rows[rows.length - 1];
-      var fits = row && u.kind !== 'bar' && row[0].kind !== 'bar' && Math.abs(u.y - row[0].y) <= 25 &&
+      // things at the page's far left edge (the X in the top corner) keep a row of their own, on the left
+      var edge = function (v) { return v.x < 100 && v.r - v.x < 200; };
+      var fits = row && u.kind !== 'bar' && row[0].kind !== 'bar' && !edge(u) && !row.some(edge) && Math.abs(u.y - row[0].y) <= 25 &&
         row.every(function (v) { return hOverlap(u, v) <= 4; });
       if (fits) row.push(u); else rows.push([u]);
     });
@@ -355,6 +364,18 @@
   // even out a picture's frame and trim any strip that is hidden on desktop
   function fixFrame(u) {
     var o = u.main, st = o.style;
+    // a page can ask for a zoomed-in crop on phones: data-m-crop="x y w h" in the picture's desktop pixels
+    var crop = (o.getAttribute('data-m-crop') || '').trim().split(/\s+/).map(Number);
+    if (crop.length === 4 && crop.every(function (n) { return n >= 0; })) {
+      var pic = o.querySelector('img, video');
+      if (pic) {
+        var ps = pic.style;
+        ps.position = 'absolute'; ps.left = -crop[0] + 'px'; ps.top = -crop[1] + 'px';
+        ps.width = px(st.width) + 'px'; ps.height = px(st.height) + 'px'; ps.maxWidth = 'none';
+        st.width = crop[2] + 'px'; st.height = crop[3] + 'px'; st.overflow = 'hidden';
+      }
+      return;
+    }
       // a frame much thicker on one side (the opening GIF's, whose extra width is hidden by a strip on
       // desktop) would push the picture off-centre: give both sides the thinner width
       // and frames a few pixels thicker on one side look lopsided on a phone: make the two sides match
@@ -392,6 +413,7 @@
   // shrink grouped boxes to the width they have, and one-line texts to fit across
   function fitIslands() {
     fitLines();
+    fitFill();
     fitGroups();
   }
   // the copyright line: the biggest font (up to its normal size) that still fits on two lines
@@ -409,6 +431,33 @@
       el.style.fontSize = Math.floor(lo * 4) / 4 + 'px';
     });
   }
+  // texts marked data-m-fill (YQ-YQs' spec line): as big as possible without adding a line, every line
+  // stretched edge to edge, so the text fills its box across
+  function fitFill() {
+    [].slice.call(document.querySelectorAll('[data-m-fill]')).forEach(function (el) {
+      if (!el.dataset.fs) {
+        el.dataset.fs = px(el.style.fontSize) || 16;
+        // a list of items ending in "//" is set two to a line
+        var items = el.textContent.trim().split(/\/\/\s*/).filter(Boolean);
+        if (items.length > 2) {
+          var html = [];
+          for (var i = 0; i < items.length; i += 2) html.push(items.slice(i, i + 2).map(function (t) { return esc(t) + '//'; }).join(' '));
+          el.innerHTML = html.join('<br>');
+        }
+        el.style.whiteSpace = 'nowrap'; el.style.textAlign = 'justify'; el.style.textAlignLast = 'justify';
+        el.style.lineHeight = '1.3em';
+      }
+      // the biggest font at which the longest line still fits across
+      var lo = 8, hi = 44;
+      while (hi - lo > 0.25) {
+        var mid = (lo + hi) / 2;
+        el.style.fontSize = mid + 'px';
+        if (el.scrollWidth <= el.clientWidth) lo = mid; else hi = mid;
+      }
+      el.style.fontSize = Math.floor(lo * 4) / 4 + 'px';
+    });
+  }
+  function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
   function fitGroups() {
     [].slice.call(document.querySelectorAll('.m-isle')).forEach(function (el) {
       el.style.zoom = 1;
