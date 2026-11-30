@@ -84,5 +84,5 @@ html.m .zipm-crt.zipm-drawn, html.m .zipm-crt.zipm-drawn * { color: transparent 
 html.m .zipm-crt.zipm-drawn img { opacity: 0; }/* video frames are shrunk with a transform (see picIsland in js/mobile.js); the holder takes the shrunk size */
 html.m .m-scaler { position: relative; margin: 0 auto; }
 html.m .m-isle.m-tf { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; }
-/* the front page's About box: its text sits 10px higher (the box keeps its size) */
-html.m [id="Welcome.head.173472888726"] { padding-top: 2px !important; padding-bottom: 22px !important; }
+/* the front page's About box: its text sits 5px higher than the default (the box keeps its size) */
+html.m [id="Welcome.head.173472888726"] { padding-top: 7px !important; padding-bottom: 17px !important; }
