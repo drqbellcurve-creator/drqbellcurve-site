@@ -105,7 +105,8 @@
       u.media = !!el.querySelector('img, video, canvas, iframe, svg');
       u.text = !!el.textContent.trim();
       var st = u.main.style;
-      u.decorated = objs.length === 1 && (!isClear(st.backgroundColor) || hasBorder(st));
+      u.origBL = st.borderLeftWidth; u.origBT = st.borderTopWidth;
+      u.decorated =objs.length === 1 && (!isClear(st.backgroundColor) || hasBorder(st));
       u.island = objs.length > 1;
       if (!u.media && !u.text) {
         if (!u.decorated) u.kind = 'hide';
@@ -262,6 +263,13 @@
     var media = list.filter(function (u) { return u.kind === 'media'; });
     var groups = [];
     list.forEach(function (u) {
+      // a small picture laid on top of a bigger one (HQ's logo in the corner of the mountain photo) stays on it,
+      // at the same spot, scaled with it
+      if (u.kind === 'media' && !u.kids.length) {
+        var under = null;
+        media.forEach(function (m) { if (m !== u && area(m) > 2 * area(u) && inside(u, m, 4) && (!under || area(m) < area(under))) under = m; });
+        if (under) { (under.badges = under.badges || []).push(u); return; }
+      }
       if (u.kind === 'text' && !u.kids.length) {
         var tw = u.r - u.x, host = null, where = 'after';
         media.forEach(function (m) {
@@ -321,6 +329,7 @@
           });
         }
         rowEl.appendChild(node);
+        if (u.badges) u.badges.forEach(function (b) { pinOnto(b, u); });
         if (u.kids.length) layout(u.main, u.kids);
       });
       parentEl.appendChild(rowEl);
@@ -328,6 +337,21 @@
     // anything left over (scripts, hidden spacers) stays where it was, after the rows
   }
   function byY(a, b) { return a.y - b.y; }
+  // place picture b on top of picture m, at the same spot as on desktop, sized in proportion to m
+  function pinOnto(b, m) {
+    var ms = m.main.style, bd = hasBorder(ms);
+    // m's picture area on desktop (its borders may have been evened out since, so use the original box)
+    var cx = m.x + (bd ? px(m.origBL) : 0), cy = m.y + (bd ? px(m.origBT) : 0);
+    var cw = px(ms.width), ch = px(ms.height);
+    if (!cw || !ch) return;
+    var o = b.main, os = o.style;
+    m.main.appendChild(b.el);
+    o.classList.remove('m-flow', 'm-media');
+    os.position = 'absolute'; os.margin = '0'; os.maxWidth = 'none'; os.aspectRatio = '';
+    os.left = ((b.x - cx) / cw * 100) + '%'; os.top = ((b.y - cy) / ch * 100) + '%';
+    os.width = ((b.r - b.x) / cw * 100) + '%'; os.height = ((b.b - b.y) / ch * 100) + '%';
+    os.zIndex = 5;
+  }
   // a box of menu tabs: only short texts, at least one a link (the current page's tab often isn't one)
   function isMenu(u) {
     return u.kids.length > 0 && u.kids.every(function (k) { return k.kind === 'text'; }) &&
