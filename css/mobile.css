@@ -42,5 +42,5 @@ html.m .menu-item { padding: 3px 8px; }
 /* several boxes behind one link keep their arrangement; the script shrinks the group to fit */
 html.m .m-isle { display: block; position: relative; margin: 0 auto; }
 
-/* the copyright line: one line, font sized by the script to fit the screen */
-html.m .m-oneline { white-space: nowrap !important; overflow: hidden; text-overflow: clip; }
+/* the copyright line: at most two lines, evenly split; the script sizes its font to fit */
+html.m .m-oneline { line-height: 1.15em !important; text-wrap: balance; }

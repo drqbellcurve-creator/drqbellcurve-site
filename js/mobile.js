@@ -363,14 +363,19 @@
     fitLines();
     fitGroups();
   }
+  // the copyright line: the biggest font (up to its normal size) that still fits on two lines
   function fitLines() {
     [].slice.call(document.querySelectorAll('.m-oneline')).forEach(function (el) {
       if (!el.dataset.fs) el.dataset.fs = px(el.style.fontSize) || px(getComputedStyle(el).fontSize) || 16;
-      var base = +el.dataset.fs;
-      el.style.fontSize = base + 'px';
-      var avail = el.clientWidth - px(getComputedStyle(el).paddingLeft) - px(getComputedStyle(el).paddingRight);
-      var need = el.scrollWidth - px(getComputedStyle(el).paddingLeft) - px(getComputedStyle(el).paddingRight);
-      if (need > avail && avail > 0) el.style.fontSize = Math.max(6, Math.floor(base * avail / need * 10) / 10 - 0.2) + 'px';
+      var lo = 6, hi = +el.dataset.fs;
+      function lines(fs) {
+        el.style.fontSize = fs + 'px';
+        var cs = getComputedStyle(el), h = el.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
+        return Math.round(h / (px(cs.lineHeight) || fs * 1.15));
+      }
+      if (lines(hi) <= 2) return;
+      while (hi - lo > 0.25) { var mid = (lo + hi) / 2; if (lines(mid) <= 2) lo = mid; else hi = mid; }
+      el.style.fontSize = Math.floor(lo * 4) / 4 + 'px';
     });
   }
   function fitGroups() {
