@@ -102,7 +102,8 @@
         kids: [], parent: null
       };
       objs.forEach(function (o) { if (o.classList.contains('text')) trimBreaks(o); });
-      u.media = !!el.querySelector('img, video, canvas, iframe, svg');
+      // (a box marked data-m-flow holds a page of its own, like the ZIP page's phone panel: never a picture)
+      u.media = !!el.querySelector('img, video, canvas, iframe, svg') && !el.querySelector('[data-m-flow]');
       u.text = !!el.textContent.trim();
       var st = u.main.style;
       u.origCss = st.cssText; u.origClass = u.main.className;

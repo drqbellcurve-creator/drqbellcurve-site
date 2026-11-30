@@ -44,3 +44,16 @@ html.m .m-isle { display: block; position: relative; margin: 0 auto; }
 
 /* the copyright line: at most two lines, evenly split; the script sizes its font to fit */
 html.m .m-oneline { line-height: 1.15em !important; text-wrap: balance; }
+
+/* the ZIP page on phones: where to play, the live leaderboards and the character (built by js/zip-game.js) */
+html.m .zipm { color: rgb(255, 229, 41); font-family: Georgia, serif; font-weight: bold; text-align: center; padding: 4px 2px 0; }
+html.m .zipm-visit { font-size: 20px; line-height: 1.35; margin: 4px 0 18px; }
+html.m .zipm-logo { height: 1.7em; width: auto; vertical-align: middle; margin-left: 4px; }
+html.m .zipm h3 { font-size: 19px; margin: 14px 0 6px; letter-spacing: .02em; }
+html.m .zipm-list { list-style: none; margin: 0 auto; padding: 0; max-width: 320px; font-size: 17px; text-align: left; }
+html.m .zipm-list li { display: flex; gap: 8px; padding: 3px 4px; border-bottom: 1px solid rgba(255, 229, 41, .18); }
+html.m .zipm-rank { width: 2.1em; text-align: right; flex: none; }
+html.m .zipm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.m .zipm-score { flex: none; }
+html.m .zipm-note { font-size: 15px; margin: 8px 0 0; min-height: 0; }
+html.m .zipm-char { display: block; width: 46%; max-width: 190px; height: auto; margin: 14px auto 0; }

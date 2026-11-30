@@ -42,6 +42,51 @@ var LB_URL = 'https://zip-leaderboard.tyler-vno.workers.dev/scores';
 var NAME_KEY = 'zipName', NAME_MAX = 12, NAME_OK = /^[A-Za-z0-9 ._!?-]$/;
 var NAME_CYCLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
 
+/* ---------- phones ---------- */
+// ZIP needs arrow keys, so on the phone layout (js/mobile.js marks the page html.m) the game doesn't start:
+// the game box shows where to play it, the live leaderboards (all-time on top) and the character instead.
+if (document.documentElement.classList.contains('m')) { phoneBoards(); return; }
+function phoneBoards() {
+  var box = document.getElementById('zip-game');
+  box = box && box.parentNode;
+  if (!box) return;
+  box.innerHTML =
+    '<div class="zipm" data-m-flow>' +
+      '<p class="zipm-visit">Visit the Dr. Q Bellcurve site on your desktop to play ' +
+        '<img class="zipm-logo" src="assets/vault.head.176602290483.png" alt="ZIP"></p>' +
+      '<h3>ALL-TIME TOP 10</h3><ol class="zipm-list" data-n="10" data-board="all"></ol>' +
+      '<h3>TODAY\'S TOP 5</h3><ol class="zipm-list" data-n="5" data-board="today"></ol>' +
+      '<p class="zipm-note"></p>' +
+      '<img class="zipm-char" src="assets/zip-character-cutout.png" alt="">' +
+    '</div>';
+  var note = box.querySelector('.zipm-note');
+  function fill(data) {
+    [].forEach.call(box.querySelectorAll('.zipm-list'), function (ol) {
+      var rows = (data && data[ol.getAttribute('data-board')]) || [], n = +ol.getAttribute('data-n');
+      ol.innerHTML = '';
+      for (var i = 0; i < n; i++) {
+        var li = document.createElement('li'), r = rows[i];
+        var a = document.createElement('span'), b = document.createElement('span'), c = document.createElement('span');
+        a.className = 'zipm-rank'; b.className = 'zipm-name'; c.className = 'zipm-score';
+        a.textContent = (i + 1) + '.';
+        b.textContent = r ? r.name : '—';
+        c.textContent = r ? String(r.score).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
+        li.appendChild(a); li.appendChild(b); li.appendChild(c);
+        ol.appendChild(li);
+      }
+    });
+  }
+  function load() {
+    if (!window.fetch) { note.textContent = 'Leaderboard offline'; return; }
+    fetch(LB_URL, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.all) { fill(j); note.textContent = ''; } else throw 0;
+    }).catch(function () { note.textContent = 'Leaderboard offline'; });
+  }
+  fill(null);
+  load();
+  setInterval(load, 60000);   // keep it live while the page is open
+}
+
 /* ---------- the Jens combo ---------- */
 // Hitting Jens freezes the clock, clears the sky and makes him 50% bigger. A power bar rises and falls;
 // stopping it on the red mark throws a string trick: the yoyo orbits both hands and lands on the string
