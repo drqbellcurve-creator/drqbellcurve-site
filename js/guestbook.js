@@ -34,7 +34,7 @@
   }
   function show(messages) {
     list.innerHTML = '';
-    if (!messages.length) { list.innerHTML = '<p class="gb-empty">No messages yet. Be the first to sign!</p>'; return; }
+    if (!messages.length) { list.innerHTML = '<p class="gb-empty">No messages yet. Be the first to sign!</p>'; fitBox(); return; }
     messages.forEach(function (m, i) {
       // "#3  Name wrote on Nov 29, 2026:" with the message indented underneath, a rule between entries
       var entry = document.createElement('div'), head = document.createElement('p'), num = document.createElement('span');
@@ -46,6 +46,22 @@
       entry.appendChild(head); entry.appendChild(text);
       list.appendChild(entry);
     });
+    fitBox();
+  }
+  // The page is laid out at fixed positions, so once the entries are in, size the box to fit them and bring the
+  // panel's bottom edge and the copyright line up (or down) to sit just below the oldest message.
+  // (Phones lay the page out on their own, so this only runs on desktop.)
+  function fitBox() {
+    if (document.documentElement.classList.contains('m')) return;
+    var foot = document.getElementById('contact.head.173449908844'), panel = document.getElementById('contact.head.173449156198');
+    var spacer = document.getElementById('contact.head.17344802293');
+    if (!foot || !panel) return;
+    box.style.height = 'auto';
+    var bottom = box.offsetTop + box.offsetHeight;             // outer bottom edge, in page pixels
+    var footTop = bottom + 30;
+    foot.style.top = footTop + 'px';
+    panel.style.height = (footTop + 47 - 250) + 'px';         // keeps the copyright line's usual place in the panel
+    if (spacer) spacer.style.top = (footTop + 204) + 'px';
   }
   function say(text, bad) { status.textContent = text; status.className = 'gb-status' + (bad ? ' gb-bad' : ''); }
   function request(opts) {
@@ -57,7 +73,7 @@
   function load() {
     if (!window.fetch) { list.innerHTML = '<p class="gb-empty">The guest book needs a newer browser.</p>'; return; }
     request({ cache: 'no-store' }).then(function (j) { show(j.messages); })
-      .catch(function () { list.innerHTML = '<p class="gb-empty">The guest book is resting. Try again later.</p>'; });
+      .catch(function () { list.innerHTML = '<p class="gb-empty">The guest book is resting. Try again later.</p>'; fitBox(); });
   }
 
   // no count: the message itself turns red once it reaches the 280-character limit

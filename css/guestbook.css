@@ -2,7 +2,7 @@
    all the way through and white Georgia text — laid out like an old-web guest book: a small table of labelled
    one-line fields, a centred "~ Signatures ~" heading and numbered entries between plain rules. The only other
    colour is red, for a message that has reached its 280-character limit. */
-#guestbook { font-family: Georgia, serif; color: rgb(255, 255, 255); box-sizing: content-box; display: flex; flex-direction: column; }
+#guestbook { font-family: Georgia, serif; color: rgb(255, 255, 255); box-sizing: content-box; }
 #guestbook * { box-sizing: border-box; }
 
 .gb-form { flex: none; margin: 0; }
@@ -27,8 +27,8 @@
 
 .gb-title { flex: none; margin: 10px 0 0; padding-bottom: 6px; border-bottom: 1px solid rgb(255, 255, 255); text-align: center; font: 19px Georgia, serif; }
 
-/* the entries: newest first, scrolling inside the box on desktop */
-.gb-list { flex: 1; min-height: 0; overflow-y: auto; }
+/* the entries: newest first; the box grows to fit them (js/guestbook.js moves the copyright line below it) */
+.gb-list { }
 .gb-entry { padding: 9px 2px 10px; border-bottom: 1px solid rgb(255, 255, 255); }
 .gb-head { margin: 0; font-size: 17px; }
 .gb-head b { font-size: 19px; }
