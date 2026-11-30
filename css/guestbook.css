@@ -1,0 +1,42 @@
+/* The guest book on the contact page (js/guestbook.js), in the site's style: Georgia, a white box with a red
+   frame, red buttons with yellow lettering that turn yellow with red lettering when hovered. */
+#guestbook { font-family: Georgia, serif; color: rgb(0, 0, 0); box-sizing: content-box; display: flex; flex-direction: column; }
+#guestbook * { box-sizing: border-box; }
+
+.gb-form { flex: none; margin: 0 0 10px; }
+.gb-label { display: block; font-size: 19px; font-style: italic; margin: 0 0 8px; }
+.gb-name-in, .gb-msg-in {
+  display: block; width: 100%; margin-top: 3px; padding: 5px 8px;
+  font: 20px Georgia, serif; color: rgb(0, 0, 0); background: rgb(255, 255, 255);
+  border: 2px solid rgb(242, 32, 15); border-radius: 0; outline: none; resize: vertical;
+}
+.gb-name-in { max-width: 420px; }
+.gb-name-in:focus, .gb-msg-in:focus { border-color: rgb(0, 10, 168); }
+.gb-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gb-count { font-size: 15px; color: rgb(90, 90, 90); }
+.gb-sign {
+  font: bold 22px Georgia, serif; color: rgb(255, 229, 41); background: rgb(242, 32, 15);
+  border: 0; border-radius: 0; padding: 4px 14px; cursor: pointer; transition: background-color .12s ease, color .12s ease;
+}
+.gb-sign:hover, .gb-sign:focus-visible { background: rgb(255, 240, 31); color: rgb(242, 32, 15); outline: none; }
+.gb-sign:disabled { opacity: .6; cursor: default; }
+.gb-status { min-height: 1.3em; margin: 6px 0 0; font-size: 17px; font-style: italic; color: rgb(0, 10, 168); }
+.gb-status.gb-bad { color: rgb(242, 32, 15); }
+
+/* the messages: newest first, scrolling inside the box on desktop */
+.gb-list { flex: 1; min-height: 0; overflow-y: auto; border-top: 5px solid rgb(242, 32, 15); padding-top: 4px; }
+.gb-entry { padding: 8px 2px 9px; border-bottom: 2px solid rgba(242, 32, 15, .45); }
+.gb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.gb-who { font-weight: bold; font-size: 20px; overflow-wrap: anywhere; }
+.gb-when { flex: none; font-size: 14px; font-style: italic; color: rgb(90, 90, 90); }
+.gb-text { margin: 3px 0 0; font-size: 19px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gb-empty { margin: 10px 2px; font-size: 19px; font-style: italic; color: rgb(90, 90, 90); }
+
+/* phones: the box grows to fit every message instead of scrolling inside the page */
+html.m #guestbook { display: block; }
+html.m .gb-list { overflow: visible; }
+html.m .gb-label, html.m .gb-name-in, html.m .gb-msg-in { font-size: 17px; }
+html.m .gb-name-in { max-width: none; }
+html.m .gb-sign { font-size: 19px; }
+html.m .gb-who { font-size: 17px; }
+html.m .gb-text, html.m .gb-empty { font-size: 16px; }
