@@ -47,8 +47,10 @@ html.m .m-oneline { line-height: 1.15em !important; text-wrap: balance; }
 
 /* the ZIP page on phones: where to play, the live leaderboards and the character (built by js/zip-game.js) */
 html.m .zipm { position: relative; color: rgb(255, 229, 41); font-family: Georgia, serif; font-weight: bold; text-align: center; padding: 4px 2px 0; }
-html.m .zipm-visit { font-size: 20px; line-height: 1.35; margin: 4px 0 18px; }
-html.m .zipm-logo { height: 1.7em; width: auto; vertical-align: middle; margin-left: 4px; }
+html.m .zipm-visit { font-size: 20px; line-height: 1.35; margin: 4px 0 0; }
+/* the ZIP logo: twice its old size, on its own line, the same gap above (to the text) and below (to the board) */
+html.m .zipm-logo { display: block; height: 3.4em; width: auto; max-width: 100%; margin: 18px auto 22px; }
+html.m .zipm-visit + h3 { margin-top: 0; }
 html.m .zipm h3 { font-size: 17px; margin: 14px 0 6px; letter-spacing: .02em; }
 html.m .zipm-list { list-style: none; margin: 0 auto; padding: 0; max-width: 320px; font-size: 17px; text-align: left; }
 html.m .zipm-list li { display: flex; gap: 8px; padding: 3px 4px; border-bottom: 1px solid rgba(255, 229, 41, .18); }
