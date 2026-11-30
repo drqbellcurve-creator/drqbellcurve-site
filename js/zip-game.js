@@ -54,12 +54,14 @@ function phoneBoards() {
     '<div class="zipm" data-m-flow>' +
       '<p class="zipm-visit">Visit the Dr. Q Bellcurve site on your desktop to play ' +
         '<img class="zipm-logo" src="assets/vault.head.176602290483.png" alt="ZIP"></p>' +
-      '<h3>ALL-TIME TOP 10</h3><ol class="zipm-list" data-n="10" data-board="all"></ol>' +
-      '<h3>TODAY\'S TOP 5</h3><ol class="zipm-list" data-n="5" data-board="today"></ol>' +
+      '<h3>ALL-TIME TOP 10 LEADERBOARD</h3><ol class="zipm-list" data-n="10" data-board="all"></ol>' +
+      '<h3>TODAY\'S TOP 5 LEADERBOARD</h3><ol class="zipm-list" data-n="5" data-board="today"></ol>' +
       '<p class="zipm-note"></p>' +
       '<img class="zipm-char" src="assets/zip-character-cutout.png" alt="">' +
+      '<canvas class="zipm-fx"></canvas>' +
     '</div>';
   var note = box.querySelector('.zipm-note');
+  phoneYoyo(box.querySelector('.zipm'));
   function fill(data) {
     [].forEach.call(box.querySelectorAll('.zipm-list'), function (ol) {
       var rows = (data && data[ol.getAttribute('data-board')]) || [], n = +ol.getAttribute('data-n');
@@ -85,6 +87,81 @@ function phoneBoards() {
   fill(null);
   load();
   setInterval(load, 60000);   // keep it live while the page is open
+}
+// The phone panel's character holds his yoyo on its mounted string, as in the game. Every few seconds he zips
+// it up in an arc to the ZIP logo at the top of the panel and it whips back to his hand. Drawn on a canvas laid
+// over the whole panel; the character picture itself is the <img>.
+function phoneYoyo(panel) {
+  var cv = panel.querySelector('.zipm-fx'), who = panel.querySelector('.zipm-char'), logo = panel.querySelector('.zipm-logo');
+  var ctx = cv.getContext && cv.getContext('2d');
+  if (!ctx) return;
+  var yoyo = new Image(); yoyo.src = 'assets/zip-yoyo.png';
+  // in the original picture's pixels (896 x 1200), like the game's own numbers
+  var REST0 = { x: SPRITE.x + SPRITE.w / 2, y: SPRITE.y + SPRITE.h / 2 }, KNOT0 = { x: 240, y: 641 };
+  var STRINGS0 = [
+    [[240, 641], [275, 652], [725, 598], [786, 593]],
+    [[785, 618], [778, 650], [770, 672], [652, 778]],
+    [[240, 641], [262, 656], [234, 690], [230, 808], [240, 816], [532, 841]]
+  ];
+  var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var shot = null, nextAt = performance.now() + 1500, geo = null;
+
+  // where the character and the logo are on the panel right now
+  function measure() {
+    var pr = panel.getBoundingClientRect(), cr = who.getBoundingClientRect(), lr = logo.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(pr.width * dpr) || cv.height !== Math.round(pr.height * dpr)) {
+      cv.width = Math.round(pr.width * dpr); cv.height = Math.round(pr.height * dpr);
+    }
+    var k = cr.width / 896;
+    geo = { dpr: dpr, k: k, pt: function (x, y) { return { x: cr.left - pr.left + x * k, y: cr.top - pr.top + y * k }; },
+      target: { x: lr.left - pr.left + lr.width / 2, y: lr.top - pr.top + lr.height / 2 } };
+  }
+  function bez(a, c, b, t) { var u = 1 - t; return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y }; }
+  function draw(now) {
+    if (!geo || !who.complete || !who.naturalWidth) return;
+    var k = geo.k, rest = geo.pt(REST0.x, REST0.y), knot = geo.pt(KNOT0.x, KNOT0.y), pos = rest, spin = 0;
+    ctx.setTransform(geo.dpr, 0, 0, geo.dpr, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.strokeStyle = 'rgb(228, 228, 222)'; ctx.lineWidth = Math.max(1, 7.5 * k); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (shot) {
+      // out along a sideways arc to the logo, then straight back down the same way
+      var t = (now - shot.t0) / 1000, OUT = 0.55, HOLD = 0.1, BACK = 0.45, f;
+      if (t < OUT) f = 1 - Math.pow(1 - t / OUT, 2);
+      else if (t < OUT + HOLD) f = 1;
+      else if (t < OUT + HOLD + BACK) f = 1 - Math.pow((t - OUT - HOLD) / BACK, 2);
+      else { shot = null; f = 0; }
+      if (shot) {
+        var tg = geo.target, dx = tg.x - rest.x, dy = tg.y - rest.y;
+        var ctrl = { x: rest.x + dx / 2 + dy * 0.28, y: rest.y + dy / 2 - dx * 0.28 };
+        pos = bez(rest, ctrl, tg, f); spin = Math.sin(now / 22) * 0.12;
+      }
+    }
+    if (!shot) {
+      STRINGS0.forEach(function (line) {
+        ctx.beginPath();
+        line.forEach(function (p, i) { var q = geo.pt(p[0], p[1]); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+        ctx.stroke();
+      });
+    } else {
+      ctx.beginPath(); ctx.moveTo(knot.x, knot.y); ctx.lineTo(pos.x, pos.y); ctx.stroke();
+    }
+    if (yoyo.complete && yoyo.naturalWidth) {
+      var w = SPRITE.w * k, h = SPRITE.h * k;
+      ctx.save(); ctx.translate(pos.x, pos.y); ctx.rotate(spin); ctx.drawImage(yoyo, -w / 2, -h / 2, w, h); ctx.restore();
+    }
+  }
+  function tick(now) {
+    if (!still && !shot && now >= nextAt && !document.hidden) { measure(); shot = { t0: now }; nextAt = now + 1100 + 4000 + Math.random() * 3500; }
+    draw(now);
+    window.requestAnimationFrame(tick);
+  }
+  function redo() { measure(); draw(performance.now()); }
+  window.addEventListener('resize', redo);
+  window.addEventListener('load', redo);
+  who.addEventListener('load', redo); yoyo.onload = redo;
+  setTimeout(redo, 0);
+  window.requestAnimationFrame(tick);
 }
 
 /* ---------- the Jens combo ---------- */
