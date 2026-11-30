@@ -259,9 +259,9 @@
     if (!u.decorated) ['Top', 'Right', 'Bottom', 'Left'].forEach(function (s) {
       if (px(st['padding' + s]) > 10) st['padding' + s] = '10px';
     });
-    // the X in the page's top-left corner sits right at the screen's left edge
+    // the X in the page's top-left corner sits a tenth of the way across the screen
     if (!u.parent && u.x < 100 && u.y < 80 && u.r - u.x < 200 && u.el.tagName === 'A') {
-      st.paddingLeft = '0px'; st.marginLeft = '-6px';
+      st.paddingLeft = '0px'; st.marginLeft = 'calc(10vw - 12px)';  // 12px = the page's side margin
     }
     if (u.text) scaleFont(o);
     // the copyright line always stays on one line; fitLines() sizes its font to the screen
