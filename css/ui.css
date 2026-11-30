@@ -27,3 +27,8 @@ a:focus-visible .frame-link { border-color: rgb(255, 240, 31) !important; }
 
 /* the menu item for the page you're on */
 .menu-item.is-current { background-color: rgb(242, 32, 15) !important; }
+
+/* the ZIP logo on the ZIP page itself: yellow sticker while you're on the page, and hovering takes it away */
+.zip-link.zip-here { background-color: rgb(255, 240, 31) !important; }
+a:hover .zip-link.zip-here,
+a:focus-visible .zip-link.zip-here { background-color: transparent !important; }

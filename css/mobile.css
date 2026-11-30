@@ -75,4 +75,8 @@ html.m .zipm::after {
   0%, 100% { opacity: 1; } 7% { opacity: .82; } 9% { opacity: 1; } 41% { opacity: .9; } 43% { opacity: 1; }
   72% { opacity: .86; } 73% { opacity: 1; } 88% { opacity: .93; } 90% { opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) { html.m .zipm::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html.m .zipm::after { animation: none; } }/* the CRT text is drawn pixelated on this canvas (js/zip-game.js); the real text underneath turns see-through
+   only once that has worked */
+html.m .zipm-txt { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+html.m .zipm-crt.zipm-drawn, html.m .zipm-crt.zipm-drawn * { color: transparent !important; text-shadow: none !important; }
+html.m .zipm-crt.zipm-drawn img { opacity: 0; }

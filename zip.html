@@ -44,8 +44,8 @@
    Browser zoom (Ctrl +/-) is detected and multiplied in, so it still makes the page bigger or smaller. */
 function fitPage(){var e=document.getElementById('page-center');if(!e)return;var z=1;var r=window.outerWidth/window.innerWidth;if(window.top===window&&r>0.2&&r<5.5&&window.matchMedia&&matchMedia('(pointer: fine)').matches){var s=[.25,1/3,.5,2/3,.75,.8,.9,1,1.1,1.25,1.5,1.75,2,2.5,3,4,5];for(var i=0;i<s.length;i++)if(Math.abs(s[i]-r)<Math.abs(z-r))z=s[i];}e.style.zoom=document.documentElement.clientWidth*z/1693;}
 window.addEventListener('resize',fitPage);window.addEventListener('load',fitPage);
-</script><link rel="stylesheet" type="text/css" href="css/mobile.css?v=15">
-<script src="js/mobile.js?v=15"></script>
+</script><link rel="stylesheet" type="text/css" href="css/mobile.css?v=17">
+<script src="js/mobile.js?v=17"></script>
 </head>
 <body id="zip.head" class="page">
 <div id="page-center"><script>fitPage();</script>
@@ -111,11 +111,13 @@ window.addEventListener('resize',fitPage);window.addEventListener('load',fitPage
 			BellcurveHQ
 		</div>
 	</a>
-	<div id="zip.head.173473646518" class="text resizable object" style="background-color: transparent; color: rgb(242, 32, 15); font-family: Georgia, serif; font-size: 26px; font-style: normal; font-weight: bold; height: 42.72px; left: 1027px; padding-bottom: 5px; padding-left: 10px; padding-right: 10px; padding-top: 5px; position: absolute; top: 333.64px; width: 177.72px; z-index: 100;">
+	<a href="vault.html" data-m-scale="0.75">
+	<div id="zip.head.173473646518" class="text resizable object zip-link zip-here" style="background-color: transparent; color: rgb(242, 32, 15); font-family: Georgia, serif; font-size: 26px; font-style: normal; font-weight: bold; height: 42.72px; left: 1027px; padding-bottom: 5px; padding-left: 10px; padding-right: 10px; padding-top: 5px; position: absolute; top: 333.64px; width: 177.72px; z-index: 100;">
 	</div>
 	<div id="zip.head.176602290483" class="image resizable object" style="height: 47.72px; left: 1029px; position: absolute; top: 335.64px; width: 193.72px; z-index: 100;">
 		<img src="assets/vault.head.176602290483.png" alt="ZIP" style="height: 100%; width: 100%;">
 	</div>
+	</a>
 	<div id="zip.head.17347308175" class="text resizable object" style="background-color: rgb(242, 32, 15); height: 10.2222px; left: 318px; opacity: 1; position: absolute; top: 399.889px; width: 1056.22px; z-index: 101;">
 	</div>
 	<div id="zip.head.game" class="object" style="left: 323px; position: absolute; top: 410.11px; width: 1045px; height: 640px; z-index: 100;">
@@ -127,6 +129,6 @@ window.addEventListener('resize',fitPage);window.addEventListener('load',fitPage
 	<div id="zip.head.17344802293" class="text resizable object" style="background-color: transparent; height: 100.222px; left: 23px; position: absolute; top: 1426px; width: 1597.22px; z-index: 100;">
 	</div>
 </div>
-<script src="js/zip-game.js?v=5"></script>
+<script src="js/zip-game.js?v=6"></script>
 </body>
 </html>

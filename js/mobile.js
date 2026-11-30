@@ -467,7 +467,9 @@
     [].slice.call(document.querySelectorAll('.m-isle')).forEach(function (el) {
       el.style.zoom = 1;
       var avail = el.parentNode.clientWidth, w = px(el.style.width);
-      if (w && avail) el.style.zoom = Math.min(1, avail / w);
+      // a group can ask to be drawn smaller on phones (the ZIP logo in the Vault menu: data-m-scale="0.75")
+      var k = parseFloat(el.getAttribute('data-m-scale')) || 1;
+      if (w && avail) el.style.zoom = Math.min(k, avail / w);
     });
   }
 })();

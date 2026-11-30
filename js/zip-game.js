@@ -62,9 +62,11 @@ function phoneBoards() {
       '<p class="zipm-note"></p>' +
       '</div>' +
       '<img class="zipm-char" src="assets/zip-character-cutout.png" alt="">' +
+      '<canvas class="zipm-txt" aria-hidden="true"></canvas>' +
       '<canvas class="zipm-fx"></canvas>' +
     '</div>';
   var note = box.querySelector('.zipm-note');
+  var crt = phoneCrt(box.querySelector('.zipm'));
   phoneYoyo(box.querySelector('.zipm'));
   function fill(data) {
     [].forEach.call(box.querySelectorAll('.zipm-list'), function (ol) {
@@ -81,6 +83,7 @@ function phoneBoards() {
         ol.appendChild(li);
       }
     });
+    if (crt) crt();                                           // redraw the CRT text
   }
   function load() {
     if (!window.fetch) { note.textContent = 'Leaderboard offline'; return; }
@@ -91,6 +94,70 @@ function phoneBoards() {
   fill(null);
   load();
   setInterval(load, 60000);   // keep it live while the page is open
+}
+// Slightly pixelated CRT text, drawn the way the game draws: every word (and the ZIP logo) is painted at its
+// place into a low-resolution buffer, with the phosphor glow and colour fringe, then blown up onto the panel
+// without smoothing. The real text stays underneath, made invisible only once the drawing has worked, so if
+// anything goes wrong the ordinary text shows instead.
+function phoneCrt(panel) {
+  var area = panel.querySelector('.zipm-crt'), cv = panel.querySelector('.zipm-txt');
+  var out = cv.getContext && cv.getContext('2d');
+  if (!out) return function () {};
+  var buf = document.createElement('canvas'), g = buf.getContext('2d');
+  var pending = false;
+  function draw() {
+    pending = false;
+    try {
+      var pr = panel.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+      var B = (dpr >= 2 ? 3 : 2) / dpr;                    // one "pixel" = about 3 real screen pixels
+      var W = Math.ceil(pr.width), H = Math.ceil(pr.height);
+      buf.width = Math.ceil(W / B); buf.height = Math.ceil(H / B);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      g.setTransform(1 / B, 0, 0, 1 / B, 0, 0);
+      g.clearRect(0, 0, W, H);
+      g.textBaseline = 'alphabetic';
+      var ink = getComputedStyle(panel).color;              // the real text is see-through once drawn
+      var walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT, null, false), node, range = document.createRange();
+      while ((node = walker.nextNode())) {
+        var el = node.parentNode, cs = getComputedStyle(el), txt = node.nodeValue, m, re = /\S+/g;
+        g.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        var clip = cs.overflow === 'hidden' ? el.getBoundingClientRect() : null;
+        while ((m = re.exec(txt))) {
+          range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length);
+          var r = range.getClientRects()[0];
+          if (!r || !r.width) continue;
+          var mt = g.measureText(m[0]), asc = mt.fontBoundingBoxAscent, desc = mt.fontBoundingBoxDescent;
+          var x = r.left - pr.left, y = (asc ? r.top + (r.height - asc - desc) / 2 + asc : r.top + r.height * 0.78) - pr.top;
+          g.save();
+          if (clip) { g.beginPath(); g.rect(clip.left - pr.left, clip.top - pr.top, clip.width, clip.height); g.clip(); }
+          g.fillStyle = 'rgba(255, 40, 20, .38)'; g.fillText(m[0], x - 1, y);       // colour fringe
+          g.fillStyle = 'rgba(60, 170, 255, .32)'; g.fillText(m[0], x + 1, y);
+          g.shadowColor = 'rgba(255, 229, 41, .6)'; g.shadowBlur = 6 / B;          // phosphor glow
+          g.fillStyle = ink; g.fillText(m[0], x, y);
+          g.restore();
+        }
+      }
+      [].forEach.call(area.querySelectorAll('img'), function (im) {
+        if (!im.complete || !im.naturalWidth) return;
+        var r = im.getBoundingClientRect();
+        g.drawImage(im, r.left - pr.left, r.top - pr.top, r.width, r.height);
+      });
+      out.setTransform(1, 0, 0, 1, 0, 0);
+      out.imageSmoothingEnabled = false;
+      out.clearRect(0, 0, cv.width, cv.height);
+      out.drawImage(buf, 0, 0, buf.width, buf.height, 0, 0, buf.width * B * dpr, buf.height * B * dpr);
+      area.classList.add('zipm-drawn');
+    } catch (e) {
+      area.classList.remove('zipm-drawn');                 // fall back to the plain text
+    }
+  }
+  function later() { if (!pending) { pending = true; window.requestAnimationFrame(draw); } }
+  window.addEventListener('resize', later);
+  window.addEventListener('load', later);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  [].forEach.call(area.querySelectorAll('img'), function (im) { im.addEventListener('load', later); });
+  later();
+  return later;
 }
 // The phone panel's character holds his yoyo on its mounted string, as in the game. Every few seconds he zips
 // it up in an arc to the ZIP logo at the top of the panel and it whips back to his hand. Drawn on a canvas laid

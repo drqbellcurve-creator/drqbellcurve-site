@@ -44,8 +44,8 @@
    Browser zoom (Ctrl +/-) is detected and multiplied in, so it still makes the page bigger or smaller. */
 function fitPage(){var e=document.getElementById('page-center');if(!e)return;var z=1;var r=window.outerWidth/window.innerWidth;if(window.top===window&&r>0.2&&r<5.5&&window.matchMedia&&matchMedia('(pointer: fine)').matches){var s=[.25,1/3,.5,2/3,.75,.8,.9,1,1.1,1.25,1.5,1.75,2,2.5,3,4,5];for(var i=0;i<s.length;i++)if(Math.abs(s[i]-r)<Math.abs(z-r))z=s[i];}e.style.zoom=document.documentElement.clientWidth*z/1693;}
 window.addEventListener('resize',fitPage);window.addEventListener('load',fitPage);
-</script><link rel="stylesheet" type="text/css" href="css/mobile.css?v=15">
-<script src="js/mobile.js?v=15"></script>
+</script><link rel="stylesheet" type="text/css" href="css/mobile.css?v=17">
+<script src="js/mobile.js?v=17"></script>
 </head>
 <body id="SHOP.head" class="page">
 <div id="page-center"><script>fitPage();</script>
