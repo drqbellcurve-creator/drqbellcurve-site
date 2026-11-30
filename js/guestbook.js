@@ -38,7 +38,7 @@
     messages.forEach(function (m, i) {
       // "#3  Name wrote on Nov 29, 2026:" with the message indented underneath, a rule between entries
       var entry = document.createElement('div'), head = document.createElement('p'), num = document.createElement('span');
-      var who = document.createElement('b'), when = document.createElement('i'), text = document.createElement('p');
+      var who = document.createElement('b'), when = document.createElement('span'), text = document.createElement('p');
       entry.className = 'gb-entry'; head.className = 'gb-head'; num.className = 'gb-num'; text.className = 'gb-text';
       num.textContent = '#' + (messages.length - i); who.textContent = m.name; when.textContent = niceDay(m.day); text.textContent = m.message;
       head.appendChild(num); head.appendChild(document.createTextNode(' ')); head.appendChild(who);
@@ -63,6 +63,10 @@
   // no count: the message itself turns red once it reaches the 280-character limit
   function counted() { msgIn.classList.toggle('gb-full', msgIn.value.length >= MSG_MAX); }
   msgIn.addEventListener('input', counted);
+  // words the guest book refuses: no message, the writing just turns red until it's changed
+  function refused(on) { nameIn.classList.toggle('gb-refused', on); msgIn.classList.toggle('gb-refused', on); }
+  nameIn.addEventListener('input', function () { refused(false); });
+  msgIn.addEventListener('input', function () { refused(false); });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var name = nameIn.value.replace(/\s+/g, ' ').trim(), message = msgIn.value.trim();
@@ -75,7 +79,10 @@
         try { window.localStorage.setItem(NAME_KEY, name); } catch (e2) {}
         say('Thanks for signing!');
       })
-      .catch(function (err) { say(err.message === 'offline' || /fetch/i.test(err.message) ? 'Could not reach the guest book. Please try again.' : err.message, true); })
+      .catch(function (err) {
+        if (/friendly/i.test(err.message)) { say(''); refused(true); return; }
+        say(err.message === 'offline' || /fetch/i.test(err.message) ? 'Could not reach the guest book. Please try again.' : err.message, true);
+      })
       .then(function () { button.disabled = false; });
   });
 

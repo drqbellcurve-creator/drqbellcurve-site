@@ -16,16 +16,16 @@
   border: 0; border-bottom: 2px solid rgb(255, 255, 255); border-radius: 0; outline: none;
 }
 .gb-name-in { max-width: 380px; }
-.gb-msg-in.gb-full { color: rgb(242, 32, 15); }
+.gb-msg-in.gb-full, .gb-name-in.gb-refused, .gb-msg-in.gb-refused { color: rgb(242, 32, 15); }
 .gb-post {
   height: 34px; padding: 4px 2px; margin: 0; border: 0; background: transparent;
   font: bold 19px Georgia, serif; color: rgb(255, 255, 255); cursor: pointer;
 }
 .gb-post:hover, .gb-post:focus-visible { text-decoration: underline; text-underline-offset: 4px; outline: none; }
 .gb-post:disabled { opacity: .5; cursor: default; text-decoration: none; }
-.gb-status { min-height: 1.3em; margin: 4px 0 0; font-size: 16px; font-style: italic; text-align: center; }
+.gb-status { min-height: 1.3em; margin: 4px 0 0; font-size: 16px; text-align: center; }
 
-.gb-title { flex: none; margin: 10px 0 0; padding-bottom: 6px; border-bottom: 1px solid rgb(255, 255, 255); text-align: center; font: italic 19px Georgia, serif; }
+.gb-title { flex: none; margin: 10px 0 0; padding-bottom: 6px; border-bottom: 1px solid rgb(255, 255, 255); text-align: center; font: 19px Georgia, serif; }
 
 /* the entries: newest first, scrolling inside the box on desktop */
 .gb-list { flex: 1; min-height: 0; overflow-y: auto; }
@@ -34,7 +34,7 @@
 .gb-head b { font-size: 19px; }
 .gb-num { opacity: .7; }
 .gb-text { margin: 4px 0 0 2.2em; font-size: 19px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
-.gb-empty { margin: 12px 2px; font-size: 19px; font-style: italic; text-align: center; }
+.gb-empty { margin: 12px 2px; font-size: 19px; text-align: center; }
 
 /* phones: the box grows to fit every entry instead of scrolling inside the page */
 html.m #guestbook { display: block; }
