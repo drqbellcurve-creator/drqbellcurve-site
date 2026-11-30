@@ -354,6 +354,21 @@
     var members = [u].concat(u.grp ? u.grp.before.concat(u.grp.after) : [], u.badges || []);
     members.forEach(function (m) { if (m !== u) { m.main.style.cssText = m.origCss; m.main.className = m.origClass; } });
     fixFrame(u);
+    var vid = !!u.main.querySelector('video');
+    // titles on the frame's bottom edge would shrink with the picture to near-unreadable, so they are drawn
+    // bigger inside the frame (half again on pictures, double on videos), centred on the red edge; fitCaptions()
+    // trims any that would run past the frame
+    var ms = u.main.style, fb = boxOf(u.main), bb = hasBorder(ms) ? px(ms.borderBottomWidth) : 0;
+    (u.grp ? u.grp.after : []).forEach(function (t) {
+      var s = t.main.style;
+      if (!bb || t.y < fb.b - bb - 8) return;
+      var fs = px(s.fontSize) * (vid ? 2 : 1.5), lh = fs * 1.2;
+      s.fontSize = fs + 'px'; s.lineHeight = lh + 'px'; s.height = lh + 'px'; s.whiteSpace = 'nowrap';
+      s.width = Math.max(40, fb.r - px(ms.borderRightWidth) - px(s.left) - 6) + 'px';
+      s.top = (fb.b - bb + (bb - lh) / 2) + 'px';
+      t.main.setAttribute('data-m-fit', '');
+      t.main.setAttribute('data-m-fs', fs);
+    });
     var objs = [];
     members.forEach(function (m) { objs = objs.concat(m.objs); });
     var bx = objs.map(boxOf);
@@ -364,7 +379,14 @@
     wrap.style.width = (ur - ux) + 'px'; wrap.style.height = (ub - uy) + 'px';
     members.forEach(function (m) { wrap.appendChild(m.el); });
     objs.forEach(function (o, i) { o.style.left = (bx[i].x - ux) + 'px'; o.style.top = (bx[i].y - uy) + 'px'; });
-    return wrap;
+    if (!vid) return wrap;
+    // iPhone Safari doesn't zoom a video's picture along with its box, so videos showed cropped inside their
+    // player: shrink video frames with a transform instead, inside a holder sized to the shrunk frame
+    wrap.classList.add('m-tf');
+    var holder = document.createElement('div');
+    holder.className = 'm-scaler';
+    holder.appendChild(wrap);
+    return holder;
   }
   // even out a picture's frame and trim any strip that is hidden on desktop
   function fixFrame(u) {
@@ -464,12 +486,25 @@
   }
   function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
   function fitGroups() {
+    fitCaptions();
     [].slice.call(document.querySelectorAll('.m-isle')).forEach(function (el) {
-      el.style.zoom = 1;
-      var avail = el.parentNode.clientWidth, w = px(el.style.width);
+      var tf = el.classList.contains('m-tf'), box = tf ? el.parentNode : el;
+      el.style.zoom = 1; el.style.transform = '';
+      var avail = box.parentNode.clientWidth, w = px(el.style.width), h = px(el.style.height);
       // a group can ask to be drawn smaller on phones (the ZIP logo in the Vault menu: data-m-scale="0.75")
       var k = parseFloat(el.getAttribute('data-m-scale')) || 1;
-      if (w && avail) el.style.zoom = Math.min(k, avail / w);
+      if (!w || !avail) return;
+      k = Math.min(k, avail / w);
+      if (tf) { el.style.transform = 'scale(' + k + ')'; box.style.width = w * k + 'px'; box.style.height = h * k + 'px'; }
+      else el.style.zoom = k;
+    });
+  }
+  // enlarged frame titles: back to their enlarged size, then trimmed if they run past the frame
+  function fitCaptions() {
+    [].slice.call(document.querySelectorAll('[data-m-fit]')).forEach(function (el) {
+      var fs = +el.getAttribute('data-m-fs');
+      el.style.fontSize = fs + 'px';
+      if (el.scrollWidth > el.clientWidth && el.scrollWidth) el.style.fontSize = Math.floor(fs * el.clientWidth / el.scrollWidth) + 'px';
     });
   }
 })();

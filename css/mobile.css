@@ -81,4 +81,6 @@ html.m .zipm::after {
    only once that has worked */
 html.m .zipm-txt { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 html.m .zipm-crt.zipm-drawn, html.m .zipm-crt.zipm-drawn * { color: transparent !important; text-shadow: none !important; }
-html.m .zipm-crt.zipm-drawn img { opacity: 0; }
+html.m .zipm-crt.zipm-drawn img { opacity: 0; }/* video frames are shrunk with a transform (see picIsland in js/mobile.js); the holder takes the shrunk size */
+html.m .m-scaler { position: relative; margin: 0 auto; }
+html.m .m-isle.m-tf { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; }
