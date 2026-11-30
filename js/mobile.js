@@ -105,7 +105,7 @@
       u.media = !!el.querySelector('img, video, canvas, iframe, svg');
       u.text = !!el.textContent.trim();
       var st = u.main.style;
-      u.origBL = st.borderLeftWidth; u.origBT = st.borderTopWidth;
+      u.origCss = st.cssText; u.origClass = u.main.className;
       u.decorated =objs.length === 1 && (!isClear(st.backgroundColor) || hasBorder(st));
       u.island = objs.length > 1;
       if (!u.media && !u.text) {
@@ -202,46 +202,15 @@
       });
       return;
     }
+    if (u.kind === 'media') return;   // pictures are laid out by picIsland()
     o.classList.add('m-flow');
     if (u.kind === 'bar') { o.classList.add('m-bar'); return; }
-    if (hasBorder(st) && u.kind !== 'media') {
+    if (hasBorder(st)) {
       // halve thick borders so they don't swamp a small screen
       ['Top', 'Right', 'Bottom', 'Left'].forEach(function (s) {
         var w = px(st['border' + s + 'Width']);
         if (w > 4) st['border' + s + 'Width'] = Math.round(w / 2) + 'px';
       });
-    }
-    if (u.kind === 'media') {
-      // a frame much thicker on one side (the opening GIF's, whose extra width is hidden by a strip on
-      // desktop) would push the picture off-centre: give both sides the thinner width
-      // and frames a few pixels thicker on one side look lopsided on a phone: make the two sides match
-      if (hasBorder(st)) {
-        var bl = px(st.borderLeftWidth), br = px(st.borderRightWidth);
-        if (Math.min(bl, br) > 0 && bl !== br)
-          st.borderLeftWidth = st.borderRightWidth =
-            (Math.max(bl, br) >= 2 * Math.min(bl, br) ? Math.min(bl, br) : Math.round((bl + br) / 2)) + 'px';
-      }
-      var pl = px(st.paddingLeft), pr = px(st.paddingRight);
-      if (pl !== pr) st.paddingLeft = st.paddingRight = Math.round((pl + pr) / 2) + 'px';
-      var w = px(st.width), h = px(st.height);
-      var side =hasBorder(st) ? px(st.borderLeftWidth) + px(st.borderRightWidth) : 0;
-      side += px(st.paddingLeft) + px(st.paddingRight);
-      o.classList.add('m-media');
-      var cl = u.cropL || 0, cr = u.cropR || 0, shown = w - cl - cr;
-      if (w && h && shown > 0.5 * w) {
-        st.aspectRatio = shown + ' / ' + h; st.maxWidth = 'calc(100% - ' + side + 'px)';
-        if (cl || cr) {
-          // show only the part that is visible on desktop
-          st.width = shown + 'px'; st.overflow = 'hidden';
-          var inner = o.querySelector('img, video, canvas');
-          if (inner) {
-            inner.style.setProperty('width', (w / shown * 100) + '%', 'important');
-            inner.style.setProperty('max-width', 'none', 'important');
-            inner.style.marginLeft = -(cl / shown * 100) + '%';
-          }
-        }
-      }
-      return;
     }
     o.classList.add(u.kind === 'box' ? 'm-box' : 'm-text');
     if (u.kids.length) o.classList.add('m-holder');
@@ -270,7 +239,8 @@
         media.forEach(function (m) { if (m !== u && area(m) > 2 * area(u) && inside(u, m, 4) && (!under || area(m) < area(under))) under = m; });
         if (under) { (under.badges = under.badges || []).push(u); return; }
       }
-      if (u.kind === 'text' && !u.kids.length) {
+      // (titles only: short texts, never the copyright line)
+      if (u.kind === 'text' && !u.kids.length && u.b - u.y <= 60 && !/^\s*©/.test(u.el.textContent)) {
         var tw = u.r - u.x, host = null, where = 'after';
         media.forEach(function (m) {
           if (host) return;
@@ -281,9 +251,14 @@
             var bb = hasBorder(m.main.style) ? px(m.main.style.borderBottomWidth) : 0;
             where = bb >= 24 && u.y >= m.b - bb - 8 ? 'edge' : (u.y + u.b) / 2 < (m.y + m.b) / 2 ? 'before' : 'after';
             if (where === 'edge') u.edge = bb;
-          } else if (u.y >= m.b - 30 && u.y <= m.b + 60 && hOverlap(u, m) >= 0.5 * Math.min(tw, m.r - m.x)) host = m;
+          }   // text below the frame (not on it) stays ordinary page text
         });
-        if (host) { (host.grp = host.grp || { before: [], after: [] })[where === 'before' ? 'before' : 'after'].push(u); return; }
+        // a title on the lower part of a framed picture (on its red edge) is drawn with the picture; other text
+        // over a picture stays full-size page text, just above the picture (top half) or below it
+        if (host && hasBorder(host.main.style) && where !== 'before') {
+          (host.grp = host.grp || { before: [], after: [] }).after.push(u); return;
+        }
+        if (host && where === 'before') u.y = host.y - 0.5;
       }
       groups.push(u);
     });
@@ -311,25 +286,8 @@
       var rowEl = document.createElement('div');
       rowEl.className = 'm-row' + (row.length > 1 ? ' m-multi' : '');
       row.forEach(function (u) {
-        var node = u.el;
-        if (u.grp) {
-          node = document.createElement('div');
-          node.className = 'm-grp';
-          u.grp.before.sort(byY).forEach(function (t) { node.appendChild(t.el); });
-          node.appendChild(u.el);
-          u.grp.after.sort(byY).forEach(function (t) {
-            if (t.edge) {
-              var s = t.main.style;
-              s.setProperty('margin-top', -(t.edge + 6) + 'px', 'important');
-              s.setProperty('height', t.edge + 'px', 'important');
-              s.display = 'flex'; s.alignItems = 'center'; s.justifyContent = 'center'; s.zIndex = 1000;  // above the frame
-              t.el.style.maxWidth = '100%';
-            }
-            node.appendChild(t.el);
-          });
-        }
+        var node = u.kind === 'media' ? picIsland(u) : u.el;
         rowEl.appendChild(node);
-        if (u.badges) u.badges.forEach(function (b) { pinOnto(b, u); });
         if (u.kids.length) layout(u.main, u.kids);
       });
       parentEl.appendChild(rowEl);
@@ -337,20 +295,55 @@
     // anything left over (scripts, hidden spacers) stays where it was, after the rows
   }
   function byY(a, b) { return a.y - b.y; }
-  // place picture b on top of picture m, at the same spot as on desktop, sized in proportion to m
-  function pinOnto(b, m) {
-    var ms = m.main.style, bd = hasBorder(ms);
-    // m's picture area on desktop (its borders may have been evened out since, so use the original box)
-    var cx = m.x + (bd ? px(m.origBL) : 0), cy = m.y + (bd ? px(m.origBT) : 0);
-    var cw = px(ms.width), ch = px(ms.height);
-    if (!cw || !ch) return;
-    var o = b.main, os = o.style;
-    m.main.appendChild(b.el);
-    o.classList.remove('m-flow', 'm-media');
-    os.position = 'absolute'; os.margin = '0'; os.maxWidth = 'none'; os.aspectRatio = '';
-    os.left = ((b.x - cx) / cw * 100) + '%'; os.top = ((b.y - cy) / ch * 100) + '%';
-    os.width = ((b.r - b.x) / cw * 100) + '%'; os.height = ((b.b - b.y) / ch * 100) + '%';
-    os.zIndex = 5;
+  // A picture keeps its desktop arrangement: its frame, the title on or under the frame, anything laid over it.
+  // The group is drawn exactly as on desktop and shrunk as a whole to fit the screen (fitGroups), so pictures
+  // never get squashed and titles never spill off their frames.
+  function picIsland(u) {
+    var members = [u].concat(u.grp ? u.grp.before.concat(u.grp.after) : [], u.badges || []);
+    members.forEach(function (m) { if (m !== u) { m.main.style.cssText = m.origCss; m.main.className = m.origClass; } });
+    fixFrame(u);
+    var objs = [];
+    members.forEach(function (m) { objs = objs.concat(m.objs); });
+    var bx = objs.map(boxOf);
+    var ux = Math.min.apply(null, bx.map(function (b) { return b.x; })), uy = Math.min.apply(null, bx.map(function (b) { return b.y; }));
+    var ur = Math.max.apply(null, bx.map(function (b) { return b.r; })), ub = Math.max.apply(null, bx.map(function (b) { return b.b; }));
+    var wrap = document.createElement('div');
+    wrap.className = 'm-isle';
+    wrap.style.width = (ur - ux) + 'px'; wrap.style.height = (ub - uy) + 'px';
+    members.forEach(function (m) { wrap.appendChild(m.el); });
+    objs.forEach(function (o, i) { o.style.left = (bx[i].x - ux) + 'px'; o.style.top = (bx[i].y - uy) + 'px'; });
+    return wrap;
+  }
+  // even out a picture's frame and trim any strip that is hidden on desktop
+  function fixFrame(u) {
+    var o = u.main, st = o.style;
+      // a frame much thicker on one side (the opening GIF's, whose extra width is hidden by a strip on
+      // desktop) would push the picture off-centre: give both sides the thinner width
+      // and frames a few pixels thicker on one side look lopsided on a phone: make the two sides match
+      if (hasBorder(st)) {
+        var bl = px(st.borderLeftWidth), br = px(st.borderRightWidth);
+        if (Math.min(bl, br) > 0 && bl !== br)
+          st.borderLeftWidth = st.borderRightWidth =
+            (Math.max(bl, br) >= 2 * Math.min(bl, br) ? Math.min(bl, br) : Math.round((bl + br) / 2)) + 'px';
+      }
+      var pl = px(st.paddingLeft), pr = px(st.paddingRight);
+      if (pl !== pr) st.paddingLeft = st.paddingRight = Math.round((pl + pr) / 2) + 'px';
+      var w = px(st.width), h = px(st.height);
+      var side =hasBorder(st) ? px(st.borderLeftWidth) + px(st.borderRightWidth) : 0;
+      side += px(st.paddingLeft) + px(st.paddingRight);
+      var cl = u.cropL || 0, cr = u.cropR || 0, shown = w - cl - cr;
+      if (w && h && shown > 0.5 * w) {
+        if (cl || cr) {
+          // show only the part that is visible on desktop
+          st.width = shown + 'px'; st.overflow = 'hidden';
+          var inner = o.querySelector('img, video, canvas');
+          if (inner) {
+            inner.style.setProperty('width', (w / shown * 100) + '%', 'important');
+            inner.style.setProperty('max-width', 'none', 'important');
+            inner.style.marginLeft = -(cl / shown * 100) + '%';
+          }
+        }
+      }
   }
   // a box of menu tabs: only short texts, at least one a link (the current page's tab often isn't one)
   function isMenu(u) {
