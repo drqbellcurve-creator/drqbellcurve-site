@@ -57,3 +57,23 @@ html.m .zipm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: elli
 html.m .zipm-score { flex: none; }
 html.m .zipm-note { font-size: 15px; margin: 8px 0 0; min-height: 0; }
 html.m .zipm-char { display: block; width: 46%; max-width: 190px; height: auto; margin: 14px auto 0; }html.m .zipm-fx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+
+/* ...as if on a CRT screen: chunky pixels, phosphor glow with a little colour fringe, scanlines, a soft
+   rolling band and a faint flicker */
+html.m .zipm-crt {
+  filter: url(#zipm-px);
+  text-shadow: -1px 0 rgba(255, 40, 20, .35), 1px 0 rgba(60, 170, 255, .3), 0 0 6px rgba(255, 229, 41, .55);
+}
+html.m .zipm::after {
+  content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; z-index: 3;
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .07) 50%, rgba(255, 255, 255, 0) 100%) 0 -30% / 100% 26% no-repeat,
+    repeating-linear-gradient(to bottom, rgba(0, 0, 20, .22) 0 1px, rgba(0, 0, 0, 0) 1px 3px);
+  animation: zipm-roll 7s linear infinite, zipm-flicker 3.1s steps(1) infinite;
+}
+@keyframes zipm-roll { from { background-position: 0 -30%, 0 0; } to { background-position: 0 130%, 0 0; } }
+@keyframes zipm-flicker {
+  0%, 100% { opacity: 1; } 7% { opacity: .82; } 9% { opacity: 1; } 41% { opacity: .9; } 43% { opacity: 1; }
+  72% { opacity: .86; } 73% { opacity: 1; } 88% { opacity: .93; } 90% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { html.m .zipm::after { animation: none; } }

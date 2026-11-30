@@ -52,11 +52,22 @@ function phoneBoards() {
   if (!box) return;
   box.innerHTML =
     '<div class="zipm" data-m-flow>' +
+      // the text sits on a CRT: drawn in slightly chunky pixels (this SVG filter), with glow, scanlines and a
+      // flicker (css). Each pixel block is about 3 real screen pixels, whatever the phone's pixel density.
+      (function () {
+        var dpr = window.devicePixelRatio || 1, dev = 1 / dpr, blk = (dpr >= 2 ? 3 : 2) / dpr;
+        return '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="zipm-px" x="0" y="0" width="100%" height="100%">' +
+          '<feFlood x="' + (blk / 2) + '" y="' + (blk / 2) + '" width="' + dev + '" height="' + dev + '"/>' +
+          '<feComposite width="' + blk + '" height="' + blk + '"/><feTile result="dots"/>' +
+          '<feComposite in="SourceGraphic" in2="dots" operator="in"/><feMorphology operator="dilate" radius="' + (blk / 2) + '"/></filter></svg>';
+      })() +
+      '<div class="zipm-crt">' +
       '<p class="zipm-visit">Visit the Dr. Q Bellcurve site on your desktop to play ' +
         '<img class="zipm-logo" src="assets/vault.head.176602290483.png" alt="ZIP"></p>' +
       '<h3>ALL-TIME TOP 10 LEADERBOARD</h3><ol class="zipm-list" data-n="10" data-board="all"></ol>' +
       '<h3>TODAY\'S TOP 5 LEADERBOARD</h3><ol class="zipm-list" data-n="5" data-board="today"></ol>' +
       '<p class="zipm-note"></p>' +
+      '</div>' +
       '<img class="zipm-char" src="assets/zip-character-cutout.png" alt="">' +
       '<canvas class="zipm-fx"></canvas>' +
     '</div>';
