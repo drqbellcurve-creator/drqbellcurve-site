@@ -163,6 +163,8 @@
         pics.splice(pics.indexOf(best), 1);
       } else if (area(u) >= 0.5 * area(all)) {
         var href = u.el.href;
+        // iPhones only send taps on plain backgrounds to the page when it looks clickable
+        document.body.style.cursor = 'pointer';
         document.addEventListener('click', function (e) {
           var t = e.target;
           if (t === pc || t === document.body || t === de ||
