@@ -245,6 +245,8 @@
       if (px(st['padding' + s]) > 10) st['padding' + s] = '10px';
     });
     if (u.text) scaleFont(o);
+    // the copyright line always stays on one line; fitLines() sizes its font to the screen
+    if (/^\s*©/.test(o.textContent)) o.classList.add('m-oneline');
     // Hotglue squeezes some single-line texts with a line height under 1; once they wrap, the lines would overlap
     if (/em$/.test(st.lineHeight) && parseFloat(st.lineHeight) < 1) st.lineHeight = '1.15em';
     [].slice.call(o.querySelectorAll('[style*="font-size"]')).forEach(scaleFont);
@@ -314,8 +316,22 @@
   }
   function byY(a, b) { return a.y - b.y; }
 
-  // shrink grouped boxes to the width they have
+  // shrink grouped boxes to the width they have, and one-line texts to fit across
   function fitIslands() {
+    fitLines();
+    fitGroups();
+  }
+  function fitLines() {
+    [].slice.call(document.querySelectorAll('.m-oneline')).forEach(function (el) {
+      if (!el.dataset.fs) el.dataset.fs = px(el.style.fontSize) || px(getComputedStyle(el).fontSize) || 16;
+      var base = +el.dataset.fs;
+      el.style.fontSize = base + 'px';
+      var avail = el.clientWidth - px(getComputedStyle(el).paddingLeft) - px(getComputedStyle(el).paddingRight);
+      var need = el.scrollWidth - px(getComputedStyle(el).paddingLeft) - px(getComputedStyle(el).paddingRight);
+      if (need > avail && avail > 0) el.style.fontSize = Math.max(6, Math.floor(base * avail / need * 10) / 10 - 0.2) + 'px';
+    });
+  }
+  function fitGroups() {
     [].slice.call(document.querySelectorAll('.m-isle')).forEach(function (el) {
       el.style.zoom = 1;
       var avail = el.parentNode.clientWidth, w = px(el.style.width);
