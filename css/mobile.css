@@ -31,9 +31,7 @@ html.m .m-flow {
 html.m .m-text { width: auto !important; max-width: 100%; }
 html.m .m-text, html.m .m-box { word-spacing: normal !important; }
 html.m .m-holder, html.m .m-box { width: auto !important; padding: 12px !important; }
-/* the same space above the first row and below the last, so a box's contents sit centred in it */
 html.m .m-holder > .m-row:first-child { margin-top: 4px; }
-html.m .m-holder > .m-row:last-child { margin-bottom: 4px; }
 html.m .m-media { display: block; margin: 0 auto; max-width: 100%; }
 html.m .m-media > img, html.m .m-media > video, html.m .m-media > canvas {
   display: block; width: 100% !important; height: 100% !important;
@@ -86,3 +84,5 @@ html.m .zipm-crt.zipm-drawn, html.m .zipm-crt.zipm-drawn * { color: transparent 
 html.m .zipm-crt.zipm-drawn img { opacity: 0; }/* video frames are shrunk with a transform (see picIsland in js/mobile.js); the holder takes the shrunk size */
 html.m .m-scaler { position: relative; margin: 0 auto; }
 html.m .m-isle.m-tf { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; }
+/* the front page's About box: its text sits 10px higher (the box keeps its size) */
+html.m [id="Welcome.head.173472888726"] { padding-top: 2px !important; padding-bottom: 22px !important; }
