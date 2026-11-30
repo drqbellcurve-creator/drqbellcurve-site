@@ -1,0 +1,256 @@
+/* Phone layout for the Dr. Q Bellcurve site.
+   The pages are a Hotglue export: every box is absolutely positioned on a 1693px-wide canvas, which a phone
+   can only show shrunk to a quarter of its size. On narrow screens this script rebuilds each page as a single
+   column instead, keeping the site's own boxes, colours and fonts:
+     - boxes that frame other things (the blue panel, white text boxes) keep their look and hold their contents,
+     - things that sit side by side (menu items, picture frames) become rows that wrap,
+     - captions stay with their picture, thin red bars stay as dividers, empty spacer boxes are dropped.
+   Desktop is untouched: the script returns immediately on wide screens.
+   Add ?mobile=1 to a page's address to preview the phone layout on a computer (?mobile=0 forces desktop). */
+(function () {
+  'use strict';
+  var de = document.documentElement;
+  var force = /[?&]mobile=([01])/.exec(location.search);
+  var vw = Math.min(de.clientWidth || 9999, window.innerWidth || 9999);
+  // a phone held sideways is wider than 820px, so also catch small touch screens
+  var phone = window.screen && Math.min(screen.width, screen.height) <= 600 &&
+    window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  if (!(force ? force[1] === '1' : (vw <= 820 || phone))) return;
+  de.classList.add('m');
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+
+  function run() {
+    try { build(); } catch (e) { if (window.console) console.error('mobile layout:', e); }
+    de.classList.add('m-ready');
+    fitIslands();
+    window.addEventListener('resize', fitIslands);
+    window.addEventListener('load', fitIslands);
+  }
+
+  function px(v) { return parseFloat(v) || 0; }
+  function isClear(c) { return !c || c === 'transparent' || /rgba\([^)]*,\s*0(\.0+)?\)$/.test(c); }
+  function hasBorder(st) {
+    return st.borderStyle && st.borderStyle !== 'none' &&
+      (px(st.borderTopWidth) + px(st.borderRightWidth) + px(st.borderBottomWidth) + px(st.borderLeftWidth)) > 0;
+  }
+  // an object's box on the desktop canvas, including padding and borders
+  function boxOf(o) {
+    var st = o.style, x = px(st.left), y = px(st.top);
+    var w = px(st.width) + px(st.paddingLeft) + px(st.paddingRight) + (hasBorder(st) ? px(st.borderLeftWidth) + px(st.borderRightWidth) : 0);
+    var h = px(st.height) + px(st.paddingTop) + px(st.paddingBottom) + (hasBorder(st) ? px(st.borderTopWidth) + px(st.borderBottomWidth) : 0);
+    return { x: x, y: y, r: x + w, b: y + h };
+  }
+  function area(u) { return (u.r - u.x) * (u.b - u.y); }
+  function hOverlap(a, b) { return Math.max(0, Math.min(a.r, b.r) - Math.max(a.x, b.x)); }
+  // mostly inside a box: starts inside it and at least 70% of it overlaps (Hotglue boxes often poke out a little)
+  function within(a, c) {
+    if (a.y < c.y - 14 || a.x < c.x - 14) return false;
+    var ix = Math.max(0, Math.min(a.r, c.r) - Math.max(a.x, c.x)), iy = Math.max(0, Math.min(a.b, c.b) - Math.max(a.y, c.y));
+    return ix * iy >= 0.7 * Math.max(1, area(a));
+  }
+  function inside(a, c, tol) { return a.x >= c.x - tol && a.r <= c.r + tol && a.y >= c.y - tol && a.b <= c.b + tol; }
+
+  // drop <br>s and blank text at the start and end of a text box (Hotglue pads boxes with them)
+  function trimBreaks(el) {
+    ['firstChild', 'lastChild'].forEach(function (end) {
+      var n;
+      while ((n = el[end]) && ((n.nodeType === 3 && !n.nodeValue.trim()) || n.nodeName === 'BR')) el.removeChild(n);
+    });
+  }
+  function scaleFont(o) {
+    var f = px(o.style.fontSize);
+    if (f > 16) o.style.fontSize = Math.min(34, Math.max(16, Math.round(f * 0.8))) + 'px';
+  }
+
+  // A narrow column of words spaced out with <br>s (like "DR / Q / BELLCURVE" beside three paragraphs) is
+  // a set of labels lined up with the text next to it. Split it into one box per word, each at its own height,
+  // so every label lands just above the paragraph it belongs to.
+  function splitLabels(pc) {
+    [].slice.call(pc.children).forEach(function (o) {
+      if (!o.classList.contains('object') || !o.classList.contains('text') || px(o.style.width) > 120) return;
+      if (o.getElementsByTagName('br').length < 2 || o.querySelector('img, a')) return;
+      var lh = parseFloat(o.style.lineHeight), fs = px(o.style.fontSize) || 16;
+      lh = /em$/.test(o.style.lineHeight) ? lh * fs : /px$/.test(o.style.lineHeight) ? lh : fs * 1.2;
+      var lines = o.innerHTML.split(/<br\s*\/?>/i), top = px(o.style.top) + px(o.style.paddingTop);
+      lines.forEach(function (html, i) {
+        if (!html.replace(/&nbsp;/g, '').trim()) return;
+        var c = o.cloneNode(false);
+        c.removeAttribute('id');
+        c.innerHTML = html.trim();
+        c.style.top = (top + i * lh) + 'px'; c.style.height = lh + 'px';
+        c.style.paddingTop = c.style.paddingBottom = '0px';
+        pc.insertBefore(c, o);
+      });
+      pc.removeChild(o);
+    });
+  }
+
+  function build() {
+    var pc = document.getElementById('page-center');
+    if (!pc) return;
+    splitLabels(pc);
+    var units = [];
+    [].slice.call(pc.children).forEach(function (el) {
+      if (el.tagName === 'SCRIPT') return;
+      var objs = el.classList.contains('object') ? [el] : [].slice.call(el.querySelectorAll('.object'));
+      if (!objs.length) return;
+      var bx = objs.map(boxOf);
+      var u = {
+        el: el, objs: objs, main: objs[0],
+        x: Math.min.apply(null, bx.map(function (b) { return b.x; })), y: Math.min.apply(null, bx.map(function (b) { return b.y; })),
+        r: Math.max.apply(null, bx.map(function (b) { return b.r; })), b: Math.max.apply(null, bx.map(function (b) { return b.b; })),
+        kids: [], parent: null
+      };
+      objs.forEach(function (o) { if (o.classList.contains('text')) trimBreaks(o); });
+      u.media = !!el.querySelector('img, video, canvas, iframe, svg');
+      u.text = !!el.textContent.trim();
+      var st = u.main.style;
+      u.decorated = objs.length === 1 && (!isClear(st.backgroundColor) || hasBorder(st));
+      u.island = objs.length > 1;
+      if (!u.media && !u.text) {
+        if (!u.decorated) u.kind = 'hide';
+        else if (u.b - u.y <= 16 && u.r - u.x >= 200) u.kind = 'bar';
+        else u.kind = 'box';
+      } else u.kind = u.island ? 'island' : u.media ? 'media' : 'text';
+      units.push(u);
+    });
+
+    // who sits inside whom: each thing goes into the smallest decorated box that contains it
+    var live = units.filter(function (u) { return u.kind !== 'hide'; });
+    live.forEach(function (u) {
+      var best = null;
+      live.forEach(function (c) {
+        if (c === u || !c.decorated || c.kind === 'bar' || c.kind === 'media' || area(c) <= area(u)) return;
+        if (within(u, c) && (!best || area(c) < area(best))) best = c;
+      });
+      u.parent = best;
+      if (best) best.kids.push(u);
+    });
+    var roots = live.filter(function (u) { return !u.parent; });
+
+    units.forEach(function (u) { if (u.kind === 'hide') u.el.style.display = 'none'; });
+    units.forEach(function (u) {
+      if (u.kind === 'hide') return;
+      if (u.kind === 'box' && !u.kids.length) { u.el.style.display = 'none'; return; }
+      style(u);
+    });
+    layout(pc, roots);
+    // the page's own spacer boxes are gone, so leave a little room at the bottom
+    pc.style.paddingBottom = '40px';
+  }
+
+  function style(u) {
+    var o = u.main, st = o.style;
+    if (u.kind === 'island') {
+      // several boxes behind one link (a sticker under a logo, a frame with its title): keep their
+      // arrangement and shrink the whole group to fit the screen
+      var el = u.el;
+      el.classList.add('m-isle');
+      el.style.width = (u.r - u.x) + 'px'; el.style.height = (u.b - u.y) + 'px';
+      u.objs.forEach(function (c) {
+        c.style.left = (px(c.style.left) - u.x) + 'px'; c.style.top = (px(c.style.top) - u.y) + 'px';
+      });
+      return;
+    }
+    o.classList.add('m-flow');
+    if (u.kind === 'bar') { o.classList.add('m-bar'); return; }
+    if (hasBorder(st) && u.kind !== 'media') {
+      // halve thick borders so they don't swamp a small screen
+      ['Top', 'Right', 'Bottom', 'Left'].forEach(function (s) {
+        var w = px(st['border' + s + 'Width']);
+        if (w > 4) st['border' + s + 'Width'] = Math.round(w / 2) + 'px';
+      });
+    }
+    if (u.kind === 'media') {
+      var w = px(st.width), h = px(st.height);
+      var side = hasBorder(st) ? px(st.borderLeftWidth) + px(st.borderRightWidth) : 0;
+      side += px(st.paddingLeft) + px(st.paddingRight);
+      o.classList.add('m-media');
+      if (w && h) { st.aspectRatio = w + ' / ' + h; st.maxWidth = 'calc(100% - ' + side + 'px)'; }
+      return;
+    }
+    o.classList.add(u.kind === 'box' ? 'm-box' : 'm-text');
+    if (u.kids.length) o.classList.add('m-holder');
+    // plain text boxes: big desktop margins would leave a thin column on a phone
+    if (!u.decorated) ['Top', 'Right', 'Bottom', 'Left'].forEach(function (s) {
+      if (px(st['padding' + s]) > 10) st['padding' + s] = '10px';
+    });
+    if (u.text) scaleFont(o);
+    // Hotglue squeezes some single-line texts with a line height under 1; once they wrap, the lines would overlap
+    if (/em$/.test(st.lineHeight) && parseFloat(st.lineHeight) < 1) st.lineHeight = '1.15em';
+    [].slice.call(o.querySelectorAll('[style*="font-size"]')).forEach(scaleFont);
+  }
+
+  // lay out a list of things inside a parent element, top to bottom, grouping side-by-side things into rows
+  function layout(parentEl, list) {
+    // captions (text just below a picture) and titles laid over a picture travel with the picture
+    var media = list.filter(function (u) { return u.kind === 'media'; });
+    var groups = [];
+    list.forEach(function (u) {
+      if (u.kind === 'text' && !u.kids.length) {
+        var tw = u.r - u.x, host = null, where = 'after';
+        media.forEach(function (m) {
+          if (host) return;
+          if (inside(u, m, 4)) {
+            host = m;
+            // a title written on the frame's thick bottom edge stays on that edge; one over the top half of
+            // the picture goes above it; anything else goes below it
+            var bb = hasBorder(m.main.style) ? px(m.main.style.borderBottomWidth) : 0;
+            where = bb >= 24 && u.y >= m.b - bb - 8 ? 'edge' : (u.y + u.b) / 2 < (m.y + m.b) / 2 ? 'before' : 'after';
+            if (where === 'edge') u.edge = bb;
+          } else if (u.y >= m.b - 30 && u.y <= m.b + 60 && hOverlap(u, m) >= 0.5 * Math.min(tw, m.r - m.x)) host = m;
+        });
+        if (host) { (host.grp = host.grp || { before: [], after: [] })[where === 'before' ? 'before' : 'after'].push(u); return; }
+      }
+      groups.push(u);
+    });
+    groups.sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+
+    var rows = [];
+    groups.forEach(function (u) {
+      var row = rows[rows.length - 1];
+      var fits = row && u.kind !== 'bar' && row[0].kind !== 'bar' && Math.abs(u.y - row[0].y) <= 25 &&
+        row.every(function (v) { return hOverlap(u, v) <= 4; });
+      if (fits) row.push(u); else rows.push([u]);
+    });
+
+    rows.forEach(function (row) {
+      row.sort(function (a, b) { return a.x - b.x; });
+      var rowEl = document.createElement('div');
+      rowEl.className = 'm-row' + (row.length > 1 ? ' m-multi' : '');
+      row.forEach(function (u) {
+        var node = u.el;
+        if (u.grp) {
+          node = document.createElement('div');
+          node.className = 'm-grp';
+          u.grp.before.sort(byY).forEach(function (t) { node.appendChild(t.el); });
+          node.appendChild(u.el);
+          u.grp.after.sort(byY).forEach(function (t) {
+            if (t.edge) {
+              var s = t.main.style;
+              s.setProperty('margin-top', -(t.edge + 6) + 'px', 'important');
+              s.setProperty('height', t.edge + 'px', 'important');
+              s.display = 'flex'; s.alignItems = 'center'; s.justifyContent = 'center'; s.zIndex = 1000;  // above the frame
+              t.el.style.maxWidth = '100%';
+            }
+            node.appendChild(t.el);
+          });
+        }
+        rowEl.appendChild(node);
+        if (u.kids.length) layout(u.main, u.kids);
+      });
+      parentEl.appendChild(rowEl);
+    });
+    // anything left over (scripts, hidden spacers) stays where it was, after the rows
+  }
+  function byY(a, b) { return a.y - b.y; }
+
+  // shrink grouped boxes to the width they have
+  function fitIslands() {
+    [].slice.call(document.querySelectorAll('.m-isle')).forEach(function (el) {
+      el.style.zoom = 1;
+      var avail = el.parentNode.clientWidth, w = px(el.style.width);
+      if (w && avail) el.style.zoom = Math.min(1, avail / w);
+    });
+  }
+})();

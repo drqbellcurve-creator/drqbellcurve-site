@@ -1,0 +1,43 @@
+/* Phone layout (see js/mobile.js). Everything here applies only once the script has marked the page
+   with html.m, on narrow screens; desktop never matches these rules. */
+
+/* hide the page until it has been rearranged, so the shrunken desktop layout never flashes up */
+html.m #page-center { visibility: hidden; }
+html.m.m-ready #page-center { visibility: visible; }
+
+html.m { overflow-x: hidden; }
+html.m body { margin: 0; }
+html.m #page-center {
+  zoom: 1 !important;              /* undo the desktop fit-to-width scaling */
+  width: auto !important; margin: 0 !important;
+  padding: 10px 12px 40px; box-sizing: border-box;
+  overflow-wrap: break-word;
+}
+
+/* rows: one thing per row, or several side by side that wrap when they don't fit */
+html.m .m-row { display: flex; flex-direction: column; align-items: stretch; margin: 8px 0; min-width: 0; }
+html.m .m-row.m-multi { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; }
+html.m .m-row > a { display: block; min-width: 0; }
+html.m .m-row.m-multi > a, html.m .m-row.m-multi > .m-grp, html.m .m-row.m-multi > .m-flow { flex: 0 1 auto; max-width: 100%; }
+html.m .m-grp { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
+html.m .m-grp > * { max-width: 100%; min-width: 0; }
+html.m .m-grp > a { display: block; }
+
+/* boxes taken out of their fixed positions */
+html.m .m-flow {
+  position: relative !important; left: auto !important; top: auto !important;
+  height: auto !important; min-height: 0 !important; box-sizing: content-box;
+}
+html.m .m-text { width: auto !important; max-width: 100%; }
+html.m .m-text, html.m .m-box { word-spacing: normal !important; }
+html.m .m-holder, html.m .m-box { width: auto !important; padding: 12px !important; }
+html.m .m-holder > .m-row:first-child { margin-top: 4px; }
+html.m .m-media { display: block; margin: 0 auto; max-width: 100%; }
+html.m .m-media > img, html.m .m-media > video, html.m .m-media > canvas {
+  display: block; width: 100% !important; height: 100% !important;
+}
+html.m .m-bar { width: auto !important; height: 5px !important; margin: 4px -12px !important; }
+html.m .menu-item { padding: 3px 8px; }
+
+/* several boxes behind one link keep their arrangement; the script shrinks the group to fit */
+html.m .m-isle { display: block; position: relative; margin: 0 auto; }

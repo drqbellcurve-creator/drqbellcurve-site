@@ -44,7 +44,9 @@
    Browser zoom (Ctrl +/-) is detected and multiplied in, so it still makes the page bigger or smaller. */
 function fitPage(){var e=document.getElementById('page-center');if(!e)return;var z=1;var r=window.outerWidth/window.innerWidth;if(window.top===window&&r>0.2&&r<5.5&&window.matchMedia&&matchMedia('(pointer: fine)').matches){var s=[.25,1/3,.5,2/3,.75,.8,.9,1,1.1,1.25,1.5,1.75,2,2.5,3,4,5];for(var i=0;i<s.length;i++)if(Math.abs(s[i]-r)<Math.abs(z-r))z=s[i];}e.style.zoom=document.documentElement.clientWidth*z/1693;}
 window.addEventListener('resize',fitPage);window.addEventListener('load',fitPage);
-</script></head>
+</script><link rel="stylesheet" type="text/css" href="css/mobile.css">
+<script src="js/mobile.js"></script>
+</head>
 <body id="CREW.head" class="page">
 <div id="page-center"><script>fitPage();</script>
 	<a href="index.html">
@@ -123,10 +125,6 @@ window.addEventListener('resize',fitPage);window.addEventListener('load',fitPage
 	<a href="contact.html">
 		<div id="CREW.head.173473681718" class="text resizable object menu-item" style="background-color: rgb(242, 32, 15); color: rgb(255, 229, 41); font-family: Georgia, serif; font-size: 26px; font-style: normal; font-weight: bold; height: 29.2222px; left: 1110.89px; position: absolute; top: 513.889px; width: 113.222px; z-index: 100;">
 			Contact
-		</div>
-	</a>
-	<a href="WELCOME_DEAR_FRIEND.html">
-		<div id="CREW.head.173448018759" class="text resizable object" style="background-color: transparent; height: 77.2222px; left: 746.889px; position: absolute; top: 702.889px; width: 269.222px; z-index: 100;">
 		</div>
 	</a>
 	<div id="CREW.head.173449908844" class="text resizable object" style="background-color: transparent; color: rgb(0, 0, 0); font-family: &quot;Times New Roman&quot;, Times, serif; font-size: 29px; font-style: normal; font-weight: normal; height: 24.2222px; left: 365.889px; letter-spacing: 1.23457e-08em; line-height: 0.746889em; position: absolute; top: 1177.89px; width: 969.222px; word-spacing: 0.0493827em; z-index: 100;">

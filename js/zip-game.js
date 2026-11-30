@@ -509,8 +509,9 @@ function ready(i) { return i.complete && i.naturalWidth > 0; }
 
 function resize() {
   var pc = document.getElementById('page-center');
-  var z = (pc && parseFloat(pc.style.zoom)) || 1;
-  var sc = z * (window.devicePixelRatio || 1);
+  // the page's real zoom (the phone layout overrides the desktop one), times how wide the canvas is shown
+  var z = (pc && parseFloat(window.getComputedStyle(pc).zoom)) || 1;
+  var sc = z * (window.devicePixelRatio || 1) * ((cv.clientWidth || W) / W);
   var w = Math.max(1, Math.round(W * sc)), h = Math.max(1, Math.round(H * sc));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
 }

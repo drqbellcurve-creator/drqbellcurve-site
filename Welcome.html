@@ -44,7 +44,9 @@
    Browser zoom (Ctrl +/-) is detected and multiplied in, so it still makes the page bigger or smaller. */
 function fitPage(){var e=document.getElementById('page-center');if(!e)return;var z=1;var r=window.outerWidth/window.innerWidth;if(window.top===window&&r>0.2&&r<5.5&&window.matchMedia&&matchMedia('(pointer: fine)').matches){var s=[.25,1/3,.5,2/3,.75,.8,.9,1,1.1,1.25,1.5,1.75,2,2.5,3,4,5];for(var i=0;i<s.length;i++)if(Math.abs(s[i]-r)<Math.abs(z-r))z=s[i];}e.style.zoom=document.documentElement.clientWidth*z/1693;}
 window.addEventListener('resize',fitPage);window.addEventListener('load',fitPage);
-</script></head>
+</script><link rel="stylesheet" type="text/css" href="css/mobile.css">
+<script src="js/mobile.js"></script>
+</head>
 <body id="Welcome.head" class="page">
 <div id="page-center"><script>fitPage();</script>
 	<a href="index.html">
@@ -130,10 +132,6 @@ window.addEventListener('resize',fitPage);window.addEventListener('load',fitPage
 	<div id="Welcome.head.173453222083" class="text resizable object" style="background-color: transparent; color: rgb(255, 255, 255); font-family: Georgia, serif; font-size: 26px; font-style: italic; font-weight: normal; height: 38.2222px; left: 372.889px; position: absolute; top: 707.889px; width: 175.222px; z-index: 100;">
 		About:
 	</div>
-	<a href="WELCOME_DEAR_FRIEND.html">
-		<div id="Welcome.head.173448018759" class="text resizable object" style="background-color: transparent; height: 77.2222px; left: 746.889px; position: absolute; top: 702.889px; width: 269.222px; z-index: 100;">
-		</div>
-	</a>
 	<div id="Welcome.head.173472888726" class="text resizable object" style="background-color: rgb(255, 255, 255); color: rgb(0, 0, 0); font-family: Georgia, serif; font-size: 26px; font-style: normal; font-weight: normal; height: 291px; left: 368px; line-height: 1.47718em; position: absolute; top: 753px; width: 941px; z-index: 102; border-style: solid; border-color: rgb(242, 32, 15); border-width: 4px 5px 4px 3px;">
 	</div>
 	<div id="Welcome.head.17345403676" class="text resizable object" style="background-color: transparent; font-family: Georgia, serif; font-size: 21px; font-style: italic; font-weight: bold; height: 210.867px; left: 382.056px; line-height: 1.27038em; position: absolute; top: 765.056px; width: 46.8667px; z-index: 104;">
