@@ -213,13 +213,17 @@
     if (u.kind === 'media') {
       // a frame much thicker on one side (the opening GIF's, whose extra width is hidden by a strip on
       // desktop) would push the picture off-centre: give both sides the thinner width
+      // and frames a few pixels thicker on one side look lopsided on a phone: make the two sides match
       if (hasBorder(st)) {
         var bl = px(st.borderLeftWidth), br = px(st.borderRightWidth);
-        if (Math.min(bl, br) > 0 && Math.max(bl, br) >= 2 * Math.min(bl, br))
-          st.borderLeftWidth = st.borderRightWidth = Math.min(bl, br) + 'px';
+        if (Math.min(bl, br) > 0 && bl !== br)
+          st.borderLeftWidth = st.borderRightWidth =
+            (Math.max(bl, br) >= 2 * Math.min(bl, br) ? Math.min(bl, br) : Math.round((bl + br) / 2)) + 'px';
       }
+      var pl = px(st.paddingLeft), pr = px(st.paddingRight);
+      if (pl !== pr) st.paddingLeft = st.paddingRight = Math.round((pl + pr) / 2) + 'px';
       var w = px(st.width), h = px(st.height);
-      var side = hasBorder(st) ? px(st.borderLeftWidth) + px(st.borderRightWidth) : 0;
+      var side =hasBorder(st) ? px(st.borderLeftWidth) + px(st.borderRightWidth) : 0;
       side += px(st.paddingLeft) + px(st.paddingRight);
       o.classList.add('m-media');
       var cl = u.cropL || 0, cr = u.cropR || 0, shown = w - cl - cr;
@@ -285,6 +289,15 @@
       if (fits) row.push(u); else rows.push([u]);
     });
 
+    // a menu sitting beside a picture (the gallery's Image / Video tabs) goes above it, not after it
+    var split = [];
+    rows.forEach(function (row) {
+      var menus = row.filter(isMenu), rest = row.filter(function (u) { return !isMenu(u); });
+      if (menus.length && rest.some(function (u) { return u.kind === 'media'; })) { split.push(menus); split.push(rest); }
+      else split.push(row);
+    });
+    rows = split;
+
     rows.forEach(function (row) {
       row.sort(function (a, b) { return a.x - b.x; });
       var rowEl = document.createElement('div');
@@ -315,6 +328,11 @@
     // anything left over (scripts, hidden spacers) stays where it was, after the rows
   }
   function byY(a, b) { return a.y - b.y; }
+  // a box of menu tabs: only short texts, at least one a link (the current page's tab often isn't one)
+  function isMenu(u) {
+    return u.kids.length > 0 && u.kids.every(function (k) { return k.kind === 'text'; }) &&
+      u.kids.some(function (k) { return k.el.tagName === 'A' || k.el.querySelector('a'); });
+  }
 
   // shrink grouped boxes to the width they have, and one-line texts to fit across
   function fitIslands() {
