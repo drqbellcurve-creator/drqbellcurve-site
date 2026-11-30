@@ -128,6 +128,20 @@
     });
     var roots = live.filter(function (u) { return !u.parent; });
 
+    // an empty coloured box laid over a picture's left or right edge (the opening GIF has one) hides that part
+    // of the picture on desktop; remember how much, so the phone layout can trim the same strip off
+    units.forEach(function (b) {
+      if (b.kind !== 'box' || b.kids.length) return;
+      units.forEach(function (m) {
+        if (m.kind !== 'media') return;
+        var ms = m.main.style, bd = hasBorder(ms);
+        var cx = m.x + (bd ? px(ms.borderLeftWidth) : 0) + px(ms.paddingLeft), cr = cx + px(ms.width);
+        var cy = m.y + (bd ? px(ms.borderTopWidth) : 0) + px(ms.paddingTop), cb = cy + px(ms.height);
+        if (b.y > cy + 20 || b.b < cb - 20) return;              // must cover the picture's full height
+        if (b.x > cx && b.x < cr && b.r >= cr - 2) m.cropR = Math.max(m.cropR || 0, cr - b.x);
+        if (b.r < cr && b.r > cx && b.x <= cx + 2) m.cropL = Math.max(m.cropL || 0, b.r - cx);
+      });
+    });
     keepHiddenLinks(pc, units);
     units.forEach(function (u) { if (u.kind === 'hide') u.el.style.display = 'none'; });
     units.forEach(function (u) {
@@ -197,11 +211,31 @@
       });
     }
     if (u.kind === 'media') {
+      // a frame much thicker on one side (the opening GIF's, whose extra width is hidden by a strip on
+      // desktop) would push the picture off-centre: give both sides the thinner width
+      if (hasBorder(st)) {
+        var bl = px(st.borderLeftWidth), br = px(st.borderRightWidth);
+        if (Math.min(bl, br) > 0 && Math.max(bl, br) >= 2 * Math.min(bl, br))
+          st.borderLeftWidth = st.borderRightWidth = Math.min(bl, br) + 'px';
+      }
       var w = px(st.width), h = px(st.height);
       var side = hasBorder(st) ? px(st.borderLeftWidth) + px(st.borderRightWidth) : 0;
       side += px(st.paddingLeft) + px(st.paddingRight);
       o.classList.add('m-media');
-      if (w && h) { st.aspectRatio = w + ' / ' + h; st.maxWidth = 'calc(100% - ' + side + 'px)'; }
+      var cl = u.cropL || 0, cr = u.cropR || 0, shown = w - cl - cr;
+      if (w && h && shown > 0.5 * w) {
+        st.aspectRatio = shown + ' / ' + h; st.maxWidth = 'calc(100% - ' + side + 'px)';
+        if (cl || cr) {
+          // show only the part that is visible on desktop
+          st.width = shown + 'px'; st.overflow = 'hidden';
+          var inner = o.querySelector('img, video, canvas');
+          if (inner) {
+            inner.style.setProperty('width', (w / shown * 100) + '%', 'important');
+            inner.style.setProperty('max-width', 'none', 'important');
+            inner.style.marginLeft = -(cl / shown * 100) + '%';
+          }
+        }
+      }
       return;
     }
     o.classList.add(u.kind === 'box' ? 'm-box' : 'm-text');
