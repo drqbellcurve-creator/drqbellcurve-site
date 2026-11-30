@@ -149,6 +149,10 @@
       });
     });
     keepHiddenLinks(pc, units);
+    // no X back to the opening page on phones: once you've entered the site, you stay in it
+    units.forEach(function (u) {
+      if (u.el.tagName === 'A' && /^index\.html$/i.test(u.el.getAttribute('href') || '') && u.text) u.kind = 'hide';
+    });
     units.forEach(function (u) { if (u.kind === 'hide') u.el.style.display = 'none'; });
     units.forEach(function (u) {
       if (u.kind === 'hide') return;
