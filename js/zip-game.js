@@ -37,6 +37,10 @@ var ROUND = 60;
 var PRIM = { pts: 100, size: 74, r: 27, frames: 48, cols: 8, fw: 134, fh: 136, fps: 25 };
 var JENS = { pts: 3000, w: 54, h: 72, r: 29, chance: 0.12 };
 var BEST_KEY = 'zipShotBest';
+// The public leaderboard (a Cloudflare Worker, see zip-leaderboard/worker.js). Empty = no leaderboard.
+var LB_URL = 'https://zip-leaderboard.tyler-vno.workers.dev/scores';
+var NAME_KEY = 'zipName', NAME_MAX = 12, NAME_OK = /^[A-Za-z0-9 ._!?-]$/;
+var NAME_CYCLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
 
 /* ---------- the Jens combo ---------- */
 // Hitting Jens freezes the clock, clears the sky and makes him 50% bigger. A power bar rises and falls;
@@ -147,12 +151,83 @@ function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/
 function loadBest() { try { return parseInt(window.localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; } }
 function saveBest(v) { try { window.localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} }
 
+/* ---------- public leaderboard ---------- */
+// boards = { all: [{name, score}] top 10, today: [...] top 5 }, or null until loaded
+var boards = null;
+function lbRequest(method, body, done) {
+  if (!LB_URL || !window.fetch) { done('offline'); return; }
+  var finished = false, timer = setTimeout(function () { if (!finished) { finished = true; done('offline'); } }, 8000);
+  var opt = { method: method, cache: 'no-store' };
+  if (body) { opt.headers = { 'Content-Type': 'application/json' }; opt.body = JSON.stringify(body); }
+  fetch(LB_URL, opt).then(function (r) {
+    return r.json().then(function (j) { return { ok: r.ok, j: j }; });
+  }).then(function (res) {
+    if (finished) return; finished = true; clearTimeout(timer);
+    if (res.ok && res.j && res.j.all) { boards = res.j; done(null); } else done((res.j && res.j.error) || 'offline');
+  }).catch(function () { if (!finished) { finished = true; clearTimeout(timer); done('offline'); } });
+}
+function loadName() { try { return (window.localStorage.getItem(NAME_KEY) || '').slice(0, NAME_MAX); } catch (e) { return ''; } }
+function saveName(v) { try { window.localStorage.setItem(NAME_KEY, v); } catch (e) {} }
+// does this score earn a place on either board?
+function qualifies(score) {
+  if (!boards || score <= 0 || !s.hits) return false;
+  var a = boards.all, t = boards.today;
+  return a.length < 10 || score > a[a.length - 1].score || t.length < 5 || score > t[t.length - 1].score;
+}
+// after a round: fetch fresh boards, then ask for a name if the score makes it
+function checkLeaderboard() {
+  if (!LB_URL) return;
+  var me = s;
+  me.lb = { phase: 'checking', name: '', cur: 0, err: '' };
+  lbRequest('GET', null, function (err) {
+    if (s !== me) return;
+    if (err) { me.lb.phase = 'error'; return; }
+    if (qualifies(me.score)) { var n = loadName(); me.lb.phase = 'enter'; me.lb.name = n; me.lb.cur = Math.min(n.length, NAME_MAX - 1); }
+    else me.lb.phase = 'done';
+  });
+}
+function submitName() {
+  var lb = s.lb, name = lb.name.replace(/\s+/g, ' ').trim(), me = s;
+  if (!name) { lb.err = 'Type a name first'; return; }
+  lb.phase = 'sending'; lb.err = '';
+  lbRequest('POST', { name: name, score: Math.round(me.score), hits: me.hits, shots: me.shots }, function (err) {
+    if (s !== me) return;
+    if (err) { lb.phase = 'enter'; lb.err = err === 'offline' ? 'Could not reach the leaderboard, Enter to retry' : err; return; }
+    saveName(name); lb.phase = 'done'; lb.mine = { name: name, score: Math.round(me.score) };
+    SFX.win(2);
+  });
+}
+function lbBusy() { return s.lb && (s.lb.phase === 'checking' || s.lb.phase === 'enter' || s.lb.phase === 'sending'); }
+// typing a name: letters type in, Backspace deletes, ↑ ↓ change the letter, ← → move, Enter saves, Esc skips
+function nameKey(e) {
+  var lb = s.lb, k = e.key, nm = lb.name;
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (k === 'Enter') { submitName(); return true; }
+  if (k === 'Escape') { lb.phase = 'done'; return true; }
+  if (k === 'Backspace') { if (lb.cur > 0) { lb.name = nm.slice(0, lb.cur - 1) + nm.slice(lb.cur); lb.cur--; } lb.err = ''; return true; }
+  var arrow = MAP[k];
+  if (arrow === 'left') { lb.cur = Math.max(0, lb.cur - 1); return true; }
+  if (arrow === 'right') { if (lb.cur < nm.length && lb.cur < NAME_MAX - 1) lb.cur++; return true; }
+  if (arrow === 'up' || arrow === 'down') {
+    if (lb.cur >= nm.length) nm += arrow === 'up' ? NAME_CYCLE.charAt(NAME_CYCLE.length - 1) : NAME_CYCLE.charAt(1);
+    var i = NAME_CYCLE.indexOf(nm.charAt(lb.cur).toUpperCase());
+    var c = NAME_CYCLE.charAt((i + (arrow === 'up' ? 1 : -1) + NAME_CYCLE.length) % NAME_CYCLE.length);
+    lb.name = nm.slice(0, lb.cur) + c + nm.slice(lb.cur + 1); lb.err = ''; SFX.tick(); return true;
+  }
+  if (k.length === 1 && NAME_OK.test(k)) {
+    if (lb.cur < NAME_MAX) { lb.name = nm.slice(0, lb.cur) + k + nm.slice(lb.cur + 1); lb.cur = Math.min(lb.cur + 1, NAME_MAX - 1); }
+    lb.err = ''; return true;
+  }
+  return false;
+}
+
 /* ---------- round flow ---------- */
 function startRound() { newState('play'); s.needRelease = true; SFX.start(); }
 function endRound() {
   s.mode = 'over'; s.overT = 0; SFX.end();
   if (s.yoState === 'out') s.yoState = 'back';
   if (s.score > best) { best = s.score; s.newBest = true; saveBest(best); }
+  checkLeaderboard();
 }
 function fire() {
   s.flyAng = s.aim;
@@ -621,8 +696,45 @@ function drawOverlay() {
     text(s.newBest ? 'NEW BEST!' : 'Best  ' + fmt(best), cx, 168, 22, 'center');
     var acc = s.shots ? Math.round(100 * s.hitShots / s.shots) : 0;
     text('Hits ' + s.hits + '   ·   Accuracy ' + acc + '%', cx, 196, 19, 'center');
-    if (s.overT > 1 && blink) text('Press ↑ to play again', cx, 232, 24, 'center');
+    var lb = s.lb;
+    if (lb && lb.phase === 'enter') drawNameEntry(lb, cx);
+    else if (lb && lb.phase === 'checking') text('Checking the leaderboard…', cx, 232, 22, 'center');
+    else if (lb && lb.phase === 'sending') text('Saving…', cx, 232, 22, 'center');
+    else if (s.overT > 1 && blink) text('Press ↑ to play again', cx, 232, 24, 'center');
+    if (lb && lb.phase === 'error' && s.overT > 1) text('Leaderboard offline', cx, 262, 18, 'center');
   }
+  if ((s.mode === 'title' || (s.mode === 'over' && s.overT > 0.4)) && boards) {
+    var mine = s.mode === 'over' && s.lb && s.lb.mine;
+    drawBoard(40, 300, 'ALL-TIME TOP 10', boards.all, 10, mine);
+    drawBoard(W - 340, 300, "TODAY'S TOP 5", boards.today, 5, mine);
+  }
+}
+// one board: a title, then ranked rows of name and score; the player's new entry sits on a red bar
+function drawBoard(x, w, title, rows, n, mine) {
+  var y = 300, step = 26, marked = false;
+  text(title, x + w / 2, y, 20, 'center');
+  for (var i = 0; i < n; i++) {
+    var ry = y + 32 + i * step, r = rows[i];
+    if (r && mine && !marked && r.name === mine.name && r.score === mine.score) {
+      marked = true; g.fillStyle = 'rgb(242, 32, 15)'; g.fillRect(x - 8, ry - 19, w + 16, 25);
+    }
+    text((i + 1) + '.', x + 26, ry, 18, 'right');
+    text(r ? r.name : '—', x + 36, ry, 18, 'left');
+    if (r) text(fmt(r.score), x + w, ry, 18, 'right');
+  }
+}
+// the name entry: twelve slots, the current one blinking red
+function drawNameEntry(lb, cx) {
+  text('You made the leaderboard! Type your name:', cx, 230, 22, 'center');
+  var cw = 26, x0 = cx - NAME_MAX * cw / 2, y = 272, on = Math.floor(Date.now() / 300) % 2;
+  for (var i = 0; i < NAME_MAX; i++) {
+    var sx = x0 + i * cw + cw / 2, cur = i === lb.cur;
+    g.fillStyle = cur && on ? 'rgb(242, 32, 15)' : COL.yellow;
+    g.fillRect(sx - 9, y + 6, 18, 3);
+    var ch = lb.name.charAt(i);
+    if (ch && ch !== ' ') text(ch, sx, y, 26, 'center');
+  }
+  text(lb.err || 'Enter to save   ·   Esc to skip', cx, y + 34, 17, 'center', lb.err ? 'rgb(242, 32, 15)' : null);
 }
 
 function render() {
@@ -674,6 +786,11 @@ cv.addEventListener('click', function (e) { if (overSoundBtn(e)) { SFX.toggle();
 cv.addEventListener('mousemove', function (e) { cv.style.cursor = overSoundBtn(e) ? 'pointer' : 'default'; });
 var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };
 window.addEventListener('keydown', function (e) {
+  if (s.mode === 'over' && s.lb && s.lb.phase === 'enter') {
+    SFX.wake();
+    if (nameKey(e)) e.preventDefault();
+    return;
+  }
   var k = MAP[e.key];
   if (!k) return;
   e.preventDefault();
@@ -681,7 +798,7 @@ window.addEventListener('keydown', function (e) {
   if (!keys[k]) {
     if (k === 'up') {
       if (s.combo && s.combo.phase === 'power') judgeCombo();
-      else if (s.mode === 'title' || (s.mode === 'over' && s.overT > 1)) startRound();
+      else if (s.mode === 'title' || (s.mode === 'over' && s.overT > 1 && !lbBusy())) startRound();
     } else if (k === 'down' && s.mode === 'play' && !s.combo) recall();
   }
   keys[k] = true;
@@ -707,5 +824,6 @@ function frame(ts) {
   window.requestAnimationFrame(frame);
 }
 newState('title');
+lbRequest('GET', null, function () {});   // show the boards on the title screen
 window.requestAnimationFrame(frame);
 })();
