@@ -116,8 +116,10 @@
       units.push(u);
     });
 
+    units = inlineButtons(units);
+
     // who sits inside whom: each thing goes into the smallest decorated box that contains it
-    var live = units.filter(function (u) { return u.kind !== 'hide'; });
+    var live =units.filter(function (u) { return u.kind !== 'hide'; });
     live.forEach(function (u) {
       var best = null;
       live.forEach(function (c) {
@@ -153,6 +155,42 @@
     layout(pc, roots);
     // the page's own spacer boxes are gone, so leave a little room at the bottom
     pc.style.paddingBottom = '40px';
+  }
+
+  // A small link button laid over the end of a paragraph ("...on the contact page: [Contact]", or
+  // "Please [Contact] us to have an article featured") is part of that sentence: put it inline at the end of the
+  // paragraph, and bring along any short text that continues the sentence right after the button.
+  function inlineButtons(units) {
+    var gone = [];
+    units.forEach(function (b) {
+      if (b.kind !== 'text' || b.el.tagName !== 'A' || !b.decorated || b.el.textContent.trim().length > 20) return;
+      var para = null;
+      units.forEach(function (p) {
+        if (p === b || p.kind !== 'text' || p.el.tagName === 'A' || p.decorated || gone.indexOf(p) >= 0) return;
+        var ix = Math.max(0, Math.min(b.r, p.r) - Math.max(b.x, p.x)), iy = Math.max(0, Math.min(b.b, p.b) - Math.max(b.y, p.y));
+        if (ix * iy >= 0.6 * area(b) && (!para || area(p) < area(para))) para = p;
+      });
+      if (!para) return;
+      var rest = null;
+      units.forEach(function (n) {
+        if (n === b || n === para || n.kind !== 'text' || n.el.tagName === 'A' || n.decorated) return;
+        if (Math.abs(n.y - b.y) <= 10 && n.x >= b.r - 4 && n.x <= b.r + 40 && n.b - n.y <= 40) rest = n;
+      });
+      var o = b.main, st = o.style;
+      st.position = 'static'; st.display = 'inline-block'; st.width = 'auto'; st.height = 'auto';
+      st.padding = '0 6px'; st.fontSize = '0.9em'; st.lineHeight = '1.3';
+      b.el.style.display = 'inline';
+      para.main.appendChild(document.createTextNode(' '));
+      para.main.appendChild(b.el);
+      gone.push(b);
+      if (rest) {
+        para.main.appendChild(document.createTextNode(' '));
+        while (rest.main.firstChild) para.main.appendChild(rest.main.firstChild);
+        rest.el.parentNode.removeChild(rest.el);
+        gone.push(rest);
+      }
+    });
+    return units.filter(function (u) { return gone.indexOf(u) < 0; });
   }
 
   // Hotglue makes a picture clickable by laying an invisible link box over it, and the opening pages have one
