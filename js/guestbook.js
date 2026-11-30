@@ -10,17 +10,21 @@
 
   box.innerHTML =
     '<form class="gb-form" novalidate>' +
-      '<label class="gb-label">Name<input class="gb-name-in" name="name" maxlength="' + NAME_MAX + '" autocomplete="nickname"></label>' +
-      '<label class="gb-label">Message<textarea class="gb-msg-in" name="message" maxlength="' + MSG_MAX + '" rows="3"></textarea></label>' +
-      '<div class="gb-actions"><span class="gb-count">0 / ' + MSG_MAX + '</span>' +
-        '<button type="submit" class="gb-sign">Sign the guest book</button></div>' +
+      // laid out like an old-web guest book: a little table of labelled one-line fields with "Post" at the end of
+      // the message line, then the entries under a centred heading
+      '<table class="gb-table"><tr><th><label for="gb-name">Name:</label></th>' +
+        '<td><input id="gb-name" class="gb-name-in" name="name" maxlength="' + NAME_MAX + '" autocomplete="nickname"></td><td></td></tr>' +
+      '<tr><th><label for="gb-msg">Message:</label></th>' +
+        '<td><input id="gb-msg" class="gb-msg-in" name="message" maxlength="' + MSG_MAX + '" autocomplete="off"></td>' +
+        '<td><button type="submit" class="gb-post">Post</button></td></tr></table>' +
       '<p class="gb-status" role="status"></p>' +
     '</form>' +
+    '<p class="gb-title">~ Signatures ~</p>' +
     '<div class="gb-list" aria-live="polite"><p class="gb-empty">Loading the guest book…</p></div>';
 
   var form = box.querySelector('.gb-form'), nameIn = box.querySelector('.gb-name-in'), msgIn = box.querySelector('.gb-msg-in');
-  var count = box.querySelector('.gb-count'), status = box.querySelector('.gb-status'), list = box.querySelector('.gb-list');
-  var button = box.querySelector('.gb-sign');
+  var status = box.querySelector('.gb-status'), list = box.querySelector('.gb-list');
+  var button = box.querySelector('.gb-post');
   try { nameIn.value = (window.localStorage.getItem(NAME_KEY) || '').slice(0, NAME_MAX); } catch (e) {}
 
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -31,12 +35,15 @@
   function show(messages) {
     list.innerHTML = '';
     if (!messages.length) { list.innerHTML = '<p class="gb-empty">No messages yet. Be the first to sign!</p>'; return; }
-    messages.forEach(function (m) {
-      var entry = document.createElement('div'), head = document.createElement('div');
-      var who = document.createElement('span'), when = document.createElement('span'), text = document.createElement('p');
-      entry.className = 'gb-entry'; head.className = 'gb-head'; who.className = 'gb-who'; when.className = 'gb-when'; text.className = 'gb-text';
-      who.textContent = m.name; when.textContent = niceDay(m.day); text.textContent = m.message;
-      head.appendChild(who); head.appendChild(when); entry.appendChild(head); entry.appendChild(text);
+    messages.forEach(function (m, i) {
+      // "#3  Name wrote on Nov 29, 2026:" with the message indented underneath, a rule between entries
+      var entry = document.createElement('div'), head = document.createElement('p'), num = document.createElement('span');
+      var who = document.createElement('b'), when = document.createElement('i'), text = document.createElement('p');
+      entry.className = 'gb-entry'; head.className = 'gb-head'; num.className = 'gb-num'; text.className = 'gb-text';
+      num.textContent = '#' + (messages.length - i); who.textContent = m.name; when.textContent = niceDay(m.day); text.textContent = m.message;
+      head.appendChild(num); head.appendChild(document.createTextNode(' ')); head.appendChild(who);
+      head.appendChild(document.createTextNode(' wrote on ')); head.appendChild(when); head.appendChild(document.createTextNode(':'));
+      entry.appendChild(head); entry.appendChild(text);
       list.appendChild(entry);
     });
   }
@@ -53,7 +60,9 @@
       .catch(function () { list.innerHTML = '<p class="gb-empty">The guest book is resting. Try again later.</p>'; });
   }
 
-  msgIn.addEventListener('input', function () { count.textContent = msgIn.value.length + ' / ' + MSG_MAX; });
+  // no count: the message itself turns red once it reaches the 280-character limit
+  function counted() { msgIn.classList.toggle('gb-full', msgIn.value.length >= MSG_MAX); }
+  msgIn.addEventListener('input', counted);
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var name = nameIn.value.replace(/\s+/g, ' ').trim(), message = msgIn.value.trim();
@@ -62,7 +71,7 @@
     button.disabled = true; say('Signing…');
     request({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, message: message }) })
       .then(function (j) {
-        show(j.messages); msgIn.value = ''; count.textContent = '0 / ' + MSG_MAX;
+        show(j.messages); msgIn.value = ''; counted();
         try { window.localStorage.setItem(NAME_KEY, name); } catch (e2) {}
         say('Thanks for signing!');
       })

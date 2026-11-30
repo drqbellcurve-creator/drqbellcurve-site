@@ -1,42 +1,46 @@
-/* The guest book on the contact page (js/guestbook.js), in the site's style: Georgia, a white box with a red
-   frame, red buttons with yellow lettering that turn yellow with red lettering when hovered. */
-#guestbook { font-family: Georgia, serif; color: rgb(0, 0, 0); box-sizing: content-box; display: flex; flex-direction: column; }
+/* The guest book on the contact page (js/guestbook.js): barebones, like the ZIP game's screens — the site blue
+   all the way through and white Georgia text — laid out like an old-web guest book: a small table of labelled
+   one-line fields, a centred "~ Signatures ~" heading and numbered entries between plain rules. The only other
+   colour is red, for a message that has reached its 280-character limit. */
+#guestbook { font-family: Georgia, serif; color: rgb(255, 255, 255); box-sizing: content-box; display: flex; flex-direction: column; }
 #guestbook * { box-sizing: border-box; }
 
-.gb-form { flex: none; margin: 0 0 10px; }
-.gb-label { display: block; font-size: 19px; font-style: italic; margin: 0 0 8px; }
+.gb-form { flex: none; margin: 0; }
+.gb-table { border-collapse: collapse; width: 100%; }
+.gb-table th { width: 1%; white-space: nowrap; text-align: right; vertical-align: bottom; padding: 6px 10px 6px 0; font: bold 19px Georgia, serif; }
+.gb-table td { vertical-align: bottom; padding: 6px 0; }
+.gb-table td:last-child { width: 1%; padding-left: 16px; }
 .gb-name-in, .gb-msg-in {
-  display: block; width: 100%; margin-top: 3px; padding: 5px 8px;
-  font: 20px Georgia, serif; color: rgb(0, 0, 0); background: rgb(255, 255, 255);
-  border: 2px solid rgb(242, 32, 15); border-radius: 0; outline: none; resize: vertical;
+  display: block; width: 100%; height: 34px; padding: 4px 2px; margin: 0;
+  font: 19px Georgia, serif; color: rgb(255, 255, 255); background: transparent; caret-color: rgb(255, 255, 255);
+  border: 0; border-bottom: 2px solid rgb(255, 255, 255); border-radius: 0; outline: none;
 }
-.gb-name-in { max-width: 420px; }
-.gb-name-in:focus, .gb-msg-in:focus { border-color: rgb(0, 10, 168); }
-.gb-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.gb-count { font-size: 15px; color: rgb(90, 90, 90); }
-.gb-sign {
-  font: bold 22px Georgia, serif; color: rgb(255, 229, 41); background: rgb(242, 32, 15);
-  border: 0; border-radius: 0; padding: 4px 14px; cursor: pointer; transition: background-color .12s ease, color .12s ease;
+.gb-name-in { max-width: 380px; }
+.gb-msg-in.gb-full { color: rgb(242, 32, 15); }
+.gb-post {
+  height: 34px; padding: 4px 2px; margin: 0; border: 0; background: transparent;
+  font: bold 19px Georgia, serif; color: rgb(255, 255, 255); cursor: pointer;
 }
-.gb-sign:hover, .gb-sign:focus-visible { background: rgb(255, 240, 31); color: rgb(242, 32, 15); outline: none; }
-.gb-sign:disabled { opacity: .6; cursor: default; }
-.gb-status { min-height: 1.3em; margin: 6px 0 0; font-size: 17px; font-style: italic; color: rgb(0, 10, 168); }
-.gb-status.gb-bad { color: rgb(242, 32, 15); }
+.gb-post:hover, .gb-post:focus-visible { text-decoration: underline; text-underline-offset: 4px; outline: none; }
+.gb-post:disabled { opacity: .5; cursor: default; text-decoration: none; }
+.gb-status { min-height: 1.3em; margin: 4px 0 0; font-size: 16px; font-style: italic; text-align: center; }
 
-/* the messages: newest first, scrolling inside the box on desktop */
-.gb-list { flex: 1; min-height: 0; overflow-y: auto; border-top: 5px solid rgb(242, 32, 15); padding-top: 4px; }
-.gb-entry { padding: 8px 2px 9px; border-bottom: 2px solid rgba(242, 32, 15, .45); }
-.gb-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.gb-who { font-weight: bold; font-size: 20px; overflow-wrap: anywhere; }
-.gb-when { flex: none; font-size: 14px; font-style: italic; color: rgb(90, 90, 90); }
-.gb-text { margin: 3px 0 0; font-size: 19px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
-.gb-empty { margin: 10px 2px; font-size: 19px; font-style: italic; color: rgb(90, 90, 90); }
+.gb-title { flex: none; margin: 10px 0 0; padding-bottom: 6px; border-bottom: 1px solid rgb(255, 255, 255); text-align: center; font: italic 19px Georgia, serif; }
 
-/* phones: the box grows to fit every message instead of scrolling inside the page */
+/* the entries: newest first, scrolling inside the box on desktop */
+.gb-list { flex: 1; min-height: 0; overflow-y: auto; }
+.gb-entry { padding: 9px 2px 10px; border-bottom: 1px solid rgb(255, 255, 255); }
+.gb-head { margin: 0; font-size: 17px; }
+.gb-head b { font-size: 19px; }
+.gb-num { opacity: .7; }
+.gb-text { margin: 4px 0 0 2.2em; font-size: 19px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gb-empty { margin: 12px 2px; font-size: 19px; font-style: italic; text-align: center; }
+
+/* phones: the box grows to fit every entry instead of scrolling inside the page */
 html.m #guestbook { display: block; }
 html.m .gb-list { overflow: visible; }
-html.m .gb-label, html.m .gb-name-in, html.m .gb-msg-in { font-size: 17px; }
+html.m .gb-table th, html.m .gb-name-in, html.m .gb-msg-in, html.m .gb-post { font-size: 16px; }
+html.m .gb-table td:last-child { padding-left: 10px; }
 html.m .gb-name-in { max-width: none; }
-html.m .gb-sign { font-size: 19px; }
-html.m .gb-who { font-size: 17px; }
-html.m .gb-text, html.m .gb-empty { font-size: 16px; }
+html.m .gb-head, html.m .gb-head b { font-size: 16px; }
+html.m .gb-text { font-size: 16px; margin-left: 1.2em; }
