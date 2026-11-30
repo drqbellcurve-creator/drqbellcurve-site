@@ -128,6 +128,7 @@
     });
     var roots = live.filter(function (u) { return !u.parent; });
 
+    keepHiddenLinks(pc, units);
     units.forEach(function (u) { if (u.kind === 'hide') u.el.style.display = 'none'; });
     units.forEach(function (u) {
       if (u.kind === 'hide') return;
@@ -137,6 +138,38 @@
     layout(pc, roots);
     // the page's own spacer boxes are gone, so leave a little room at the bottom
     pc.style.paddingBottom = '40px';
+  }
+
+  // Hotglue makes a picture clickable by laying an invisible link box over it, and the opening pages have one
+  // covering the whole background. Those boxes are dropped on phones, so move their links: onto the picture
+  // they cover, or, for a box covering most of the page, onto taps on the page's background.
+  function keepHiddenLinks(pc, units) {
+    var all = { x: Infinity, y: Infinity, r: -Infinity, b: -Infinity };
+    units.forEach(function (u) { all.x = Math.min(all.x, u.x); all.y = Math.min(all.y, u.y); all.r = Math.max(all.r, u.r); all.b = Math.max(all.b, u.b); });
+    var pics = units.filter(function (u) { return u.kind === 'media' && u.el.tagName !== 'A'; });
+    units.forEach(function (u) {
+      if (u.kind !== 'hide' || u.el.tagName !== 'A' || !u.el.getAttribute('href')) return;
+      var best = null, bestShare = 0;
+      pics.forEach(function (m) {
+        var ix = Math.max(0, Math.min(u.r, m.r) - Math.max(u.x, m.x)), iy = Math.max(0, Math.min(u.b, m.b) - Math.max(u.y, m.y));
+        var share = ix * iy / Math.max(1, area(m));
+        if (share > bestShare && area(u) <= 1.5 * area(m)) { best = m; bestShare = share; }
+      });
+      if (best && bestShare >= 0.5) {
+        var a = u.el.cloneNode(false);
+        best.el.parentNode.insertBefore(a, best.el);
+        a.appendChild(best.el);
+        best.el = a;
+        pics.splice(pics.indexOf(best), 1);
+      } else if (area(u) >= 0.5 * area(all)) {
+        var href = u.el.href;
+        document.addEventListener('click', function (e) {
+          var t = e.target;
+          if (t === pc || t === document.body || t === de ||
+            (t.classList && (t.classList.contains('m-row') || t.classList.contains('m-grp')))) location.href = href;
+        });
+      }
+    });
   }
 
   function style(u) {
