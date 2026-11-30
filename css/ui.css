@@ -32,3 +32,7 @@ a:focus-visible .frame-link { border-color: rgb(255, 240, 31) !important; }
 .zip-link.zip-here { background-color: rgb(255, 240, 31) !important; }
 a:hover .zip-link.zip-here,
 a:focus-visible .zip-link.zip-here { background-color: transparent !important; }
+/* the HQ page's logo is its back button (to the Vault): its colours flip while hovered */
+.back-link img { transition: filter .15s ease; }
+a:hover .back-link img,
+a:focus-visible .back-link img { filter: invert(1); }
