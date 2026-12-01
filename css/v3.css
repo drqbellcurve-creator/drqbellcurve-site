@@ -250,3 +250,6 @@ html.m .entry.lbbox { display: none; }
 /* About: 50px more room on the right (desktop; phones are too narrow for it) */
 .about { padding-right: 50px; }
 @media (max-width: 760px) { .about { padding-right: 0; } }
+
+/* the Japanese line parting the aphorisms, as on the original site */
+.entry .text .part { text-align: center; text-align-last: center; margin: .2em 0 .95em; }
