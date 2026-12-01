@@ -225,7 +225,7 @@ html.m .entry.lbbox { display: none; }
 .entry.prim .top .t { font-size: 21.3px; font-weight: normal; }
 
 /* YQ-YQs: the yoyos 15% smaller; the specs in the title's type, run edge to edge over as many lines as they need */
-.balls { width: 85%; margin: 4px auto 0; }
+.balls { width: 76.5%; margin: 4px auto 0; }
 .entry .slashes { margin: 12px 0 0; font: bold 15px/1.45 Georgia, serif; white-space: normal; text-align: justify; text-align-last: justify; }
 
 /* ZIP's leaderboards: a screen like the game's */
