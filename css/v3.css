@@ -241,3 +241,8 @@ html.m .entry.lbbox { display: none; }
 .out { margin: -4px 0 18px; color: var(--white); font-style: italic; text-align: left; }
 /* the Library's goodbye: two lines run edge to edge across the column */
 .out.spread { white-space: nowrap; text-align: justify; text-align-last: justify; line-height: 1.45; }
+
+/* About: line spacing as on the original site (about 1.17 lines, headings close above their text) */
+.about .txt { line-height: 1.17; }
+.about .lab { line-height: 1.17; margin: 8px 0 2px; }
+.about .lab:first-child { margin-top: 0; }
