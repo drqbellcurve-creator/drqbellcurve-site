@@ -176,7 +176,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 /* the ZIP logo on the left as on the original site, its link underneath in black */
 .zipann { margin: 6px 0 0; line-height: 1.5; }
 .zipann .zipimg { display: inline-block; line-height: 0; background: transparent; }
-.zipann .zipimg img { width: 230px; height: auto; display: block; }
+.zipann .zipimg img { width: 172.5px; height: auto; display: block; }
 .entry.white a.ziplink { color: #000; }
 .entry.white a.ziplink:hover, .entry.white a.ziplink:focus-visible { background: var(--sticker); color: var(--red); }
 
