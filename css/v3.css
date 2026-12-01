@@ -298,3 +298,7 @@ html.zip-big-open { overflow: hidden; }
 
 /* the entrance title in small caps */
 .splash-title h1 { font-variant: small-caps; }
+
+/* the green entrance: its title, subtitle and directory in bright green (the pink highlight keeps green text) */
+.splash.green .splash-title h1, .splash.green .splash-title p, .splash.green nav a { color: rgb(57, 255, 20); }
+.splash.green nav a:hover, .splash.green nav a:focus-visible { color: rgb(0, 130, 0); }
