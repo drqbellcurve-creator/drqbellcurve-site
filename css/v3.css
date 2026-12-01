@@ -226,7 +226,7 @@ html.m .entry.lbbox { display: none; }
 
 /* YQ-YQs: the yoyos 15% smaller; the specs in the title's type, run edge to edge over as many lines as they need */
 .balls { width: 85%; margin: 4px auto 0; }
-.entry .slashes { margin: 12px 0 0; font: bold 18.5px/1.45 Georgia, serif; white-space: normal; text-align: justify; text-align-last: justify; }
+.entry .slashes { margin: 12px 0 0; font: bold 15px/1.45 Georgia, serif; white-space: normal; text-align: justify; text-align-last: justify; }
 
 /* ZIP's leaderboards: a screen like the game's */
 .lbscreen { line-height: 0; background: rgb(0, 10, 168); }
@@ -280,3 +280,8 @@ html.m .entry.lbbox { display: none; }
 .zip-backdrop { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 20, .72); cursor: pointer; }
 html.zip-big-open .zip-backdrop { display: block; }
 html.zip-big-open { overflow: hidden; }
+
+/* YQ-YQs specs: three to a line, each kept whole, the lines spread edge to edge */
+.entry .slashes .ln { display: flex; justify-content: space-between; gap: 8px; }
+.entry .slashes .ln span { white-space: nowrap; }
+@media (max-width: 760px) { .entry .slashes { font-size: 13px; } .entry .slashes .ln { flex-wrap: wrap; gap: 0 8px; } }
