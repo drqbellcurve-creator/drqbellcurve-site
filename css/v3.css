@@ -322,3 +322,7 @@ html.zip-big-open { overflow: hidden; }
 .splash .gif img { width: 715px; max-width: calc(100vw - 230px); }
 .splash-in { grid-template-areas: "nav gif"; }
 @media (max-width: 760px) { .splash .gif img { max-width: calc(100vw - 40px); } .splash-in { grid-template-areas: "gif" "nav"; } }
+
+/* the entrances at 80%: directory 16px, GIFs 572px */
+.splash nav { font-size: 16px; }
+.splash .gif img { width: 572px; }
