@@ -264,3 +264,6 @@ html.m .entry.lbbox { display: none; }
 
 /* a white box's title is black too (the Library's Nietzsche quote) */
 .entry.white .top .t, .entry.white .top .t a { color: #000; }
+
+/* the Archive: line spacing as on the original site */
+.entry .text.archive { line-height: 1.3; }
