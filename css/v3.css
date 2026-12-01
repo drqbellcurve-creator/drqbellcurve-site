@@ -314,3 +314,11 @@ html.zip-big-open { overflow: hidden; }
   .splash.blue .splash-title { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 18px; white-space: nowrap; }
   .splash.blue nav { position: absolute; right: 100%; top: 0; margin-right: 26px; white-space: nowrap; }
 }
+
+/* the entrances: no title; the directory the size of the site's own menu; the GIFs a third bigger, with frames
+   half again as thick */
+.splash nav { font-size: 20px; line-height: 1.42; }
+.splash .gif { border-width: 4.5px; }
+.splash .gif img { width: 715px; max-width: calc(100vw - 230px); }
+.splash-in { grid-template-areas: "nav gif"; }
+@media (max-width: 760px) { .splash .gif img { max-width: calc(100vw - 40px); } .splash-in { grid-template-areas: "gif" "nav"; } }
