@@ -261,3 +261,6 @@ html.m .entry.lbbox { display: none; }
 /* the ZIP logo follows: red on the yellow box, yellow on the red box */
 .side nav .now a:hover .zy, .side nav .now a:focus-visible .zy { display: inline-block; }
 .side nav .now a:hover .zr, .side nav .now a:focus-visible .zr { display: none; }
+
+/* a white box's title is black too (the Library's Nietzsche quote) */
+.entry.white .top .t, .entry.white .top .t a { color: #000; }
