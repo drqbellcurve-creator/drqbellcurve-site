@@ -306,3 +306,11 @@ html.zip-big-open { overflow: hidden; }
 
 /* the green entrance: the GIF alone, in the middle of the page */
 .splash.gifonly .splash-in { display: block; }
+
+/* the blue entrance: the GIF sits dead centre, exactly where the green page's GIF is, so switching between them
+   doesn't move it; the title hangs above it and the directory beside it (phones keep the stacked layout) */
+@media (min-width: 761px) {
+  .splash.blue .splash-in { display: block; position: relative; }
+  .splash.blue .splash-title { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 18px; white-space: nowrap; }
+  .splash.blue nav { position: absolute; right: 100%; top: 0; margin-right: 26px; white-space: nowrap; }
+}
