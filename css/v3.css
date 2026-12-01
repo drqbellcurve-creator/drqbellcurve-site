@@ -323,6 +323,7 @@ html.zip-big-open { overflow: hidden; }
 .splash-in { grid-template-areas: "nav gif"; }
 @media (max-width: 760px) { .splash .gif img { max-width: calc(100vw - 40px); } .splash-in { grid-template-areas: "gif" "nav"; } }
 
-/* the entrances at 80%: directory 16px, GIFs 572px */
-.splash nav { font-size: 16px; }
-.splash .gif img { width: 572px; }
+
+/* the entrances, shown as if the page were zoomed out to 80%: the directory, the GIF, its frame and the gap
+   between them all shrink together (computers only; phones already fit their layout to the screen) */
+@media (min-width: 761px) { .splash-in { zoom: 0.8; } }
