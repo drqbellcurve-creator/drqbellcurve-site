@@ -1,0 +1,141 @@
+/* Dr. Q Bellcurve, redesign (2026-12). Inspired by dons.directory (paper, Times serif, small-caps directory
+   links, plain index entries) and remilia.org (one-colour ink, thin ruled boxes and tables with tiny uppercase
+   headers, a crest at the top, a scrolling ticker). The ink is the site's red; links and text are its blue. */
+:root {
+  --paper: #fff8f4;
+  --ink: rgb(242, 32, 15);      /* the site red: rules, box headers, the crest's motto */
+  --blue: rgb(0, 10, 168);      /* the site blue: text and links */
+  --soft: rgba(242, 32, 15, .35);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--paper); color: var(--blue);
+  font: 17px/1.5 "Times New Roman", Times, serif;
+}
+a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+a:hover, a:focus-visible { background: var(--ink); color: var(--paper); text-decoration: none; outline: none; }
+img, video, canvas { max-width: 100%; }
+
+/* the crest */
+.top { text-align: center; padding: 26px 16px 0; }
+.top .crest { display: inline-block; }
+.top .crest:hover, .top .crest:focus-visible { background: transparent; }
+.top .crest img { display: block; width: 300px; max-width: 78vw; height: auto; }
+.motto { margin: 4px 0 0; color: var(--ink); font-style: italic; font-size: 15px; }
+
+/* the ticker (remilia's "About us:" strip): every page's motto, scrolling */
+.ticker {
+  display: flex; max-width: 868px; margin: 16px auto 0; border: 1px solid var(--ink); overflow: hidden;
+  font: bold 12px/1 Arial, Helvetica, sans-serif; color: var(--ink); text-transform: uppercase; letter-spacing: .06em;
+}
+.ticker b { flex: none; padding: 8px 10px; border-right: 1px solid var(--ink); font-weight: bold; background: var(--paper); position: relative; z-index: 1; }
+.ticker .run { flex: 1; overflow: hidden; white-space: nowrap; }
+.ticker .run span { display: inline-block; padding: 8px 0; animation: tick 70s linear infinite; }
+@keyframes tick { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .ticker .run span { animation: none; } }
+
+/* directory column + content column */
+.wrap {
+  display: grid; grid-template-columns: 190px minmax(0, 650px); gap: 28px; justify-content: center;
+  padding: 26px 16px 34px;
+}
+nav.side { text-align: right; font-variant: small-caps; font-weight: bold; font-size: 20px; line-height: 1.25; }
+nav.side a { display: inline-block; padding: 0 2px; }
+nav.side > div { margin: 0 0 3px; }
+nav.side .here > a { color: var(--ink); text-decoration: none; }
+nav.side .here > a::before { content: "\2606\00a0"; font-variant: normal; }   /* ☆ */
+nav.side .sub { margin: 3px 0 9px; font-size: 16px; font-weight: normal; border-right: 1px solid var(--ink); padding-right: 9px; }
+nav.side .sub div { margin: 0 0 2px; }
+nav.side .sub .now { color: var(--ink); }
+
+/* ruled boxes with tiny uppercase headers */
+.box { border: 1px solid var(--ink); margin: 0 0 22px; }
+.box > h2, .box > .head {
+  margin: 0; padding: 9px 10px; border-bottom: 1px solid var(--ink); text-align: center;
+  font: bold 12.5px/1.25 Arial, Helvetica, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink);
+}
+.box > .head small { display: block; font-size: 11.5px; letter-spacing: .04em; font-weight: normal; text-transform: none; margin-bottom: 2px; }
+.in { padding: 12px 15px; }
+.in > :first-child { margin-top: 0; } .in > :last-child { margin-bottom: 0; }
+.in p { margin: 0 0 .8em; }
+.justify { text-align: justify; hyphens: auto; }
+.quote { font-style: italic; }
+.box img.full, .box video.full { display: block; width: 100%; height: auto; }
+.center { text-align: center; }
+.note { font-style: italic; text-align: center; margin: 0 0 22px; }
+
+/* ruled tables (definitions, specs) */
+table.rule { width: 100%; border-collapse: collapse; }
+table.rule th, table.rule td { border-top: 1px solid var(--ink); padding: 8px 12px; vertical-align: top; text-align: left; }
+table.rule tr:first-child th, table.rule tr:first-child td { border-top: 0; }
+table.rule th {
+  width: 1%; white-space: nowrap; border-right: 1px solid var(--ink);
+  font: bold 12.5px/1.6 Arial, Helvetica, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink);
+}
+
+/* picture cards (remilia's "recent publications") */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 15px; align-items: start; }
+.card { border: 1px solid var(--ink); display: flex; flex-direction: column; }
+.card img, .card video { display: block; width: 100%; height: auto; background: #000; }
+.card .cap { border-top: 1px solid var(--ink); padding: 7px 9px; text-align: center; font-size: 15px; }
+a.card { text-decoration: none; color: var(--blue); }
+a.card:hover, a.card:focus-visible { background: transparent; color: var(--blue); outline: 2px solid var(--ink); }
+a.card:hover .cap { background: var(--ink); color: var(--paper); }
+
+/* plain index entries (dons.directory) */
+.entry { border: 1px solid var(--ink); margin: 0 0 16px; }
+.entry .eh { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px 0; }
+.entry .eh b { font-weight: bold; }
+.entry .eh i { color: var(--ink); white-space: nowrap; }
+.entry .eb { padding: 6px 12px 12px; text-align: justify; hyphens: auto; }
+
+/* the footer */
+footer {
+  max-width: 868px; margin: 0 auto; padding: 11px 16px 34px; border-top: 1px solid var(--ink);
+  text-align: center; color: var(--ink); font-size: 13.5px;
+}
+
+/* the opening pages */
+.splash { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; cursor: pointer; }
+.splash a { display: block; border: 1px solid var(--ink); padding: 10px; background: var(--paper); }
+.splash a:hover, .splash a:focus-visible { background: var(--paper); outline: 2px solid var(--ink); }
+.splash img { display: block; width: 760px; max-width: calc(100vw - 72px); height: auto; }
+
+/* HQ: the logo on the photo is the way back */
+.photo { position: relative; }
+.photo .back { position: absolute; left: 1.7%; top: 2.9%; width: 24.3%; padding: 0; background: transparent; line-height: 0; }
+.photo .back img { width: 100%; transition: filter .15s ease; }
+.photo .back:hover img, .photo .back:focus-visible img {
+  filter: saturate(2.2) drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+}
+.photo .secret { position: absolute; left: 54.4%; top: 54.5%; width: 9.6%; height: 12.6%; background: transparent; }
+
+/* the ZIP game sits in its box like a screen */
+.screen { background: rgb(0, 10, 168); line-height: 0; }
+.screen canvas { display: block; width: 100%; height: auto; }
+.screen .zipm { line-height: 1.4; }
+
+/* the guest book, redrawn in ink on paper */
+.box #guestbook { color: var(--blue); padding: 4px 15px 12px; }
+.box #guestbook .gb-name-in, #guestbook .gb-msg-in { color: var(--blue); caret-color: var(--blue); border-bottom: 1px solid var(--ink); font-family: "Times New Roman", Times, serif; }
+.box #guestbook .gb-table th { font: bold 12.5px/1 Arial, Helvetica, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
+.box #guestbook .gb-post { color: var(--blue); font-family: Arial, Helvetica, sans-serif; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+.box #guestbook .gb-msg-in.gb-full, #guestbook .gb-name-in.gb-refused, #guestbook .gb-msg-in.gb-refused { color: var(--ink); }
+.box #guestbook .gb-title { border-bottom: 1px solid var(--ink); color: var(--ink); font: bold 12.5px/1.25 Arial, Helvetica, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.box #guestbook .gb-entry { border-bottom: 1px solid var(--soft); }
+.box #guestbook .gb-text, #guestbook .gb-head, #guestbook .gb-empty, #guestbook .gb-status { font-family: "Times New Roman", Times, serif; }
+
+/* phones: one column; the directory becomes a centred row of links above the content */
+@media (max-width: 760px) {
+  body { font-size: 16px; }
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px 12px 26px; }
+  nav.side { text-align: center; font-size: 18px; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; }
+  nav.side > div { margin: 0; }
+  nav.side .sub { flex-basis: 100%; order: 99; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px;
+    border-right: 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 5px 0; margin: 6px 0 0; }
+  .ticker { margin: 14px 12px 0; }
+  .cards { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  table.rule th { white-space: normal; width: 34%; }
+  footer { margin: 0 12px; }
+}
