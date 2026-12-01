@@ -20,4 +20,44 @@
   window.addEventListener('resize', fit);
   window.addEventListener('load', fit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+
+  /* Boxes marked .pixtext (the Library's Nietzsche quote) show their writing in chunky pixels, like the ZIP game:
+     every word is painted at its place into a low-resolution image, which is blown up over the box without
+     smoothing. The real text stays underneath and only turns see-through once the drawing has worked. */
+  var BLOCK = 2 / 1.2;   // one pixel of the drawing, in page pixels (the game's own pixel size)
+  function pixelate(box) {
+    try {
+      var cv = box.querySelector(':scope > canvas.pixlayer');
+      if (!cv) { cv = document.createElement('canvas'); cv.className = 'pixlayer'; cv.setAttribute('aria-hidden', 'true'); box.appendChild(cv); }
+      box.classList.remove('pixdrawn');
+      var br = box.getBoundingClientRect(), W = Math.ceil(br.width), H = Math.ceil(br.height), dpr = window.devicePixelRatio || 1;
+      if (!W || !H) return;
+      var buf = document.createElement('canvas'); buf.width = Math.ceil(W / BLOCK); buf.height = Math.ceil(H / BLOCK);
+      var g = buf.getContext('2d'); g.setTransform(1 / BLOCK, 0, 0, 1 / BLOCK, 0, 0); g.textBaseline = 'alphabetic';
+      var walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, null, false), node, range = document.createRange();
+      while ((node = walker.nextNode())) {
+        if (node.parentNode === cv) continue;
+        var cs = getComputedStyle(node.parentNode), m, re = /\S+/g;
+        g.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; g.fillStyle = cs.color;
+        while ((m = re.exec(node.nodeValue))) {
+          range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length);
+          var r = range.getClientRects()[0]; if (!r || !r.width) continue;
+          var mt = g.measureText(m[0]), asc = mt.fontBoundingBoxAscent, desc = mt.fontBoundingBoxDescent;
+          var y = (asc ? r.top + (r.height - asc - desc) / 2 + asc : r.top + r.height * 0.78) - br.top;
+          g.fillText(m[0], r.left - br.left, y);
+        }
+      }
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      var o = cv.getContext('2d'); o.imageSmoothingEnabled = false;
+      o.drawImage(buf, 0, 0, buf.width, buf.height, 0, 0, buf.width * BLOCK * dpr, buf.height * BLOCK * dpr);
+      box.classList.add('pixdrawn');
+    } catch (e) { box.classList.remove('pixdrawn'); }
+  }
+  function pixAll() { [].forEach.call(document.querySelectorAll('.pixtext'), pixelate); }
+  var pending = false;
+  function later() { if (!pending) { pending = true; window.requestAnimationFrame(function () { pending = false; pixAll(); }); } }
+  later();
+  window.addEventListener('resize', later);
+  window.addEventListener('load', later);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
 })();

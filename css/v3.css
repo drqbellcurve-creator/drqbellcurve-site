@@ -285,3 +285,13 @@ html.zip-big-open { overflow: hidden; }
 .entry .slashes .ln { display: flex; justify-content: space-between; gap: 8px; }
 .entry .slashes .ln span { white-space: nowrap; }
 @media (max-width: 760px) { .entry .slashes { font-size: 13px; } .entry .slashes .ln { flex-wrap: wrap; gap: 0 8px; } }
+
+/* a picture frame with no caption keeps its 3px red edge along the bottom too */
+.entry.fill.nocap { padding-bottom: 3px; }
+
+/* the Library's Nietzsche quote: 100px of white all round (less on phones), its writing drawn in game pixels */
+.entry.nietz { padding: 100px; }
+@media (max-width: 760px) { .entry.nietz { padding: 24px; } }
+.pixtext { position: relative; }
+.pixtext > canvas.pixlayer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.pixtext.pixdrawn, .pixtext.pixdrawn * { color: transparent !important; }
