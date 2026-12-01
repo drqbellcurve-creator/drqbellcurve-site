@@ -359,22 +359,41 @@ function lbRequest(method, body, done) {
     if (res.ok && res.j && res.j.all) { boards = res.j; boardsBox(); done(null); } else done((res.j && res.j.error) || 'offline');
   }).catch(function () { if (!finished) { finished = true; clearTimeout(timer); done('offline'); } });
 }
-// the page's own leaderboard box under the game (#zip-boards), kept in step with the boards the game knows
+// The page's leaderboard box under the game (#zip-boards-cv), drawn the way the game draws: yellow Georgia bold on
+// the game's blue, into a low-resolution buffer that is blown up without smoothing (the CRT scanlines are css).
+var lbMine = null;
 function boardsBox(mine) {
-  var box = document.getElementById('zip-boards');
-  if (!box || !boards) return;
-  [].forEach.call(box.querySelectorAll('ol[data-board]'), function (ol) {
-    var rows = boards[ol.getAttribute('data-board')] || [], n = +ol.getAttribute('data-n'), marked = false;
-    ol.innerHTML = '';
+  if (mine) lbMine = mine;
+  var cv = document.getElementById('zip-boards-cv');
+  if (!cv || !cv.getContext) return;
+  var LW = 1045, LH = 470, dpr = window.devicePixelRatio || 1, cw = cv.clientWidth || LW;
+  var bw = Math.ceil(LW / PIX), bh = Math.ceil(LH / PIX);
+  var buf = boardsBox.buf || (boardsBox.buf = document.createElement('canvas')); buf.width = bw; buf.height = bh;
+  var b = buf.getContext('2d');
+  b.setTransform(1 / PIX, 0, 0, 1 / PIX, 0, 0); b.imageSmoothingEnabled = true;
+  b.fillStyle = COL.blue; b.fillRect(0, 0, LW, LH);
+  function t(str, x, y, size, align, color) { b.font = 'bold ' + size + 'px ' + FONT; b.textAlign = align || 'left'; b.textBaseline = 'alphabetic'; b.fillStyle = color || COL.yellow; b.fillText(str, x, y); }
+  t('LEADERBOARDS', LW / 2, 74, 40, 'center');
+  function board(x, w, title, rows, n) {
+    var marked = false;
+    t(title, x + w / 2, 132, 22, 'center');
     for (var i = 0; i < n; i++) {
-      var li = document.createElement('li'), r = rows[i], a = document.createElement('span'), b = document.createElement('span');
-      a.className = 'who'; b.className = 'pts';
-      a.textContent = r ? r.name : '—'; b.textContent = r ? fmt(r.score) : '';
-      if (r && mine && !marked && r.name === mine.name && r.score === mine.score) { li.className = 'mine'; marked = true; }
-      li.appendChild(a); li.appendChild(b); ol.appendChild(li);
+      var y = 176 + i * 28, r = rows[i];
+      if (r && lbMine && !marked && r.name === lbMine.name && r.score === lbMine.score) { marked = true; b.fillStyle = 'rgb(242, 32, 15)'; b.fillRect(x - 10, y - 21, w + 20, 27); }
+      t((i + 1) + '.', x + 30, y, 20, 'right');
+      t(r ? r.name : '—', x + 42, y, 20);
+      if (r) t(fmt(r.score), x + w, y, 20, 'right');
     }
-  });
+  }
+  var rowsA = (boards && boards.all) || [], rowsT = (boards && boards.today) || [];
+  board(110, 340, 'ALL-TIME TOP 10', rowsA, 10);
+  board(LW - 110 - 340, 340, "TODAY'S TOP 5", rowsT, 5);
+  if (!boards) t('Loading…', LW / 2, 440, 18, 'center');
+  var W2 = Math.round(cw * dpr), H2 = Math.round(cw * LH / LW * dpr);
+  if (cv.width !== W2 || cv.height !== H2) { cv.width = W2; cv.height = H2; }
+  var o = cv.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(buf, 0, 0, bw, bh, 0, 0, W2, H2);
 }
+window.addEventListener('resize', function () { boardsBox(); });
 function loadName() { try { return (window.localStorage.getItem(NAME_KEY) || '').slice(0, NAME_MAX); } catch (e) { return ''; } }
 function saveName(v) { try { window.localStorage.setItem(NAME_KEY, v); } catch (e) {} }
 // does this score earn a place on either board?
@@ -1036,6 +1055,7 @@ function frame(ts) {
   window.requestAnimationFrame(frame);
 }
 newState('title');
+boardsBox();
 lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
 setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
 window.requestAnimationFrame(frame);

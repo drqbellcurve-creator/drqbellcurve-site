@@ -97,7 +97,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 .photo .back { position: absolute; left: 1.7%; top: 2.9%; width: 24.3%; background: transparent; }
 .photo .back img { width: 100%; transition: filter .15s ease; }
 .photo .back:hover img, .photo .back:focus-visible img {
-  filter: saturate(2.2) drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff);
+  filter: saturate(1.5) drop-shadow(0 0 1px rgba(255, 255, 255, .7)) drop-shadow(0 0 2px rgba(255, 255, 255, .35));
 }
 .photo .secret { position: absolute; left: 54.4%; top: 54.5%; width: 9.6%; height: 12.6%; background: transparent; }
 
@@ -149,7 +149,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 .entry video.full { background: #000; }
 
 /* the ZIP logo stands in for its name in the directory, the size of the text */
-.navzip { height: 1.05em; width: auto; vertical-align: -0.12em; display: inline-block; }
+.navzip { height: 1.21em; width: auto; vertical-align: -0.12em; display: inline-block; }
 
 /* the home page, like the original: headings above white boxes of black text, About all down the left */
 .outside { margin: 4px 0 6px; color: var(--white); font: italic normal 22px Georgia, serif; }
@@ -162,7 +162,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 
 /* the entrance title, as on dons.directory */
 .splash-title { text-align: center; margin: 0; cursor: default; }
-.splash-title h1 { margin: 0; font: normal 26px/1.25 Georgia, serif; color: var(--yellow); text-decoration: underline; text-underline-offset: 4px; }
+.splash-title h1 { margin: 0; font: bold 26px/1.25 Georgia, serif; color: var(--yellow); text-decoration: underline; text-underline-offset: 4px; }
 .splash-title p { margin: 4px 0 0; font: italic 16px Georgia, serif; color: var(--yellow); }
 .splash.green .splash-title h1, .splash.green .splash-title p { color: var(--white); }
 @media (max-width: 760px) { .splash-title h1 { font-size: 21px; } .splash nav { font-size: 16px; } }
@@ -208,3 +208,33 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 .boards li.mine { color: var(--red); font-weight: bold; }
 html.m .entry.lbbox { display: none; }
 @media (max-width: 760px) { .boards { grid-template-columns: 1fr; } }
+
+/* the green entrance: the pink highlight turns the text green */
+.splash.green nav a:hover, .splash.green nav a:focus-visible { color: rgb(21, 194, 0); }
+
+/* the menu's ZIP logo: yellow like the other links, red when highlighted or when you're on the ZIP page */
+.navzip.zr { display: none; }
+.side nav a:hover .zy, .side nav a:focus-visible .zy, .side nav .now .zy { display: none; }
+.side nav a:hover .zr, .side nav a:focus-visible .zr, .side nav .now .zr { display: inline-block; }
+
+/* the announcements' ZIP logo: a blue sticker behind it when it's hovered, as on the original site */
+.zipann .zipimg { padding: 4px 6px; margin-left: -6px; }
+.zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--blue); }
+
+/* the Primordial Trick's title: 15% larger, not bold */
+.entry.prim .top .t { font-size: 21.3px; font-weight: normal; }
+
+/* YQ-YQs: the yoyos 15% smaller; the specs in the title's type, run edge to edge over as many lines as they need */
+.balls { width: 85%; margin: 4px auto 0; }
+.entry .slashes { margin: 12px 0 0; font: bold 18.5px/1.45 Georgia, serif; white-space: normal; text-align: justify; text-align-last: justify; }
+
+/* ZIP's leaderboards: a screen like the game's, with scanlines and a faint flicker */
+.lbscreen { position: relative; line-height: 0; background: rgb(0, 10, 168); }
+.lbscreen canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.lbscreen::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 20, .22) 0 1px, rgba(0, 0, 0, 0) 1px 3px);
+  animation: lb-flicker 3.1s steps(1) infinite;
+}
+@keyframes lb-flicker { 0%, 100% { opacity: 1; } 7% { opacity: .82; } 9% { opacity: 1; } 41% { opacity: .9; } 43% { opacity: 1; } 72% { opacity: .86; } 73% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lbscreen::after { animation: none; } }
