@@ -303,3 +303,6 @@ html.zip-big-open { overflow: hidden; }
 
 /* the pixel-drawn quote: no hyphenation, so every word is drawn exactly where it sits */
 .pixtext .text { hyphens: manual; -webkit-hyphens: manual; }
+
+/* the green entrance: the GIF alone, in the middle of the page */
+.splash.gifonly .splash-in { display: block; }
