@@ -80,12 +80,12 @@ footer { text-align: center; color: #000; font: 19px "Times New Roman", Times, s
 
 /* ---------- the opening pages: the directory beside the welcome GIF; the background switches colours ---------- */
 .splash { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; cursor: pointer; }
-.splash-in { display: flex; align-items: center; justify-content: center; gap: 30px; }
-.splash nav { text-align: right; font-size: 22px; line-height: 1.5; cursor: default; }
+.splash-in { display: flex; align-items: flex-start; justify-content: center; gap: 26px; }
+.splash nav { text-align: right; font-size: 20px; line-height: 1.45; cursor: default; margin-top: -4px; }
 .splash nav a { display: inline-block; }
 .splash .gif { display: block; line-height: 0; border: 3px solid var(--red); background: transparent; }
 .splash .gif:hover, .splash .gif:focus-visible { background: transparent; border-color: var(--sticker); }
-.splash .gif img { display: block; width: 640px; max-width: calc(100vw - 230px); height: auto; }
+.splash .gif img { display: block; width: 430px; max-width: calc(100vw - 210px); height: auto; }
 
 /* ---------- HQ: the logo on the photo is the way back ---------- */
 .photo { position: relative; line-height: 0; }
@@ -120,21 +120,20 @@ footer { text-align: center; color: #000; font: 19px "Times New Roman", Times, s
   footer { font-size: 15px; }
 }
 
-/* ---------- the second colour scheme, picked on the green opening page: green / pink / blue ----------
-   frames and rules go green, the yellow lettering goes pink, the logo is shifted to match */
-html[data-theme="green"] {
-  --red: rgb(21, 194, 0);
-  --yellow: rgb(255, 92, 205);
-  --sticker: rgb(255, 150, 225);
-}
-html[data-theme="green"] a:hover, html[data-theme="green"] a:focus-visible { color: rgb(0, 120, 0); }
-/* each scheme shows its own logo */
-.logo-g { display: none !important; }
-html[data-theme="green"] .logo-b { display: none !important; }
-html[data-theme="green"] .logo-g { display: block !important; }
 
 @media (max-width: 760px) {
   .splash-in { flex-direction: column-reverse; gap: 16px; }
   .splash nav { text-align: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; font-size: 19px; }
   .splash .gif img { max-width: calc(100vw - 38px); }
 }
+
+/* the green opening page: green frame, white directory with a pink highlight */
+.splash.green .gif { border-color: rgb(21, 194, 0); }
+.splash.green .gif:hover, .splash.green .gif:focus-visible { border-color: rgb(255, 92, 205); }
+.splash.green nav a { color: var(--white); }
+.splash.green nav a:hover, .splash.green nav a:focus-visible { background: rgb(255, 92, 205); color: var(--white); }
+
+/* everything written inside the boxes is white (titles, notes, terms, links); on YQ-YQs it's red */
+.entry, .entry .top .t, .entry .top .t a, .entry .top i, .entry dt, .entry a { color: var(--white); }
+.entry.red, .entry.red .top .t, .entry.red .top .t a, .entry.red .top i, .entry.red dt, .entry.red dd, .entry.red a { color: var(--red); }
+.entry a:hover, .entry a:focus-visible { color: var(--red); }
