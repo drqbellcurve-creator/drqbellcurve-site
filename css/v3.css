@@ -327,3 +327,6 @@ html.zip-big-open { overflow: hidden; }
 /* the entrances, shown as if the page were zoomed out to 80%: the directory, the GIF, its frame and the gap
    between them all shrink together (computers only; phones already fit their layout to the screen) */
 @media (min-width: 761px) { .splash-in { zoom: 0.8; } }
+
+/* a sign-off under a quote: on its own line, set to the right */
+.entry .text .sign { text-align: right; text-align-last: right; margin-top: .6em; }
