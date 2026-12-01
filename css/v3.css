@@ -163,7 +163,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 /* the entrance title, as on dons.directory */
 .splash-title { text-align: center; margin: 0; cursor: default; }
 .splash-title h1 { margin: 0; font: bold 26px/1.25 Georgia, serif; color: var(--yellow); text-decoration: underline; text-underline-offset: 4px; }
-.splash-title p { margin: 4px 0 0; font: italic 12px Georgia, serif; color: var(--yellow); }
+.splash-title p { margin: 4px 0 0; font: italic 16px Georgia, serif; color: var(--yellow); }
 .splash.green .splash-title h1, .splash.green .splash-title p { color: var(--white); }
 @media (max-width: 760px) { .splash-title h1 { font-size: 21px; } .splash nav { font-size: 16px; } }
 
