@@ -40,10 +40,10 @@ img, video, canvas { max-width: 100%; }
 .side hr { border: 0; border-top: 2px solid var(--red); margin: 10px 0 12px; }
 .side nav { font-size: 20px; line-height: 1.42; }
 .side nav a { display: inline-block; }
-.side nav .here > a { color: var(--red); text-decoration: none; }
+.side nav .here > a { background: var(--sticker); color: var(--red); text-decoration: none; padding: 0 3px; }
 .side nav .here > a:hover { color: var(--red); }
 .side nav .sub { font-size: 16.5px; line-height: 1.4; margin: 1px 0 6px; padding-right: 10px; border-right: 2px solid var(--red); }
-.side nav .sub .now a { color: var(--red); text-decoration: none; }
+.side nav .sub .now a { background: var(--sticker); color: var(--red); text-decoration: none; padding: 0 3px; }
 
 .index-head { display: flex; align-items: center; gap: 14px; padding: 6px 0 12px; border-bottom: 2px solid var(--red); margin: 6px 0 26px; }
 .index-head img { width: 44px; height: 44px; object-fit: contain; flex: none; }
@@ -81,7 +81,10 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 
 /* ---------- the opening pages: the directory beside the welcome GIF; the background switches colours ---------- */
 .splash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; cursor: pointer; }
-.splash-in { display: flex; align-items: flex-start; justify-content: center; gap: 26px; }
+.splash-in { display: grid; grid-template-columns: auto auto; grid-template-areas: ". title" "nav gif"; column-gap: 26px; row-gap: 18px; justify-content: center; }
+.splash-title { grid-area: title; }
+.splash nav { grid-area: nav; align-self: start; }
+.splash .gif { grid-area: gif; }
 .splash nav { text-align: right; font-size: 16px; line-height: 1.5; cursor: default; margin-top: -3px; }
 .splash nav a { display: inline-block; }
 .splash .gif { display: block; line-height: 0; border: 3px solid var(--red); background: transparent; }
@@ -123,7 +126,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 
 
 @media (max-width: 760px) {
-  .splash-in { flex-direction: column-reverse; gap: 16px; }
+  .splash-in { grid-template-columns: auto; grid-template-areas: "title" "gif" "nav"; row-gap: 14px; }
   .splash nav { text-align: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; font-size: 19px; }
   .splash .gif img { max-width: calc(100vw - 38px); }
 }
@@ -146,7 +149,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 .entry video.full { background: #000; }
 
 /* the ZIP logo stands in for its name in the directory, the size of the text */
-.navzip { height: 0.95em; width: auto; vertical-align: -0.12em; display: inline-block; }
+.navzip { height: 1.05em; width: auto; vertical-align: -0.12em; display: inline-block; }
 
 /* the home page, like the original: headings above white boxes of black text, About all down the left */
 .outside { margin: 4px 0 6px; color: var(--white); font: italic normal 22px Georgia, serif; }
@@ -154,17 +157,54 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 .entry.white a { color: var(--blue); }
 .entry.white a:hover, .entry.white a:focus-visible { color: var(--red); }
 .about p { margin: 0; }
-.about .lab { font: italic bold 19px/1.4 Georgia, serif; margin-top: 10px; }
-.about .lab:first-child { margin-top: 0; }
-.about .txt { font: italic 17px/1.45 Georgia, serif; }
 
 /* picture frames (galleries): red, filled, with the caption in black under the picture */
-.entry.fill { padding: 10px 10px 4px; }
-.entry.fill .cap { margin: 8px 2px 4px; color: #000; font: 20px/1.3 Georgia, serif; overflow-wrap: anywhere; }
 
 /* the entrance title, as on dons.directory */
-.splash-title { text-align: center; margin: 0 0 22px; cursor: default; }
-.splash-title h1 { margin: 0; font: bold 26px/1.25 Georgia, serif; color: var(--yellow); text-decoration: underline; text-underline-offset: 4px; }
+.splash-title { text-align: center; margin: 0; cursor: default; }
+.splash-title h1 { margin: 0; font: normal 26px/1.25 Georgia, serif; color: var(--yellow); text-decoration: underline; text-underline-offset: 4px; }
 .splash-title p { margin: 4px 0 0; font: italic 16px Georgia, serif; color: var(--yellow); }
 .splash.green .splash-title h1, .splash.green .splash-title p { color: var(--white); }
 @media (max-width: 760px) { .splash-title h1 { font-size: 21px; } .splash nav { font-size: 16px; } }
+
+/* home boxes: the site's usual type, About tightened up (each heading straight above its text, all down the left) */
+.about .lab { font: bold 17px/1.3 Georgia, serif; margin: 9px 0 1px; }
+.about .lab:first-child { margin-top: 0; }
+.about .txt { font: 17px/1.45 "Times New Roman", Times, serif; }
+.entry.white p { font-family: "Times New Roman", Times, serif; font-size: 17px; }
+.entry.white .about .lab { font-family: Georgia, serif; }
+/* the ZIP logo on the left as on the original site, its link underneath in black */
+.zipann { margin: 6px 0 0; line-height: 1.5; }
+.zipann .zipimg { display: inline-block; line-height: 0; background: transparent; }
+.zipann .zipimg img { width: 230px; height: auto; display: block; }
+.entry.white a.ziplink { color: #000; }
+.entry.white a.ziplink:hover, .entry.white a.ziplink:focus-visible { background: var(--sticker); color: var(--red); }
+
+/* the Primordial Trick, scaled up 15% inside its frame */
+.zoom15 { overflow: hidden; line-height: 0; aspect-ratio: 1040 / 781.76; margin: 4px 0 2px; }
+.zoom15 img { width: 115%; max-width: none; margin: -5.64% 0 0 -7.5%; height: auto; display: block; }
+
+/* YQ-YQs: the spinning yoyos bigger, cropped to the empty space around them; the specs one line across the box */
+.balls { overflow: hidden; line-height: 0; aspect-ratio: 795 / 530; margin: 4px 0 0; }
+.balls img { width: 130.82%; max-width: none; margin: -12.58% 0 0 -13.84%; height: auto; display: block; }
+.entry .slashes.fitline { white-space: nowrap; font-size: 15px; }
+
+/* picture frames: as thin as the entrance GIF's (3px), with a deeper bottom edge holding the caption in black */
+.entry.fill { border: 0; padding: 3px 3px 0; }
+.entry.fill img.full, .entry.fill video.full, .entry.fill a { margin: 0; }
+.entry.fill .cap { margin: 0; padding: 7px 6px 9px; color: #000; font: 20px/1.3 Georgia, serif; overflow-wrap: anywhere; }
+/* HQ's photos and the ZIP game: a 3px frame with nothing between it and the picture */
+.entry.frame { border-width: 3px; padding: 0; }
+.entry.frame img.full { margin: 0; }
+.entry.frame .screen { margin: 0; }
+
+/* ZIP's leaderboards, in their own box under the game (phones show them in the game's place instead) */
+.boards { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.boards h4 { margin: 2px 0 4px; font: bold 16px Georgia, serif; color: var(--white); }
+.boards ol { margin: 0; padding-left: 1.6em; }
+.boards li { padding: 1px 0; }
+.boards li span { display: inline-block; }
+.boards .who { min-width: 9.5em; }
+.boards li.mine { color: var(--red); font-weight: bold; }
+html.m .entry.lbbox { display: none; }
+@media (max-width: 760px) { .boards { grid-template-columns: 1fr; } }

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=7">
 <script>/* phones get ZIP's leaderboard panel instead of the game (js/zip-game.js looks for html.m) */(function(){var w=Math.min(document.documentElement.clientWidth||9999,innerWidth||9999),p=screen&&Math.min(screen.width,screen.height)<=600&&matchMedia&&matchMedia('(pointer: coarse)').matches;if(w<=820||p)document.documentElement.classList.add('m');})();</script>
 <link rel="stylesheet" href="css/mobile.css?v=22">
-<link rel="stylesheet" href="css/v3.css?v=8">
+<link rel="stylesheet" href="css/v3.css?v=9">
 </head>
 <body><div class="page">
   <div class="side">
@@ -25,16 +25,18 @@
     <div><a class="sc" href="DRQ.html">Crew</a></div>
     <div><a class="sc" href="gallery.html">Gallery</a></div>
     <div class="here"><a class="sc" href="vault.html">Vault</a></div>
-    <div class="sub"><div><a class="sc" href="vault.html">Archive</a></div><div><a class="sc" href="articles.html">Articles</a></div><div><a class="sc" href="HQ.html">BellcurveHQ</a></div><div class="now"><a class="sc" href="zip.html"><img class="navzip" src="assets/vault.head.176602290483.png" alt="ZIP"></a></div></div>
+    <div class="sub"><div><a class="sc" href="vault.html">Archive</a></div><div><a class="sc" href="articles.html">Articles</a></div><div><a class="sc" href="HQ.html">BellcurveHQ</a></div><div class="now"><a class="sc" href="zip.html"><img class="navzip" src="assets/zipindex.png" alt="ZIP"></a></div></div>
     <div><a class="sc" href="contact.html">Contact</a></div>
     </nav>
   </div>
   <main>
     <div class="index-head"><img src="img/favicon.svg?v=7" alt=""><div><b>Index: ZIP</b><span>Have fun with toy</span></div></div>
-    <article class="entry"><div class="screen"><canvas id="zip-game" width="1045" height="640">ZIP needs a browser with canvas support.</canvas></div></article>
+    <article class="entry frame"><div class="screen"><canvas id="zip-game" width="1045" height="640">ZIP needs a browser with canvas support.</canvas></div></article>
+    <article class="entry lbbox"><div class="top"><span class="t">Leaderboards</span></div><div id="zip-boards" class="boards"><div><h4>All-time top 10</h4><ol data-board="all" data-n="10"></ol></div><div><h4>Today's top 5</h4><ol data-board="today" data-n="5"></ol></div></div></article>
 <footer>&copy; Dr. Q Bellcurve Corporation: YQ-YQ R&amp;D Laboratory, Mountain-Top Temple</footer>
   </main>
 </div>
-<script src="js/zip-game.js?v=7"></script>
+<script src="js/v3.js?v=1"></script>
+<script src="js/zip-game.js?v=8"></script>
 </body>
 </html>

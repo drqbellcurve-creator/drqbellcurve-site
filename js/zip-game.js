@@ -56,7 +56,7 @@ function phoneBoards() {
       // filtered text blank.)
       '<div class="zipm-crt" style="filter: none">' +
       '<p class="zipm-visit">Visit the Dr. Q Bellcurve site on your desktop to play ' +
-        '<img class="zipm-logo" src="assets/vault.head.176602290483.png" alt="ZIP"></p>' +
+        '<img class="zipm-logo" src="assets/zipindex.png" alt="ZIP"></p>' +
       '<h3>ALL-TIME TOP 10 LEADERBOARD</h3><ol class="zipm-list" data-n="10" data-board="all"></ol>' +
       '<h3>TODAY\'S TOP 5 LEADERBOARD</h3><ol class="zipm-list" data-n="5" data-board="today"></ol>' +
       '<p class="zipm-note"></p>' +
@@ -356,8 +356,24 @@ function lbRequest(method, body, done) {
     return r.json().then(function (j) { return { ok: r.ok, j: j }; });
   }).then(function (res) {
     if (finished) return; finished = true; clearTimeout(timer);
-    if (res.ok && res.j && res.j.all) { boards = res.j; done(null); } else done((res.j && res.j.error) || 'offline');
+    if (res.ok && res.j && res.j.all) { boards = res.j; boardsBox(); done(null); } else done((res.j && res.j.error) || 'offline');
   }).catch(function () { if (!finished) { finished = true; clearTimeout(timer); done('offline'); } });
+}
+// the page's own leaderboard box under the game (#zip-boards), kept in step with the boards the game knows
+function boardsBox(mine) {
+  var box = document.getElementById('zip-boards');
+  if (!box || !boards) return;
+  [].forEach.call(box.querySelectorAll('ol[data-board]'), function (ol) {
+    var rows = boards[ol.getAttribute('data-board')] || [], n = +ol.getAttribute('data-n'), marked = false;
+    ol.innerHTML = '';
+    for (var i = 0; i < n; i++) {
+      var li = document.createElement('li'), r = rows[i], a = document.createElement('span'), b = document.createElement('span');
+      a.className = 'who'; b.className = 'pts';
+      a.textContent = r ? r.name : '—'; b.textContent = r ? fmt(r.score) : '';
+      if (r && mine && !marked && r.name === mine.name && r.score === mine.score) { li.className = 'mine'; marked = true; }
+      li.appendChild(a); li.appendChild(b); ol.appendChild(li);
+    }
+  });
 }
 function loadName() { try { return (window.localStorage.getItem(NAME_KEY) || '').slice(0, NAME_MAX); } catch (e) { return ''; } }
 function saveName(v) { try { window.localStorage.setItem(NAME_KEY, v); } catch (e) {} }
@@ -386,7 +402,7 @@ function submitName() {
   lbRequest('POST', { name: name, score: Math.round(me.score), hits: me.hits, shots: me.shots }, function (err) {
     if (s !== me) return;
     if (err) { lb.phase = 'enter'; lb.err = err === 'offline' ? 'Could not reach the leaderboard, Enter to retry' : err; return; }
-    saveName(name); lb.phase = 'done'; lb.mine = { name: name, score: Math.round(me.score) };
+    saveName(name); lb.phase = 'done'; lb.mine = { name: name, score: Math.round(me.score) }; boardsBox(lb.mine);
     SFX.win(2);
   });
 }
@@ -696,7 +712,7 @@ var g = buf.getContext('2d');
 
 function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
-  logo = loadImg('assets/vault.head.176602290483.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
+  logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png');
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 
@@ -897,7 +913,9 @@ function drawOverlay() {
     else if (s.overT > 1 && blink) text('Press ↑ to play again', cx, 232, 24, 'center');
     if (lb && lb.phase === 'error' && s.overT > 1) text('Leaderboard offline', cx, 262, 18, 'center');
   }
-  if ((s.mode === 'title' || (s.mode === 'over' && s.overT > 0.4)) && boards) {
+  // the boards show after a round (where your new place is marked); the start screen keeps clear of them, since the
+  // page lists them in their own box below the game
+  if (s.mode === 'over' && s.overT > 0.4 && boards) {
     var mine = s.mode === 'over' && s.lb && s.lb.mine;
     drawBoard(40, 300, 'ALL-TIME TOP 10', boards.all, 10, mine);
     drawBoard(W - 340, 300, "TODAY'S TOP 5", boards.today, 5, mine);
@@ -1018,6 +1036,7 @@ function frame(ts) {
   window.requestAnimationFrame(frame);
 }
 newState('title');
-lbRequest('GET', null, function () {});   // show the boards on the title screen
+lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
+setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
 window.requestAnimationFrame(frame);
 })();
