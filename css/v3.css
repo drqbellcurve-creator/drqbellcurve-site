@@ -253,3 +253,13 @@ html.m .entry.lbbox { display: none; }
 
 /* the Japanese line parting the aphorisms, as on the original site */
 .entry .text .part { text-align: center; text-align-last: center; margin: .2em 0 .95em; }
+
+/* menu hover (side menu and the blue entrance): red and yellow swap: a red box with yellow text, including on
+   the highlighted current page */
+.side nav a:hover, .side nav a:focus-visible,
+.side nav .here > a:hover, .side nav .here > a:focus-visible,
+.side nav .sub .now a:hover, .side nav .sub .now a:focus-visible,
+.splash.blue nav a:hover, .splash.blue nav a:focus-visible { background: var(--red); color: var(--yellow); }
+/* the ZIP logo follows: yellow on the red hover box, red on the yellow current-page box */
+.side nav a:hover .zy, .side nav a:focus-visible .zy, .side nav .now a:hover .zy { display: inline-block; }
+.side nav a:hover .zr, .side nav a:focus-visible .zr, .side nav .now a:hover .zr { display: none; }
