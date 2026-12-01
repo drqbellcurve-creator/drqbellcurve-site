@@ -15,7 +15,7 @@ body { margin: 0; background: var(--blue); color: var(--white); font: 17px/1.65 
 a { color: var(--yellow); text-underline-offset: 3px; }
 a:hover, a:focus-visible { background: var(--sticker); color: var(--red); text-decoration: none; outline: none; }
 img, video, canvas { max-width: 100%; }
-.sc { font-family: Georgia, serif; font-weight: bold; font-variant: small-caps; color: var(--yellow); }
+.sc { font-family: Georgia, serif; font-weight: bold; color: var(--yellow); }
 
 /* ---------- the home page: title, then the directory beside a picture (dons.directory's front page) ---------- */
 .home-top { text-align: center; padding: 44px 16px 0; }
@@ -40,10 +40,10 @@ img, video, canvas { max-width: 100%; }
 .side hr { border: 0; border-top: 2px solid var(--red); margin: 10px 0 12px; }
 .side nav { font-size: 20px; line-height: 1.42; }
 .side nav a { display: inline-block; }
-.side nav .here > a { color: var(--white); text-decoration: none; }
+.side nav .here > a { color: var(--red); text-decoration: none; }
 .side nav .here > a:hover { color: var(--red); }
 .side nav .sub { font-size: 16.5px; line-height: 1.4; margin: 1px 0 6px; padding-right: 10px; border-right: 2px solid var(--red); }
-.side nav .sub .now a { color: var(--white); text-decoration: none; }
+.side nav .sub .now a { color: var(--red); text-decoration: none; }
 
 .index-head { display: flex; align-items: center; gap: 14px; padding: 6px 0 12px; border-bottom: 2px solid var(--red); margin: 6px 0 26px; }
 .index-head img { width: 44px; height: 44px; object-fit: contain; flex: none; }
@@ -54,7 +54,7 @@ img, video, canvas { max-width: 100%; }
    row, then justified text */
 .entry { border: 2px solid var(--red); margin: 0 0 18px; padding: 10px 12px 12px; }
 .entry .top { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; margin: 0 0 6px; }
-.entry .top .t { min-width: 0; overflow-wrap: anywhere; font-family: Georgia, serif; font-weight: bold; font-variant: small-caps; color: var(--yellow); font-size: 18.5px; line-height: 1.3; }
+.entry .top .t { min-width: 0; overflow-wrap: anywhere; font-family: Georgia, serif; font-weight: bold; color: var(--yellow); font-size: 18.5px; line-height: 1.3; }
 .entry .top .t a { color: var(--yellow); }
 .entry .top i { font-weight: bold; white-space: nowrap; font-size: 15px; color: var(--yellow); }
 .entry p { margin: 0 0 .75em; }
@@ -63,7 +63,7 @@ img, video, canvas { max-width: 100%; }
 .entry .text > :last-child { margin-bottom: 0; }
 .entry img.full, .entry video.full { display: block; width: 100%; height: auto; margin: 4px 0 2px; }
 .entry dl { margin: 0; }
-.entry dt { font-family: Georgia, serif; font-weight: bold; font-variant: small-caps; color: var(--yellow); font-size: 17.5px; margin-top: 8px; }
+.entry dt { font-family: Georgia, serif; font-weight: bold; color: var(--yellow); font-size: 17.5px; margin-top: 8px; }
 .entry dt:first-child { margin-top: 0; }
 .entry dd { margin: 0 0 0 1.2em; font-style: italic; }
 .entry .specs { display: grid; grid-template-columns: auto 1fr; gap: 0 18px; margin: 8px 0 0; }
@@ -77,12 +77,12 @@ img, video, canvas { max-width: 100%; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; align-items: start; }
 
 /* the copyright sits in the content column, under the last box, with a red rule under it like the index header */
-footer { text-align: center; color: #000; font: 18px/1.4 "Times New Roman", Times, serif; padding: 6px 0 12px; margin: 4px 0 0; border-bottom: 2px solid var(--red); }
+footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Times, serif; white-space: nowrap; padding: 8px 0 10px; margin: 4px 0 0; border-bottom: 2px solid var(--red); }
 
 /* ---------- the opening pages: the directory beside the welcome GIF; the background switches colours ---------- */
-.splash { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; cursor: pointer; }
+.splash { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; cursor: pointer; }
 .splash-in { display: flex; align-items: flex-start; justify-content: center; gap: 26px; }
-.splash nav { text-align: right; font-size: 20px; line-height: 1.45; cursor: default; margin-top: -4px; }
+.splash nav { text-align: right; font-size: 16px; line-height: 1.5; cursor: default; margin-top: -3px; }
 .splash nav a { display: inline-block; }
 .splash .gif { display: block; line-height: 0; border: 3px solid var(--red); background: transparent; }
 .splash .gif:hover, .splash .gif:focus-visible { background: transparent; border-color: var(--sticker); }
@@ -118,7 +118,7 @@ footer { text-align: center; color: #000; font: 18px/1.4 "Times New Roman", Time
     border-right: 0; border-top: 2px solid var(--red); padding: 4px 0 0; margin: 6px 0 0; }
   .index-head { margin-bottom: 18px; }
   .pair { grid-template-columns: minmax(0, 1fr); }
-  footer { font-size: 15px; }
+  footer { font-size: min(13.5px, 2.55vw); }
 }
 
 
@@ -143,6 +143,28 @@ footer { text-align: center; color: #000; font: 18px/1.4 "Times New Roman", Time
 .entry .slashes { margin: 10px 0 0; font-family: "Times New Roman", Times, serif; font-weight: bold; font-size: 18px; line-height: 1.45; }
 /* the galleries: the boxes are filled in red, like the original picture frames */
 .entry.fill { background: var(--red); }
-.entry.fill .top .t, .entry.fill .top i, .entry.fill a { color: var(--white); }
-.entry.fill a:hover, .entry.fill a:focus-visible { color: var(--red); }
 .entry video.full { background: #000; }
+
+/* the ZIP logo stands in for its name in the directory, the size of the text */
+.navzip { height: 0.95em; width: auto; vertical-align: -0.12em; display: inline-block; }
+
+/* the home page, like the original: headings above white boxes of black text, About all down the left */
+.outside { margin: 4px 0 6px; color: var(--white); font: italic normal 22px Georgia, serif; }
+.entry.white, .entry.white p { background: var(--white); color: #000; }
+.entry.white a { color: var(--blue); }
+.entry.white a:hover, .entry.white a:focus-visible { color: var(--red); }
+.about p { margin: 0; }
+.about .lab { font: italic bold 19px/1.4 Georgia, serif; margin-top: 10px; }
+.about .lab:first-child { margin-top: 0; }
+.about .txt { font: italic 17px/1.45 Georgia, serif; }
+
+/* picture frames (galleries): red, filled, with the caption in black under the picture */
+.entry.fill { padding: 10px 10px 4px; }
+.entry.fill .cap { margin: 8px 2px 4px; color: #000; font: 20px/1.3 Georgia, serif; overflow-wrap: anywhere; }
+
+/* the entrance title, as on dons.directory */
+.splash-title { text-align: center; margin: 0 0 22px; cursor: default; }
+.splash-title h1 { margin: 0; font: bold 26px/1.25 Georgia, serif; color: var(--yellow); text-decoration: underline; text-underline-offset: 4px; }
+.splash-title p { margin: 4px 0 0; font: italic 16px Georgia, serif; color: var(--yellow); }
+.splash.green .splash-title h1, .splash.green .splash-title p { color: var(--white); }
+@media (max-width: 760px) { .splash-title h1 { font-size: 21px; } .splash nav { font-size: 16px; } }
