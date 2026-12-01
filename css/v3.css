@@ -76,7 +76,8 @@ img, video, canvas { max-width: 100%; }
 /* picture entries in the galleries link to nothing but sit two to a row on desktop */
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; align-items: start; }
 
-footer { text-align: center; color: #000; font: 19px "Times New Roman", Times, serif; padding: 8px 16px 40px; }
+/* the copyright sits in the content column, under the last box, with a red rule under it like the index header */
+footer { text-align: center; color: #000; font: 18px/1.4 "Times New Roman", Times, serif; padding: 6px 0 12px; margin: 4px 0 0; border-bottom: 2px solid var(--red); }
 
 /* ---------- the opening pages: the directory beside the welcome GIF; the background switches colours ---------- */
 .splash { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; cursor: pointer; }
@@ -137,3 +138,11 @@ footer { text-align: center; color: #000; font: 19px "Times New Roman", Times, s
 .entry, .entry .top .t, .entry .top .t a, .entry .top i, .entry dt, .entry a { color: var(--white); }
 .entry.red, .entry.red .top .t, .entry.red .top .t a, .entry.red .top i, .entry.red dt, .entry.red dd, .entry.red a { color: var(--red); }
 .entry a:hover, .entry a:focus-visible { color: var(--red); }
+
+/* YQ-YQs: the specs in one run, separated by double slashes, as on the original site */
+.entry .slashes { margin: 10px 0 0; font-family: "Times New Roman", Times, serif; font-weight: bold; font-size: 18px; line-height: 1.45; }
+/* the galleries: the boxes are filled in red, like the original picture frames */
+.entry.fill { background: var(--red); }
+.entry.fill .top .t, .entry.fill .top i, .entry.fill a { color: var(--white); }
+.entry.fill a:hover, .entry.fill a:focus-visible { color: var(--red); }
+.entry video.full { background: #000; }
