@@ -78,11 +78,14 @@ img, video, canvas { max-width: 100%; }
 
 footer { text-align: center; color: #000; font: 19px "Times New Roman", Times, serif; padding: 8px 16px 40px; }
 
-/* ---------- the opening pages ---------- */
-.splash { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; cursor: pointer; }
-.splash a { display: block; line-height: 0; border: 3px solid var(--red); }
-.splash a:hover, .splash a:focus-visible { background: transparent; border-color: var(--sticker); }
-.splash img { display: block; width: 760px; max-width: calc(100vw - 56px); height: auto; }
+/* ---------- the opening pages: the directory beside the welcome GIF; the background switches colours ---------- */
+.splash { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; cursor: pointer; }
+.splash-in { display: flex; align-items: center; justify-content: center; gap: 30px; }
+.splash nav { text-align: right; font-size: 22px; line-height: 1.5; cursor: default; }
+.splash nav a { display: inline-block; }
+.splash .gif { display: block; line-height: 0; border: 3px solid var(--red); background: transparent; }
+.splash .gif:hover, .splash .gif:focus-visible { background: transparent; border-color: var(--sticker); }
+.splash .gif img { display: block; width: 640px; max-width: calc(100vw - 230px); height: auto; }
 
 /* ---------- HQ: the logo on the photo is the way back ---------- */
 .photo { position: relative; line-height: 0; }
@@ -115,4 +118,23 @@ footer { text-align: center; color: #000; font: 19px "Times New Roman", Times, s
   .index-head { margin-bottom: 18px; }
   .pair { grid-template-columns: minmax(0, 1fr); }
   footer { font-size: 15px; }
+}
+
+/* ---------- the second colour scheme, picked on the green opening page: green / pink / blue ----------
+   frames and rules go green, the yellow lettering goes pink, the logo is shifted to match */
+html[data-theme="green"] {
+  --red: rgb(21, 194, 0);
+  --yellow: rgb(255, 92, 205);
+  --sticker: rgb(255, 150, 225);
+}
+html[data-theme="green"] a:hover, html[data-theme="green"] a:focus-visible { color: rgb(0, 120, 0); }
+/* each scheme shows its own logo */
+.logo-g { display: none !important; }
+html[data-theme="green"] .logo-b { display: none !important; }
+html[data-theme="green"] .logo-g { display: block !important; }
+
+@media (max-width: 760px) {
+  .splash-in { flex-direction: column-reverse; gap: 16px; }
+  .splash nav { text-align: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; font-size: 19px; }
+  .splash .gif img { max-width: calc(100vw - 38px); }
 }

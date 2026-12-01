@@ -11,14 +11,16 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=7">
 <script>/* phones get ZIP's leaderboard panel instead of the game (js/zip-game.js looks for html.m) */(function(){var w=Math.min(document.documentElement.clientWidth||9999,innerWidth||9999),p=screen&&Math.min(screen.width,screen.height)<=600&&matchMedia&&matchMedia('(pointer: coarse)').matches;if(w<=820||p)document.documentElement.classList.add('m');})();</script>
 <link rel="stylesheet" href="css/mobile.css?v=22">
-<link rel="stylesheet" href="css/v3.css?v=1">
+<link rel="stylesheet" href="css/v3.css?v=3">
+<script>/* the colours picked on the opening page (blue/red/yellow or green/pink/blue) carry through the site */try{if(localStorage.getItem('drqTheme')==='green')document.documentElement.setAttribute('data-theme','green')}catch(e){}</script>
 </head>
 <body><div class="page">
   <div class="side">
-    <a class="logo" href="Welcome.html"><img src="assets/Welcome.head.173473283695.png" alt="Dr. Q Bellcurve"></a>
+    <a class="logo" href="Welcome.html"><img class="logo-b" src="assets/Welcome.head.173473283695.png" alt="Dr. Q Bellcurve"><img class="logo-g" src="assets/logo-green.png" alt="Dr. Q Bellcurve"></a>
     <p class="motto">&ldquo;Have fun with toy&rdquo;</p>
     <hr>
     <nav aria-label="Directory">
+    <div><a class="sc" href="Welcome.html">Home</a></div>
     <div><a class="sc" href="YQYQS.html">YQ-YQs</a></div>
     <div><a class="sc" href="SHOP.html">Store</a></div>
     <div><a class="sc" href="DRQ.html">Crew</a></div>
@@ -29,7 +31,7 @@
     </nav>
   </div>
   <main>
-    <div class="index-head"><img src="img/favicon.svg?v=7" alt=""><div><b>Index: ZIP</b><span>Have fun with toy</span></div></div>
+    <div class="index-head"><img class="logo-b" src="img/favicon.svg?v=7" alt=""><img class="logo-g" src="img/icon-green.png" alt=""><div><b>Index: ZIP</b><span>Have fun with toy</span></div></div>
     <article class="entry"><div class="top"><span class="t">ZIP</span><i>Arrow keys</i></div><div class="screen"><canvas id="zip-game" width="1045" height="640">ZIP needs a browser with canvas support.</canvas></div></article>
   </main>
 </div>
