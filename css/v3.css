@@ -300,3 +300,6 @@ html.zip-big-open { overflow: hidden; }
 /* the green entrance: its title, subtitle and directory in bright green (the pink highlight keeps green text) */
 .splash.green .splash-title h1, .splash.green .splash-title p, .splash.green nav a { color: rgb(57, 255, 20); }
 .splash.green nav a:hover, .splash.green nav a:focus-visible { color: rgb(0, 130, 0); }
+
+/* the pixel-drawn quote: no hyphenation, so every word is drawn exactly where it sits */
+.pixtext .text { hyphens: manual; -webkit-hyphens: manual; }

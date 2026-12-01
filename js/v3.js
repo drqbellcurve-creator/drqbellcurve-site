@@ -41,10 +41,15 @@
         g.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; g.fillStyle = cs.color;
         while ((m = re.exec(node.nodeValue))) {
           range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length);
-          var r = range.getClientRects()[0]; if (!r || !r.width) continue;
+          var rects = range.getClientRects(), r = rects[0]; if (!r || !r.width) continue;
           var mt = g.measureText(m[0]), asc = mt.fontBoundingBoxAscent, desc = mt.fontBoundingBoxDescent;
-          var y = (asc ? r.top + (r.height - asc - desc) / 2 + asc : r.top + r.height * 0.78) - br.top;
-          g.fillText(m[0], r.left - br.left, y);
+          var base = function (rr) { return (asc ? rr.top + (rr.height - asc - desc) / 2 + asc : rr.top + rr.height * 0.78) - br.top; };
+          if (rects.length === 1) { g.fillText(m[0], r.left - br.left, base(r)); continue; }
+          // a word broken across lines: each letter where it really sits
+          for (var k = 0; k < m[0].length; k++) {
+            range.setStart(node, m.index + k); range.setEnd(node, m.index + k + 1);
+            var cr = range.getClientRects()[0]; if (cr && cr.width) g.fillText(m[0].charAt(k), cr.left - br.left, base(cr));
+          }
         }
       }
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
