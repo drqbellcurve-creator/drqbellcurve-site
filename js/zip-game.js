@@ -860,7 +860,7 @@ function drawHud() {
     text('TIME', W / 2, 34, 18, 'center');
     text(String(Math.ceil(s.time)), W / 2, 76, 42, 'center');
   }
-  text('← → aim / steer    ↑ zip    ↓ pull back', W - 24, H - 18, 20, 'right');
+  text('← → aim / steer    ↑ zip    ↓ pull back', W - 90, H - 18, 20, 'right');
 }
 
 function drawFx() {
@@ -994,6 +994,7 @@ function render() {
   drawHud();
   drawOverlay();
   drawSpeaker();
+  drawSizeBtn();
   // blow the buffer up to the page without smoothing: chunky pixels
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
@@ -1022,10 +1023,53 @@ function overSoundBtn(e) {
   var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   return x >= SOUND_BTN.x - 8 && x <= SOUND_BTN.x + SOUND_BTN.w + 8 && y >= SOUND_BTN.y - 8 && y <= SOUND_BTN.y + SOUND_BTN.h + 8;
 }
-cv.addEventListener('click', function (e) { if (overSoundBtn(e)) { SFX.toggle(); SFX.wake(); SFX.press(); } });
-cv.addEventListener('mousemove', function (e) { cv.style.cursor = overSoundBtn(e) ? 'pointer' : 'default'; });
+// An expand symbol in the bottom-right corner opens the game at twice its size (as wide as the window allows),
+// centred over a dimmed page; the same button (now arrows pointing in), Esc, or a click outside puts it back.
+var SIZE_BTN = { x: W - 68, y: H - 50, w: 46, h: 36 }, big = false, backdrop = null;
+function drawSizeBtn() {
+  var x = SIZE_BTN.x, y = SIZE_BTN.y, w = SIZE_BTN.w, h = SIZE_BTN.h, a = 13;
+  g.strokeStyle = COL.yellow; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
+  // four corner brackets: pointing out to expand, pointing in to shrink back
+  var corners = [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]];
+  g.beginPath();
+  corners.forEach(function (c) {
+    var cx = c[0], cy = c[1], dx = c[2], dy = c[3];
+    if (!big) { g.moveTo(cx + dx * a, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + dy * a); }
+    else { var ix = cx + dx * a, iy = cy + dy * a; g.moveTo(cx, iy); g.lineTo(ix, iy); g.lineTo(ix, cy); }
+  });
+  g.stroke();
+}
+function overSizeBtn(e) {
+  var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  return x >= SIZE_BTN.x - 8 && x <= SIZE_BTN.x + SIZE_BTN.w + 8 && y >= SIZE_BTN.y - 8 && y <= SIZE_BTN.y + SIZE_BTN.h + 8;
+}
+function setBig(on) {
+  var scr = cv.parentNode;
+  if (on === big || !scr) return;
+  big = on;
+  // hold the game's place on the page while it's lifted out, so nothing below jumps up
+  if (scr.parentNode) scr.parentNode.style.minHeight = on ? scr.parentNode.offsetHeight + 'px' : '';
+  if (on) {
+    var w = Math.min(2 * cv.clientWidth, window.innerWidth - 32, (window.innerHeight - 32) * W / H);
+    if (!backdrop) {
+      backdrop = document.createElement('div'); backdrop.className = 'zip-backdrop';
+      backdrop.addEventListener('click', function () { setBig(false); });
+      document.body.appendChild(backdrop);
+    }
+    scr.style.width = Math.round(w) + 'px';
+  } else scr.style.width = '';
+  scr.classList.toggle('zip-big', on);
+  document.documentElement.classList.toggle('zip-big-open', on);
+}
+window.addEventListener('resize', function () { if (big) { setBig(false); setBig(true); } });
+cv.addEventListener('click', function (e) {
+  if (overSoundBtn(e)) { SFX.toggle(); SFX.wake(); SFX.press(); }
+  else if (overSizeBtn(e)) { setBig(!big); SFX.wake(); SFX.press(); }
+});
+cv.addEventListener('mousemove', function (e) { cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) ? 'pointer' : 'default'; });
 var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };
 window.addEventListener('keydown', function (e) {
+  if (big && e.key === 'Escape' && !(s.mode === 'over' && s.lb && s.lb.phase === 'enter')) { setBig(false); e.preventDefault(); return; }
   if (s.mode === 'over' && s.lb && s.lb.phase === 'enter') {
     SFX.wake();
     if (nameKey(e)) e.preventDefault();

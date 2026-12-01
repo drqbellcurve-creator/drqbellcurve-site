@@ -274,3 +274,9 @@ html.m .entry.lbbox { display: none; }
 /* the Archive box: 20px all round; ragged right, no hyphenation */
 .entry.archivebox { padding: 20px; }
 .entry .text.archive { text-align: left; hyphens: manual; -webkit-hyphens: manual; }
+
+/* ZIP at twice the size: centred over a dimmed page (js/zip-game.js) */
+.screen.zip-big { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1001; margin: 0; border: 3px solid var(--red); background: var(--blue); }
+.zip-backdrop { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 20, .72); cursor: pointer; }
+html.zip-big-open .zip-backdrop { display: block; }
+html.zip-big-open { overflow: hidden; }
