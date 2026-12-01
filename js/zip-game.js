@@ -373,7 +373,8 @@ function boardsBox(mine) {
   b.setTransform(1 / PIX, 0, 0, 1 / PIX, 0, 0); b.imageSmoothingEnabled = true;
   b.fillStyle = COL.blue; b.fillRect(0, 0, LW, LH);
   function t(str, x, y, size, align, color) { b.font = 'bold ' + size + 'px ' + FONT; b.textAlign = align || 'left'; b.textBaseline = 'alphabetic'; b.fillStyle = color || COL.yellow; b.fillText(str, x, y); }
-  t('LEADERBOARDS', LW / 2, 74, 40, 'center');
+  // the title blinks in step with the start screen's "Press ↑ to start"
+  if (Math.floor(Date.now() / 450) % 2) t('LIVE LEADERBOARD', LW / 2, 74, 40, 'center');
   function board(x, w, title, rows, n) {
     var marked = false;
     t(title, x + w / 2, 132, 22, 'center');
@@ -393,7 +394,15 @@ function boardsBox(mine) {
   if (cv.width !== W2 || cv.height !== H2) { cv.width = W2; cv.height = H2; }
   var o = cv.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(buf, 0, 0, bw, bh, 0, 0, W2, H2);
 }
-window.addEventListener('resize', function () { boardsBox(); });
+// redraw whenever the blink flips or the box changes size, so it keeps the game's own pixel size and timing
+(function lbLoop() {
+  var cv = document.getElementById('zip-boards-cv');
+  if (cv) {
+    var key = Math.floor(Date.now() / 450) % 2 + ':' + cv.clientWidth + ':' + (window.devicePixelRatio || 1) + ':' + (boards ? JSON.stringify(boards) : '') + ':' + (lbMine ? lbMine.name + lbMine.score : '');
+    if (key !== lbLoop.key) { lbLoop.key = key; boardsBox(); }
+    window.requestAnimationFrame(lbLoop);
+  }
+})();
 function loadName() { try { return (window.localStorage.getItem(NAME_KEY) || '').slice(0, NAME_MAX); } catch (e) { return ''; } }
 function saveName(v) { try { window.localStorage.setItem(NAME_KEY, v); } catch (e) {} }
 // does this score earn a place on either board?

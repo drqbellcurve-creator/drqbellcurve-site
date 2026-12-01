@@ -228,13 +228,16 @@ html.m .entry.lbbox { display: none; }
 .balls { width: 85%; margin: 4px auto 0; }
 .entry .slashes { margin: 12px 0 0; font: bold 18.5px/1.45 Georgia, serif; white-space: normal; text-align: justify; text-align-last: justify; }
 
-/* ZIP's leaderboards: a screen like the game's, with scanlines and a faint flicker */
-.lbscreen { position: relative; line-height: 0; background: rgb(0, 10, 168); }
-.lbscreen canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
-.lbscreen::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(to bottom, rgba(0, 0, 20, .22) 0 1px, rgba(0, 0, 0, 0) 1px 3px);
-  animation: lb-flicker 3.1s steps(1) infinite;
-}
-@keyframes lb-flicker { 0%, 100% { opacity: 1; } 7% { opacity: .82; } 9% { opacity: 1; } 41% { opacity: .9; } 43% { opacity: 1; } 72% { opacity: .86; } 73% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .lbscreen::after { animation: none; } }
+/* ZIP's leaderboards: a screen like the game's */
+.lbscreen { line-height: 0; background: rgb(0, 10, 168); }
+.lbscreen canvas { display: block; width: 100%; height: auto; }
+
+/* the menu's ZIP logo sits in the middle of its highlight, the same space above and below */
+.side nav a.zipnav { display: inline-flex; align-items: center; padding: 2px 3px; line-height: 1; vertical-align: middle; }
+.side nav a.zipnav .navzip { vertical-align: 0; }
+.side nav .now a.zipnav { padding: 2px 3px; }
+
+/* text between the boxes (HQ, the Library): white, from the left edge */
+.out { margin: -4px 0 18px; color: var(--white); font-style: italic; text-align: left; }
+/* the Library's goodbye: two lines run edge to edge across the column */
+.out.spread { white-space: nowrap; text-align: justify; text-align-last: justify; line-height: 1.45; }
