@@ -246,3 +246,7 @@ html.m .entry.lbbox { display: none; }
 .about .txt { line-height: 1.17; }
 .about .lab { line-height: 1.17; margin: 8px 0 2px; }
 .about .lab:first-child { margin-top: 0; }
+
+/* About: 100px more room on the right (desktop; phones are too narrow for it) */
+.about { padding-right: 100px; }
+@media (max-width: 760px) { .about { padding-right: 0; } }
