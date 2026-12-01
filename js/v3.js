@@ -24,7 +24,7 @@
   /* Boxes marked .pixtext (the Library's Nietzsche quote) show their writing in chunky pixels, like the ZIP game:
      every word is painted at its place into a low-resolution image, which is blown up over the box without
      smoothing. The real text stays underneath and only turns see-through once the drawing has worked. */
-  var BLOCK = 2 / 1.2;   // one pixel of the drawing, in page pixels (the game's own pixel size)
+  var BLOCK = 2 / 1.2 / 1.75;   // one pixel of the drawing, in page pixels: 75% finer than the game's
   function pixelate(box) {
     try {
       var cv = box.querySelector(':scope > canvas.pixlayer');
