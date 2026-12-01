@@ -247,9 +247,8 @@ html.m .entry.lbbox { display: none; }
 .about .lab { line-height: 1.17; margin: 8px 0 2px; }
 .about .lab:first-child { margin-top: 0; }
 
-/* About: 50px more room on the right, on phones too (where its text is set smaller so the lines still hold plenty of words) */
-.about { padding-right: 50px; }
-@media (max-width: 760px) { .entry.white .about .txt { font-size: 14px; } .entry.white .about .lab { font-size: 15px; } }
+/* About: the same margin on the right as on the left */
+.about { padding-right: 0; }
 
 /* the Japanese line parting the aphorisms, as on the original site */
 .entry .text .part { text-align: center; text-align-last: center; margin: .2em 0 .95em; }
@@ -272,5 +271,6 @@ html.m .entry.lbbox { display: none; }
 .gal .entry { width: 75%; margin-left: auto; margin-right: auto; }
 @media (max-width: 760px) { .gal .entry { width: auto; } }
 
-/* the Archive box: 15px all round */
-.entry.archivebox { padding: 15px; }
+/* the Archive box: 20px all round; ragged right, no hyphenation */
+.entry.archivebox { padding: 20px; }
+.entry .text.archive { text-align: left; hyphens: manual; -webkit-hyphens: manual; }
