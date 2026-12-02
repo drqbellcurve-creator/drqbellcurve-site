@@ -432,3 +432,10 @@ html { overflow-y: scroll; }
 .entry.yqsq { width: 72.96%; }
 .entry.yqsq .ballsq img { transform: scale(1.45); }
 .entry.yqspec { padding-top: 5px; }
+/* YQ-YQs: the yoyo box a square of the same height, the yoyos the same size as before (the GIF's empty sides are
+   trimmed instead); the specs box only as tall as its text */
+.entry.yqsq { width: 54.7%; aspect-ratio: 1 / 1; }
+.entry.yqsq .ballsq img { object-fit: cover; }
+.yqrow { align-items: flex-start; }
+.entry.yqspec { padding-bottom: 6px; }
+.entry.yqspec .spec:last-child { margin-bottom: 0; }
