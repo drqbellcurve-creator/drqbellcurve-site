@@ -474,3 +474,11 @@ html { overflow-y: scroll; }
 /* YQ-YQs: the yoyos 20% smaller (1.128x the GIF), still centred on where they spin */
 .entry.yqsq .ballsq img { width: 722px; height: 541.5px; left: calc(50% - 328.2px); top: calc(50% - 251.5px); }
 @media (max-width: 760px) { .entry.yqsq .ballsq img { width: 100%; height: 100%; } }
+
+/* YQ-YQs: the yoyo box and the specs joined into one double box, a single red line between them; the specs three
+   to a line, sized (js/v3.js) so the lines run edge to edge with ordinary spacing */
+.yqrow { gap: 0; }
+.yqright { gap: 0; }
+.entry.yqspec { border-top: 0; }
+.entry.yqspec .specfit { font: bold 18.5px/1.35 Georgia, serif; color: var(--red); }
+.entry.yqspec .specfit .ln { display: flex; justify-content: space-between; gap: 0 .45em; margin: 0; white-space: nowrap; }

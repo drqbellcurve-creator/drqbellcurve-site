@@ -40,7 +40,24 @@
     }
     f.style.setProperty('font-size', Math.floor(lo * 10) / 10 + 'px', 'important');
   }
-  fit(); fitFoot();
+  // YQ-YQs specs: three to a line; one font size for both lines, as large as lets the longer line fill the box
+  function fitSpecs() {
+    [].forEach.call(document.querySelectorAll('.specfit'), function (box) {
+      var lines = box.querySelectorAll('.ln'), w = box.clientWidth, lo = 6, hi = 40;
+      if (!w) return;
+      for (var k = 0; k < 18; k++) {
+        var mid = (lo + hi) / 2, ok = true;
+        box.style.fontSize = mid + 'px';
+        for (var j = 0; j < lines.length; j++) if (lines[j].scrollWidth > w) ok = false;
+        if (ok) lo = mid; else hi = mid;
+      }
+      box.style.fontSize = Math.floor(lo * 10) / 10 + 'px';
+    });
+  }
+  fit(); fitFoot(); fitSpecs();
+  window.addEventListener('resize', fitSpecs);
+  window.addEventListener('load', fitSpecs);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSpecs);
   window.addEventListener('resize', fitFoot);
   window.addEventListener('load', fitFoot);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitFoot);
