@@ -75,3 +75,10 @@
 /* the Articles index: the article being shown is highlighted like the page you're on in the menu */
 .art-index li.now a { background: var(--sticker); color: var(--red); text-decoration: none; padding: 0 3px; }
 .art-index li.now a:hover, .art-index li.now a:focus-visible { background: var(--red); color: var(--yellow); }
+
+/* the optional email: its note sits under the field, small */
+#submit-article .sa-ehint { padding: 0 0 4px; font-size: 14px; font-style: italic; }
+/* the email line sits under the article, like the YouTube line */
+.sa-row .sa-em { display: inline-block; width: calc(100% - 60px); vertical-align: middle; }
+#submit-article .sa-ehint { padding: 0; margin: 2px 0 0; }
+@media (max-width: 760px) { .sa-row .sa-em { display: block; width: 100%; margin-top: 4px; } }

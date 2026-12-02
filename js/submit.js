@@ -5,7 +5,8 @@
 (function () {
   'use strict';
   var URL_ = 'https://zip-leaderboard.tyler-vno.workers.dev/articles';
-  var TITLE_MAX = 120, AUTHOR_MAX = 40, BODY_MAX = 20000, IMAGES_MAX = 4, IMAGE_BYTES = 1800000;
+  var TITLE_MAX = 120, AUTHOR_MAX = 40, EMAIL_MAX = 120, BODY_MAX = 20000, IMAGES_MAX = 4, IMAGE_BYTES = 1800000;
+  var EMAIL_RE = /^[^\s@<>()[\],;:"\\]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;   // the server's rule
   var box = document.getElementById('submit-article');
   if (!box || !window.DRQArticle) return;
   var formBox = box.closest('.entry'), head = document.querySelector('.index-head b'), headText = head ? head.textContent : '';
@@ -19,6 +20,8 @@
       '<p class="sa-lab"><label for="sa-body">Article:</label></p>' +
       '<textarea id="sa-body" class="sa-text" maxlength="' + BODY_MAX + '" rows="14"></textarea>' +
       '<p class="sa-count" aria-live="polite"></p>' +
+      '<p class="sa-row"><label for="sa-email">Email:</label> <input id="sa-email" class="sa-in sa-em" type="email" maxlength="' + EMAIL_MAX + '" autocomplete="email" inputmode="email"></p>' +
+      '<p class="sa-hint sa-ehint">Optional. Only Doctor Q sees it (never shown on the site), so he can write back if your article isn\'t posted.</p>' +
       '<hr class="sa-hr">' +
       '<p class="sa-lab">Uploads:</p>' +
       '<p class="sa-hint">Up to ' + IMAGES_MAX + ' pictures and one YouTube video. To place them in your article, type ' +
@@ -36,6 +39,7 @@
     '</form>';
 
   var form = box.querySelector('.sa-form'), titleIn = form.querySelector('#sa-title'), authorIn = form.querySelector('#sa-author');
+  var emailIn = form.querySelector('#sa-email');
   var bodyIn = form.querySelector('#sa-body'), count = form.querySelector('.sa-count'), pics = form.querySelector('.sa-pics');
   var fileIn = form.querySelector('#sa-file'), ytIn = form.querySelector('#sa-yt'), ytPrev = form.querySelector('.sa-ytprev');
   var status = form.querySelector('.sa-status'), trap = form.querySelector('.sa-website');
@@ -123,11 +127,12 @@
   });
 
   function values() {
-    return { title: titleIn.value.trim(), author: authorIn.value.trim(), body: bodyIn.value.trim(), link: ytIn.value.trim() };
+    return { title: titleIn.value.trim(), author: authorIn.value.trim(), email: emailIn.value.trim(), body: bodyIn.value.trim(), link: ytIn.value.trim() };
   }
   function check(v) {
     if (!v.title) return [titleIn, 'Please give your article a title.'];
     if (!v.author) return [authorIn, 'Please give your name.'];
+    if (v.email && !EMAIL_RE.test(v.email)) return [emailIn, "That email address doesn't look right (or leave it blank)."];
     if (!v.body) return [bodyIn, 'Please write your article.'];
     if (v.link && !youtubeId(v.link)) return [ytIn, "That doesn't look like a YouTube video link."];
     return null;
@@ -169,7 +174,7 @@
 
   function submit(v, edit, send, st) {
     var data = new FormData();
-    data.append('title', v.title); data.append('author', v.author); data.append('body', v.body);
+    data.append('title', v.title); data.append('author', v.author); data.append('email', v.email); data.append('body', v.body);
     data.append('youtube', v.link); data.append('website', trap.value);
     chosen.forEach(function (c, i) { data.append('images', c.blob, 'picture-' + (i + 1) + (c.blob.type === 'image/gif' ? '.gif' : '.jpg')); });
     edit.disabled = send.disabled = true; say(st, 'Sending…');
