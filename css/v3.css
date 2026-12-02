@@ -384,3 +384,15 @@ html.zip-big-open { overflow: hidden; }
   .page > .side { grid-column: 1; justify-self: end; width: 210px; }
   .page > main { grid-column: 2; }
 }
+
+/* the entrances, laid out like every other page: the GIF fills the content column, framed like the pictures */
+.entrance { cursor: pointer; }
+.entrance .side, .entrance .gif { cursor: auto; }
+.entrance .gif { display: block; line-height: 0; border: 3px solid var(--red); background: transparent; margin-top: 6px; }
+.entrance .gif:hover, .entrance .gif:focus-visible { background: transparent; border-color: var(--sticker); }
+.entrance .gif img { display: block; width: 100%; height: auto; }
+.entrance.green .gif { border-color: rgb(21, 194, 0); }
+.entrance.green .gif:hover, .entrance.green .gif:focus-visible { border-color: rgb(255, 92, 205); }
+
+/* always keep the scrollbar space, so short pages (the entrances) line up exactly with long ones */
+html { overflow-y: scroll; }
