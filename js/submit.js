@@ -32,8 +32,8 @@
       '<div class="sa-trap" aria-hidden="true"><label>Website <input name="website" class="sa-website" tabindex="-1" autocomplete="off"></label></div>' +
       '<hr class="sa-hr">' +
       '<p class="sa-row"><label for="sa-email">Email:</label> <input id="sa-email" class="sa-in sa-em" type="email" maxlength="' + EMAIL_MAX + '" autocomplete="email" inputmode="email"></p>' +
-      '<p class="sa-note">Every article is read by Doctor Q before it goes up on the Articles page. Your email is optional and only he sees it ' +
-        '(it\'s never shown on the site), so he can write back if your article isn\'t posted.</p>' +
+      '<p class="sa-note">Optional: only Doctor Q sees your email (it\'s never shown on the site), so he can write back if your article isn\'t posted. ' +
+        'Every article is read by Doctor Q before it goes up on the Articles page.</p>' +
       '<p class="sa-buttons"><button type="submit" class="sa-btn">Preview</button></p>' +
       '<p class="sa-status" role="status"></p>' +
     '</form>';
