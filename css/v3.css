@@ -521,3 +521,10 @@ html { overflow-y: scroll; }
 /* YQ-YQs specs: regular weight (bigger, with small gaps - js/v3.js) */
 .entry.yqspec .specfit { font-weight: normal; }
 .entry.yqspec .specfit { font-weight: bold; }
+
+/* the menu's third level (Submit, below Articles): set in from the Vault list, with its own red line beside it */
+.side nav .sub.sub2 { margin: 0 0 2px; padding-right: 10px; border-right: 2px solid var(--red); font-size: 15px; }
+@media (max-width: 760px) {
+  .side nav .sub.sub2 { order: 0; flex-basis: 100%; border-right: 0; border-top: 3px solid var(--red); margin: 3px 0 2px; padding-top: 3px; font-size: 17.8px; }
+}
+@media (max-width: 760px) { .side nav .sub.sub2 { order: 100; } }
