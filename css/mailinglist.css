@@ -47,3 +47,8 @@
 .entry:not(.white) .mailing-list .ml-text { margin-top: 10px; }
 .entry .mailing-list .ml-text p { margin: 0 0 .35em; }
 .entry .mailing-list .ml-text .ml-sign { margin: .6em 0 0; }
+/* Doctor Q's signature (assets/doctorq-signature.png, black ink): about two lines tall, sitting on the line of
+   text; turned white on the blue box */
+.mailing-list .ml-sigimg { height: 2.6em; width: auto; vertical-align: -0.75em; margin: 0 1px 0 2px; }
+.entry:not(.white) .mailing-list .ml-sigimg { filter: invert(1); }
+.entry .mailing-list .ml-text .ml-sign { margin-top: .3em; }
