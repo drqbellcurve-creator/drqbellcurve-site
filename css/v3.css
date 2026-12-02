@@ -340,3 +340,8 @@ html.zip-big-open { overflow: hidden; }
 
 /* gallery captions (pictures and videos) 10% smaller */
 .entry.fill .cap { font-size: 18px; }
+
+/* the Crew pages: natural ragged-right paragraphs, no hyphenated words, and 10px more room inside the box */
+.entry.crewbox { padding: 20px 22px 22px; }
+.entry.crewbox .text, .entry.crewbox p { text-align: left; text-align-last: auto; hyphens: manual; -webkit-hyphens: manual; }
+.entry.crewbox .text .sign { text-align: right; }
