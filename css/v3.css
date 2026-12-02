@@ -337,3 +337,6 @@ html.zip-big-open { overflow: hidden; }
 /* the Waterfall video: nudged a touch larger inside a clipping frame so the thin black strip on its right edge is cut off */
 .vclip { overflow: hidden; line-height: 0; }
 .vclip video { transform: scale(1.012); transform-origin: 0 0; }
+
+/* gallery captions (pictures and videos) 10% smaller */
+.entry.fill .cap { font-size: 18px; }
