@@ -17,7 +17,33 @@
       el.style.fontSize = Math.floor(lo * 10) / 10 + 'px';
     }
   }
-  fit();
+  // phones: the copyright as two even lines ("...YQ-YQ" / "R&D Laboratory..."), its font sized so the lines fill
+  // the width with ordinary word spacing
+  function fitFoot() {
+    var f = document.querySelector('footer');
+    if (!f) return;
+    if (!f.dataset.full) f.dataset.full = f.innerHTML;
+    if (window.innerWidth > 760) { if (f.dataset.split) { f.innerHTML = f.dataset.full; delete f.dataset.split; } return; }
+    if (!f.dataset.split) {
+      var t = f.textContent.replace(/\s+/g, ' ').trim(), words = t.split(' '), best = 1, diff = 1e9;
+      for (var i = 1; i < words.length; i++) { var d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length); if (d < diff) { diff = d; best = i; } }
+      f.innerHTML = '';
+      [words.slice(0, best).join(' '), words.slice(best).join(' ')].forEach(function (s) { var sp = document.createElement('span'); sp.className = 'fl'; sp.textContent = s; f.appendChild(sp); });
+      f.dataset.split = '1';
+    }
+    var lines = f.querySelectorAll('.fl'), w = f.clientWidth, lo = 6, hi = 40;
+    for (var k = 0; k < 18; k++) {
+      var mid = (lo + hi) / 2, ok = true;
+      f.style.setProperty('font-size', mid + 'px', 'important');
+      for (var j = 0; j < lines.length; j++) if (lines[j].scrollWidth > w) ok = false;
+      if (ok) lo = mid; else hi = mid;
+    }
+    f.style.setProperty('font-size', Math.floor(lo * 10) / 10 + 'px', 'important');
+  }
+  fit(); fitFoot();
+  window.addEventListener('resize', fitFoot);
+  window.addEventListener('load', fitFoot);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitFoot);
   window.addEventListener('resize', fit);
   window.addEventListener('load', fit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);

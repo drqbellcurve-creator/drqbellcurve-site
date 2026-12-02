@@ -357,20 +357,22 @@ html.zip-big-open { overflow: hidden; }
 /* ---------- phones ---------- */
 @media (max-width: 760px) {
   /* the copyright: two readable lines */
-  footer { white-space: normal !important; font-size: 15px !important; line-height: 1.3; text-wrap: balance; }
+  footer { white-space: normal !important; line-height: 1.3; }
+  footer .fl { display: block; white-space: nowrap; width: max-content; min-width: 100%; text-align: justify; text-align-last: justify; }
   /* every red line twice as thick: rules, box frames, picture frames */
-  .side hr { border-top-width: 4px; }
-  .index-head, footer { border-bottom-width: 4px; }
-  .side nav .sub { border-top-width: 4px; }
-  .entry { border-width: 4px; }
-  .entry.fill { padding: 6px 6px 0; }
-  .entry.fill.nocap { padding-bottom: 6px; }
-  .entry.frame { border-width: 6px; }
-  .splash .gif { border-width: 9px; }
+  .side hr { border-top-width: 3px; }
+  .index-head, footer { border-bottom-width: 3px; }
+  .side nav .sub { border-top-width: 3px; }
+  .entry { border-width: 3px; }
+  .entry.fill { padding: 4.5px 4.5px 0; }
+  .entry.fill.nocap { padding-bottom: 4.5px; }
+  .entry.frame { border-width: 4.5px; }
+  .splash .gif { border-width: 6.75px; }
   /* the menu and the page header 20% bigger */
   .side nav { font-size: 22.2px; }
   .side nav .sub { font-size: 19.8px; }
-  .index-head b { font-size: 21.6px; }
-  .index-head span { font-size: 18.6px; }
-  .index-head img { width: 53px; height: 53px; }
+  .index-head b { font-size: 19.8px; }
+  .index-head span { font-size: 17px; }
+  .index-head img { width: 48px; height: 48px; }
+  .side .logo img { width: 286px; max-width: 88vw; }
 }
