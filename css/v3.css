@@ -386,7 +386,7 @@ html.zip-big-open { overflow: hidden; }
 }
 
 /* the entrances, laid out like every other page: the GIF fills the content column, framed like the pictures */
-.entrance { cursor: pointer; }
+.entrance { cursor: auto; }
 .entrance .side, .entrance .gif { cursor: auto; }
 .entrance .gif { display: block; line-height: 0; border: 3px solid var(--red); background: transparent; margin-top: 6px; }
 .entrance .gif:hover, .entrance .gif:focus-visible { background: transparent; border-color: var(--sticker); }
