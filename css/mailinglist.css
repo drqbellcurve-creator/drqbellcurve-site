@@ -1,0 +1,25 @@
+/* The "Join our mailing list" box (js/mailinglist.js): old-web like the Submit page, in the site's colours only. */
+.mailing-list { font: 17px/1.4 "Times New Roman", Times, serif; color: rgb(255, 255, 255); }
+.mailing-list * { box-sizing: border-box; }
+.ml-form { margin: 0; }
+.ml-text { margin: 4px 0 10px; }
+.ml-row { margin: 0; display: flex; align-items: flex-end; gap: 12px; }
+.ml-row label { flex: 1; display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
+.ml-in {
+  flex: 1; min-width: 0; margin: 0; padding: 2px 2px 1px;
+  font: 16px "Times New Roman", Times, serif; color: rgb(255, 255, 255); background: transparent; caret-color: rgb(255, 255, 255);
+  border: 0; border-bottom: 2px solid rgb(255, 255, 255); border-radius: 0; outline: none;
+}
+.ml-in:focus { border-bottom-color: rgb(255, 229, 41); }
+.ml-btn {
+  flex: none; margin: 0; padding: 3px 16px; font: 17px "Times New Roman", Times, serif; cursor: pointer;
+  color: rgb(242, 32, 15); background: rgb(255, 240, 31); border: 3px outset rgb(255, 240, 31); border-radius: 0;
+}
+.ml-btn:hover, .ml-btn:focus-visible { background: rgb(242, 32, 15); color: rgb(255, 229, 41); border-color: rgb(242, 32, 15); outline: none; }
+.ml-btn:active { border-style: inset; }
+.ml-btn:disabled { opacity: .5; cursor: default; }
+.ml-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.ml-status { min-height: 1.3em; margin: 8px 0 0; font-size: 15px; }
+.ml-bad { color: rgb(242, 32, 15); }
+@media (max-width: 760px) { .mailing-list { font-size: 16px; } }
+.ml-status:empty { display: none; }

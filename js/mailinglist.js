@@ -1,0 +1,37 @@
+/* The "Join our mailing list" box (Home and Contact pages). Addresses go to the site's Cloudflare Worker
+   (zip-leaderboard/worker.js, POST /subscribe); Doctor Q sees and downloads the list from its private page. */
+(function () {
+  'use strict';
+  var API = 'https://zip-leaderboard.tyler-vno.workers.dev/subscribe';
+  var EMAIL_RE = /^[^\s@<>()[\],;:"\\]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;   // the server's rule
+  [].forEach.call(document.querySelectorAll('.mailing-list'), function (box) {
+    box.innerHTML =
+      '<form class="ml-form" novalidate>' +
+        '<p class="ml-text">News, new YQ-YQs and announcements from Dr. Q Bellcurve, straight to your inbox. ' +
+          'We never share your address, and you can ask to be taken off any time.</p>' +
+        '<p class="ml-row"><label>Email: <input class="ml-in" type="email" maxlength="120" autocomplete="email" inputmode="email"></label> ' +
+          '<button type="submit" class="ml-btn">Join</button></p>' +
+        '<div class="ml-trap" aria-hidden="true"><label>Website <input class="ml-website" tabindex="-1" autocomplete="off"></label></div>' +
+        '<p class="ml-status" role="status"></p>' +
+      '</form>';
+    var form = box.querySelector('form'), input = box.querySelector('.ml-in'), btn = box.querySelector('.ml-btn');
+    var status = box.querySelector('.ml-status'), trap = box.querySelector('.ml-website');
+    function say(msg, bad) { status.textContent = msg; status.classList.toggle('ml-bad', !!bad); }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = input.value.trim();
+      if (!EMAIL_RE.test(email)) { say("That email address doesn't look right.", true); input.focus(); return; }
+      btn.disabled = true; say('Joining…');
+      fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email, source: box.getAttribute('data-source') || '', website: trap.value }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          btn.disabled = false;
+          if (!res.ok || !res.j.ok) { say(res.j.error || 'Something went wrong. Please try again.', true); return; }
+          input.value = '';
+          say(res.j.already ? "You're already on the list. Thanks!" : "You're on the list. Thank you!");
+        })
+        .catch(function () { btn.disabled = false; say("Couldn't reach the server. Please try again.", true); });
+    });
+  });
+})();
