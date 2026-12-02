@@ -268,7 +268,7 @@ html.m .entry.lbbox { display: none; }
 .entry .text.archive { line-height: 1.3; }
 
 /* the Image Gallery: one picture per row, each 25% smaller than the full column (phones keep the full width) */
-.gal .entry { width: 75%; margin-left: auto; margin-right: auto; }
+.gal .entry { width: 75%; margin-left: 0; margin-right: auto; }
 @media (max-width: 760px) { .gal .entry { width: auto; } }
 
 /* the Archive box: 20px all round; ragged right, no hyphenation */
