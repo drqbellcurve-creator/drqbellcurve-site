@@ -458,3 +458,7 @@ html { overflow-y: scroll; }
 .yqright .entry.yqspec { flex: none; }
 .yqemblem { flex: 1; min-height: 0; width: 100%; object-fit: contain; object-position: center; display: block; }
 @media (max-width: 760px) { .yqright { align-self: auto; } .yqemblem { flex: none; height: auto; } }
+/* YQ-YQs: the yoyo box 15px wider (still square); the specs in the title's type and size, with the same margins */
+.entry.yqsq { width: calc(54.7% + 15px); }
+.entry.yqspec { padding: 10px 12px 12px; }
+.entry.yqspec .spec { font: bold 18.5px/1.3 Georgia, serif; margin: 0 0 .3em; }
