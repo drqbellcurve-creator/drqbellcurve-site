@@ -399,3 +399,22 @@ html { overflow-y: scroll; }
 
 /* the entrance GIF frame starts on the line where the other pages have the red rule under their "Index:" header */
 @media (min-width: 761px) { .entrance .gif { margin-top: 68px; } }
+
+/* YQ-YQs: a square box with the spinning yoyos (the whole GIF, so they are never cut off) and, to its right, a
+   tall box of specs, one per line, starting level with the title; together they span the content column */
+.yqrow { display: flex; gap: 14px; align-items: stretch; margin: 0 0 18px; }
+.yqrow .entry { margin: 0; }
+.entry.yqsq { flex: none; width: 62%; aspect-ratio: 1 / 1; display: flex; flex-direction: column; }
+.entry.yqsq .ballsq { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.entry.yqsq .ballsq img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.entry.yqspec { flex: 1; min-width: 0; }
+.entry.yqspec .spec { margin: 0 0 .35em; font: bold 17px/1.3 Georgia, serif; color: var(--red); }
+.entry.yqspec .spec:first-child { margin-top: 1px; }
+@media (max-width: 760px) {
+  .yqrow { flex-direction: column; }
+  .entry.yqsq { width: auto; }
+}
+.entry.yqsq { width: 58%; }
+.entry.yqsq .ballsq { overflow: hidden; }
+.entry.yqsq .ballsq img { transform: scale(1.2); }
+.entry.yqspec .spec { white-space: nowrap; }
