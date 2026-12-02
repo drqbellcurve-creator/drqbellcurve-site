@@ -23,3 +23,7 @@
 .ml-bad { color: rgb(242, 32, 15); }
 @media (max-width: 760px) { .mailing-list { font-size: 16px; } }
 .ml-status:empty { display: none; }
+/* the invitation letter: its lines as short paragraphs, the sign-off in italics */
+.ml-text { margin: 2px 0 12px; }
+.ml-text p { margin: 0 0 .55em; }
+.ml-text .ml-sign { margin: .8em 0 0; font-style: italic; }

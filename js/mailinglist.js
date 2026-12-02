@@ -7,8 +7,13 @@
   [].forEach.call(document.querySelectorAll('.mailing-list'), function (box) {
     box.innerHTML =
       '<form class="ml-form" novalidate>' +
-        '<p class="ml-text">News, new YQ-YQs and announcements from Dr. Q Bellcurve, straight to your inbox. ' +
-          'We never share your address, and you can ask to be taken off any time.</p>' +
+        '<div class="ml-text">' +
+          '<p>Dear Distinguished Client,</p>' +
+          '<p>The Dr. Q Bellcurve Trick Yield Optimisation Corporation extends its invitation to you.</p>' +
+          '<p>By filling in your email we invite you to reach hight velocities, further extremes, and thresholds of power you would once have regarded as myth.</p>' +
+          '<p>Our premium line of life enhancing products will take you there.</p>' +
+          '<p class="ml-sign">-Doctor Q, CEO of Dr. Q Bellcurve Corp.</p>' +
+        '</div>' +
         '<p class="ml-row"><label>Email: <input class="ml-in" type="email" maxlength="120" autocomplete="email" inputmode="email"></label> ' +
           '<button type="submit" class="ml-btn">Join</button></p>' +
         '<div class="ml-trap" aria-hidden="true"><label>Website <input class="ml-website" tabindex="-1" autocomplete="off"></label></div>' +
