@@ -82,3 +82,5 @@
 .sa-row .sa-em { display: inline-block; width: calc(100% - 60px); vertical-align: middle; }
 #submit-article .sa-ehint { padding: 0; margin: 2px 0 0; }
 @media (max-width: 760px) { .sa-row .sa-em { display: block; width: 100%; margin-top: 4px; } }
+/* the email line now sits above the closing note */
+#submit-article .sa-row + .sa-note { margin-top: 8px; }

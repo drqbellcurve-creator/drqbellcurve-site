@@ -20,8 +20,6 @@
       '<p class="sa-lab"><label for="sa-body">Article:</label></p>' +
       '<textarea id="sa-body" class="sa-text" maxlength="' + BODY_MAX + '" rows="14"></textarea>' +
       '<p class="sa-count" aria-live="polite"></p>' +
-      '<p class="sa-row"><label for="sa-email">Email:</label> <input id="sa-email" class="sa-in sa-em" type="email" maxlength="' + EMAIL_MAX + '" autocomplete="email" inputmode="email"></p>' +
-      '<p class="sa-hint sa-ehint">Optional. Only Doctor Q sees it (never shown on the site), so he can write back if your article isn\'t posted.</p>' +
       '<hr class="sa-hr">' +
       '<p class="sa-lab">Uploads:</p>' +
       '<p class="sa-hint">Up to ' + IMAGES_MAX + ' pictures and one YouTube video. To place them in your article, type ' +
@@ -33,7 +31,9 @@
       // a field people never see; robots fill it in, and the server quietly drops what they send
       '<div class="sa-trap" aria-hidden="true"><label>Website <input name="website" class="sa-website" tabindex="-1" autocomplete="off"></label></div>' +
       '<hr class="sa-hr">' +
-      '<p class="sa-note">Every article is read by Doctor Q before it goes up on the Articles page.</p>' +
+      '<p class="sa-row"><label for="sa-email">Email:</label> <input id="sa-email" class="sa-in sa-em" type="email" maxlength="' + EMAIL_MAX + '" autocomplete="email" inputmode="email"></p>' +
+      '<p class="sa-note">Every article is read by Doctor Q before it goes up on the Articles page. Your email is optional and only he sees it ' +
+        '(it\'s never shown on the site), so he can write back if your article isn\'t posted.</p>' +
       '<p class="sa-buttons"><button type="submit" class="sa-btn">Preview</button></p>' +
       '<p class="sa-status" role="status"></p>' +
     '</form>';
