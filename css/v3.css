@@ -509,3 +509,5 @@ html { overflow-y: scroll; }
 .zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--sticker); }
 .zipann .zipimg:hover .zr, .zipann .zipimg:focus-visible .zr { display: block; }
 .zipann .zipimg:hover .zy, .zipann .zipimg:focus-visible .zy { display: none; }
+/* Home box titles: red, upright */
+.outside.hometitle { color: var(--red); font-style: normal; }
