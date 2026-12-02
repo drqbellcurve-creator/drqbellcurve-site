@@ -376,3 +376,11 @@ html.zip-big-open { overflow: hidden; }
   .index-head img { width: 48px; height: 48px; }
   .side .logo img { width: 286px; max-width: 88vw; }
 }
+
+/* computers: the content column sits dead centre on the screen, with the directory hanging off to its left
+   (an empty column of the same width balances it on the right); sizes unchanged */
+@media (min-width: 1080px) {
+  .page { grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr); justify-content: stretch; }
+  .page > .side { grid-column: 1; justify-self: end; width: 210px; }
+  .page > main { grid-column: 2; }
+}
