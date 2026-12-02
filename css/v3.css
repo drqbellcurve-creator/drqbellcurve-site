@@ -513,3 +513,6 @@ html { overflow-y: scroll; }
 .outside.hometitle { color: var(--red); font-style: normal; }
 /* Home box titles: white italics again, no frame (still lined up with the text below) */
 .outside.hometitle { color: var(--white); font-style: italic; border: 0; }
+/* Home: back to the original - white boxes, the ZIP logo as before (a blue highlight on hover) */
+.zipann .zipimg { background: transparent; padding: 4px 6px; margin-left: -6px; }
+.zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--blue); }
