@@ -428,3 +428,7 @@ html { overflow-y: scroll; }
 .entry.yqspec .spec { font-size: 10px; margin-bottom: .45em; }
 .entry.yqspec { padding: 12px 6px; }
 .entry.yqspec .spec { font-size: 9.5px; }
+/* YQ-YQs: yoyo box 5% smaller, yoyos bigger inside it, specs closer to the top of their box */
+.entry.yqsq { width: 72.96%; }
+.entry.yqsq .ballsq img { transform: scale(1.45); }
+.entry.yqspec { padding-top: 5px; }
