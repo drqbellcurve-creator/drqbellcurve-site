@@ -345,3 +345,6 @@ html.zip-big-open { overflow: hidden; }
 .entry.crewbox { padding: 14px 16px 16px; }
 .entry.crewbox .text, .entry.crewbox p { text-align: left; text-align-last: auto; hyphens: manual; -webkit-hyphens: manual; }
 .entry.crewbox .text .sign { text-align: right; }
+
+/* the Chuck page: 7px more room on the right instead of 4px */
+.entry.crewbox.chuckbox { padding-right: 19px; }
