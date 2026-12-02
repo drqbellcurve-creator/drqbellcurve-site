@@ -51,7 +51,7 @@
         for (var j = 0; j < lines.length; j++) if (lines[j].scrollWidth > w) ok = false;
         if (ok) lo = mid; else hi = mid;
       }
-      box.style.fontSize = Math.floor(lo * 0.97 * 10) / 10 + 'px';   // just under the full width: small, even gaps
+      box.style.fontSize = Math.floor(lo * 10) / 10 + 'px';   // the longer line fills the width; the gaps stay small
     });
   }
   fit(); fitFoot(); fitSpecs();
