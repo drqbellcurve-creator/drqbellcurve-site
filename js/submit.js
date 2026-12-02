@@ -1,43 +1,48 @@
-/* The "Submit an article" form (submit.html). It sends the article to the site's Cloudflare Worker
-   (zip-leaderboard/worker.js, POST /articles), which keeps it as pending and emails Doctor Q a link to read and
-   approve it; approved articles appear on the Articles page (js/articles.js). Big photos are shrunk here first, so
-   they upload quickly and fit what the server keeps (1.8 MB each). */
+/* The "Submit an article" form (submit.html). Preview shows the article exactly as its box will look on the
+   Articles page (drawn by js/article-render.js), with Edit and Submit underneath. Submit sends it to the site's
+   Cloudflare Worker (zip-leaderboard/worker.js, POST /articles), which keeps it as pending and emails Doctor Q a
+   link to read and approve it. Big photos are shrunk here first (the server keeps up to 1.8 MB each). */
 (function () {
   'use strict';
   var URL_ = 'https://zip-leaderboard.tyler-vno.workers.dev/articles';
   var TITLE_MAX = 120, AUTHOR_MAX = 40, BODY_MAX = 20000, IMAGES_MAX = 4, IMAGE_BYTES = 1800000;
   var box = document.getElementById('submit-article');
-  if (!box) return;
+  if (!box || !window.DRQArticle) return;
+  var formBox = box.closest('.entry'), head = document.querySelector('.index-head b'), headText = head ? head.textContent : '';
 
   box.innerHTML =
     '<form class="sa-form" novalidate>' +
-      '<label class="sa-lab" for="sa-title">Title:</label>' +
-      '<input id="sa-title" class="sa-line" name="title" maxlength="' + TITLE_MAX + '" autocomplete="off" required>' +
-      '<label class="sa-lab" for="sa-author">Your name: <span class="sa-hint">(leave blank to stay anonymous)</span></label>' +
-      '<input id="sa-author" class="sa-line" name="author" maxlength="' + AUTHOR_MAX + '" autocomplete="nickname">' +
-      '<label class="sa-lab" for="sa-body">Article:</label>' +
-      '<textarea id="sa-body" class="sa-text" name="body" maxlength="' + BODY_MAX + '" rows="12" required></textarea>' +
+      '<table class="sa-table">' +
+        '<tr><th><label for="sa-title">Title:</label></th><td><input id="sa-title" class="sa-in" maxlength="' + TITLE_MAX + '" autocomplete="off"></td></tr>' +
+        '<tr><th><label for="sa-author">Name:</label></th><td><input id="sa-author" class="sa-in" maxlength="' + AUTHOR_MAX + '" autocomplete="nickname"></td></tr>' +
+      '</table>' +
+      '<p class="sa-lab"><label for="sa-body">Article:</label></p>' +
+      '<textarea id="sa-body" class="sa-text" maxlength="' + BODY_MAX + '" rows="14"></textarea>' +
       '<p class="sa-count" aria-live="polite"></p>' +
-      '<p class="sa-lab">Pictures: <span class="sa-hint">(up to ' + IMAGES_MAX + ')</span></p>' +
-      '<div class="sa-pics"></div>' +
-      '<label class="sa-add"><input type="file" class="sa-file" accept="image/jpeg,image/png,image/gif,image/webp" multiple>+ Add pictures</label>' +
-      '<label class="sa-lab" for="sa-yt">YouTube video link: <span class="sa-hint">(optional)</span></label>' +
-      '<input id="sa-yt" class="sa-line" name="youtube" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=...">' +
+      '<hr class="sa-hr">' +
+      '<p class="sa-lab">Uploads:</p>' +
+      '<p class="sa-hint">Up to ' + IMAGES_MAX + ' pictures and one YouTube video. To place them in your article, type ' +
+        '<code>[IMAGE 1]</code> to <code>[IMAGE 4]</code> or <code>[VIDEO]</code> where they should go; anything not placed goes at the end.</p>' +
+      '<p class="sa-row"><label for="sa-file">Pictures:</label> <input type="file" id="sa-file" class="sa-file" accept="image/jpeg,image/png,image/gif,image/webp" multiple></p>' +
+      '<ol class="sa-pics"></ol>' +
+      '<p class="sa-row"><label for="sa-yt">YouTube link:</label> <input id="sa-yt" class="sa-in sa-yt" inputmode="url" autocomplete="off"></p>' +
       '<div class="sa-ytprev"></div>' +
       // a field people never see; robots fill it in, and the server quietly drops what they send
-      '<div class="sa-trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>' +
+      '<div class="sa-trap" aria-hidden="true"><label>Website <input name="website" class="sa-website" tabindex="-1" autocomplete="off"></label></div>' +
+      '<hr class="sa-hr">' +
       '<p class="sa-note">Every article is read by Doctor Q before it goes up on the Articles page.</p>' +
-      '<button type="submit" class="sa-send">Submit</button>' +
+      '<p class="sa-buttons"><button type="submit" class="sa-btn">Preview</button></p>' +
       '<p class="sa-status" role="status"></p>' +
     '</form>';
 
-  var form = box.querySelector('.sa-form'), titleIn = form.querySelector('#sa-title'), bodyIn = form.querySelector('#sa-body');
-  var count = form.querySelector('.sa-count'), pics = form.querySelector('.sa-pics'), fileIn = form.querySelector('.sa-file');
-  var ytIn = form.querySelector('#sa-yt'), ytPrev = form.querySelector('.sa-ytprev');
-  var status = form.querySelector('.sa-status'), send = form.querySelector('.sa-send'), addBtn = form.querySelector('.sa-add');
+  var form = box.querySelector('.sa-form'), titleIn = form.querySelector('#sa-title'), authorIn = form.querySelector('#sa-author');
+  var bodyIn = form.querySelector('#sa-body'), count = form.querySelector('.sa-count'), pics = form.querySelector('.sa-pics');
+  var fileIn = form.querySelector('#sa-file'), ytIn = form.querySelector('#sa-yt'), ytPrev = form.querySelector('.sa-ytprev');
+  var status = form.querySelector('.sa-status'), trap = form.querySelector('.sa-website');
   var chosen = [];   // [{ blob, name, url }]
+  var preview = null;
 
-  function say(msg, bad) { status.textContent = msg; status.classList.toggle('sa-bad', !!bad); }
+  function say(el, msg, bad) { el.textContent = msg; el.classList.toggle('sa-bad', !!bad); }
   function showCount() {
     var n = bodyIn.value.length;
     count.textContent = n ? n.toLocaleString() + ' / ' + BODY_MAX.toLocaleString() + ' characters' : '';
@@ -60,22 +65,22 @@
   function showVideo() {
     var link = ytIn.value.trim(), id = link ? youtubeId(link) : null;
     ytPrev.innerHTML = '';
-    ytIn.classList.toggle('sa-badin', !!link && !id);
-    if (link && !id) { ytPrev.innerHTML = '<p class="sa-hint sa-bad">That doesn\'t look like a YouTube video link.</p>'; return; }
+    if (link && !id) { var p = document.createElement('p'); p.className = 'sa-hint sa-bad'; p.textContent = "That doesn't look like a YouTube video link."; ytPrev.appendChild(p); return; }
     if (id) { var im = new Image(); im.alt = 'Video preview'; im.src = 'https://img.youtube.com/vi/' + id + '/mqdefault.jpg'; ytPrev.appendChild(im); }
   }
   ytIn.addEventListener('input', showVideo);
 
+  // the pictures, numbered as the writer refers to them: [IMAGE 1], [IMAGE 2], ...
   function drawPics() {
     pics.innerHTML = '';
     chosen.forEach(function (c, i) {
-      var d = document.createElement('div'), im = new Image(), x = document.createElement('button');
-      d.className = 'sa-pic'; im.src = c.url; im.alt = c.name;
-      x.type = 'button'; x.className = 'sa-x'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + c.name);
-      x.addEventListener('click', function () { URL.revokeObjectURL(c.url); chosen.splice(i, 1); drawPics(); });
-      d.appendChild(im); d.appendChild(x); pics.appendChild(d);
+      var li = document.createElement('li'), im = new Image(), tag = document.createElement('code'), nm = document.createElement('span'), x = document.createElement('a');
+      im.src = c.url; im.alt = ''; tag.textContent = '[IMAGE ' + (i + 1) + ']'; nm.textContent = ' ' + c.name + ' ';
+      x.href = '#'; x.textContent = '(remove)';
+      x.addEventListener('click', function (e) { e.preventDefault(); URL.revokeObjectURL(c.url); chosen.splice(i, 1); drawPics(); });
+      li.appendChild(im); li.appendChild(tag); li.appendChild(nm); li.appendChild(x); pics.appendChild(li);
     });
-    addBtn.style.display = chosen.length >= IMAGES_MAX ? 'none' : '';
+    fileIn.disabled = chosen.length >= IMAGES_MAX;
   }
 
   // GIFs are sent as they are (shrinking one would stop it moving); other pictures that are big are redrawn at
@@ -107,33 +112,80 @@
   fileIn.addEventListener('change', function () {
     var files = [].slice.call(fileIn.files || []);
     fileIn.value = '';
-    if (chosen.length + files.length > IMAGES_MAX) { say('Up to ' + IMAGES_MAX + ' pictures.', true); files = files.slice(0, IMAGES_MAX - chosen.length); }
-    else say('');
+    if (chosen.length + files.length > IMAGES_MAX) { say(status, 'Up to ' + IMAGES_MAX + ' pictures.', true); files = files.slice(0, IMAGES_MAX - chosen.length); }
+    else say(status, '');
     files.reduce(function (p, f) {
       return p.then(function () {
         return prepare(f).then(function (blob) { chosen.push({ blob: blob, name: f.name, url: URL.createObjectURL(blob) }); drawPics(); },
-                               function (msg) { say(msg, true); });
+                               function (msg) { say(status, msg, true); });
       });
     }, Promise.resolve());
   });
 
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var title = titleIn.value.trim(), body = bodyIn.value.trim(), link = ytIn.value.trim();
-    if (!title) { say('Please give your article a title.', true); titleIn.focus(); return; }
-    if (!body) { say('Please write your article.', true); bodyIn.focus(); return; }
-    if (link && !youtubeId(link)) { say("That doesn't look like a YouTube video link.", true); ytIn.focus(); return; }
-    var data = new FormData(form);
+  function values() {
+    return { title: titleIn.value.trim(), author: authorIn.value.trim(), body: bodyIn.value.trim(), link: ytIn.value.trim() };
+  }
+  function check(v) {
+    if (!v.title) return [titleIn, 'Please give your article a title.'];
+    if (!v.author) return [authorIn, 'Please give your name.'];
+    if (!v.body) return [bodyIn, 'Please write your article.'];
+    if (v.link && !youtubeId(v.link)) return [ytIn, "That doesn't look like a YouTube video link."];
+    return null;
+  }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+
+  // ---------- the preview: the article's box as it will look, then Edit and Submit ----------
+  function showPreview() {
+    var v = values(), bad = check(v);
+    if (bad) { say(status, bad[1], true); bad[0].focus(); return; }
+    say(status, '');
+    preview = document.createElement('div'); preview.className = 'sa-preview';
+    var note = document.createElement('p'); note.className = 'sa-pnote';
+    note.textContent = 'This is how your article will look on the Articles page. Choose Edit to change something, or Submit to send it to Doctor Q.';
+    preview.appendChild(note);
+    preview.appendChild(window.DRQArticle.render({ title: v.title, author: v.author, day: today(), body: v.body,
+      youtube: v.link ? youtubeId(v.link) : null, images: chosen.map(function (c) { return c.url; }) }));
+    var bar = document.createElement('p'), edit = document.createElement('button'), send = document.createElement('button'), st = document.createElement('p');
+    bar.className = 'sa-buttons'; st.className = 'sa-status'; st.setAttribute('role', 'status');
+    edit.type = 'button'; edit.className = 'sa-btn'; edit.textContent = 'Edit';
+    send.type = 'button'; send.className = 'sa-btn'; send.textContent = 'Submit';
+    edit.addEventListener('click', function () { if (history.state && history.state.saPreview) history.back(); else showEdit(); });
+    send.addEventListener('click', function () { submit(v, edit, send, st); });
+    bar.appendChild(edit); bar.appendChild(send); preview.appendChild(bar); preview.appendChild(st);
+    formBox.hidden = true;
+    formBox.parentNode.insertBefore(preview, formBox.nextSibling);
+    if (head) head.textContent = 'Index: Preview';
+    try { history.pushState({ saPreview: 1 }, ''); } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+  function showEdit() {
+    if (preview) { preview.remove(); preview = null; }
+    formBox.hidden = false;
+    if (head) head.textContent = headText;
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('popstate', function () { if (preview) showEdit(); });
+  form.addEventListener('submit', function (e) { e.preventDefault(); showPreview(); });
+
+  function submit(v, edit, send, st) {
+    var data = new FormData();
+    data.append('title', v.title); data.append('author', v.author); data.append('body', v.body);
+    data.append('youtube', v.link); data.append('website', trap.value);
     chosen.forEach(function (c, i) { data.append('images', c.blob, 'picture-' + (i + 1) + (c.blob.type === 'image/gif' ? '.gif' : '.jpg')); });
-    send.disabled = true; say('Sending…');
+    edit.disabled = send.disabled = true; say(st, 'Sending…');
     fetch(URL_, { method: 'POST', body: data })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
-        if (!res.ok || !res.j.ok) { send.disabled = false; say(res.j.error || 'Something went wrong. Please try again.', true); return; }
+        if (!res.ok || !res.j.ok) { edit.disabled = send.disabled = false; say(st, res.j.error || 'Something went wrong. Please try again.', true); return; }
         chosen.forEach(function (c) { URL.revokeObjectURL(c.url); });
-        box.innerHTML = '<div class="sa-done"><p><b>Thank you!</b></p><p>Your article was sent to Doctor Q. Once it\'s read and approved, ' +
+        try { history.replaceState(null, ''); } catch (e) {}
+        if (preview) { preview.remove(); preview = null; }
+        if (head) head.textContent = headText;
+        formBox.hidden = false;
+        box.innerHTML = '<div class="sa-done"><p>Thank you!</p><p>Your article was sent to Doctor Q. Once it\'s read and approved, ' +
           'it will appear on the <a href="articles.html">Articles</a> page.</p></div>';
+        window.scrollTo(0, 0);
       })
-      .catch(function () { send.disabled = false; say("Couldn't reach the server. Please check your connection and try again.", true); });
-  });
+      .catch(function () { edit.disabled = send.disabled = false; say(st, "Couldn't reach the server. Please check your connection and try again.", true); });
+  }
 })();
