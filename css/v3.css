@@ -471,3 +471,6 @@ html { overflow-y: scroll; }
 .entry.yqsq .ballsq img { width: 902px; height: 677px; left: calc(50% - 410.3px); top: calc(50% - 314.4px); }
 .yqright { align-self: auto; }
 @media (max-width: 760px) { .entry.yqsq .ballsq img { width: 100%; height: 100%; } }
+/* YQ-YQs: the yoyos 20% smaller (1.128x the GIF), still centred on where they spin */
+.entry.yqsq .ballsq img { width: 722px; height: 541.5px; left: calc(50% - 328.2px); top: calc(50% - 251.5px); }
+@media (max-width: 760px) { .entry.yqsq .ballsq img { width: 100%; height: 100%; } }
