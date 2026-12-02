@@ -3,7 +3,8 @@
 (function () {
   'use strict';
   function fit() {
-    var els = document.querySelectorAll('footer, .fitline');
+    // on phones the copyright line wraps to two readable lines instead (css), so only the other lines are fitted
+    var els = document.querySelectorAll(window.innerWidth <= 760 ? '.fitline' : 'footer, .fitline');
     for (var i = 0; i < els.length; i++) {
       var el = els[i], w = el.clientWidth;
       if (!w) continue;
