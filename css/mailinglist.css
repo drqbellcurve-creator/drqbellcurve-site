@@ -34,3 +34,6 @@
 .entry.white .ml-btn { border-color: rgb(242, 32, 15); border-style: outset; }
 .entry.white .ml-bad { color: rgb(242, 32, 15); }
 .ml-text .ml-sign { text-align: right; }
+/* Home's mailing list box: the letter in bold, and 3px more room inside on every side */
+.entry.white.mlbox { padding: 13px 15px 15px; }
+.entry.white.mlbox .ml-text p, .entry.white.mlbox .ml-row label { font-weight: bold; }
