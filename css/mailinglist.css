@@ -37,3 +37,13 @@
 /* Home's mailing list box: the letter in bold, and 3px more room inside on every side */
 .entry.white.mlbox { padding: 13px 15px 15px; }
 .entry.white.mlbox .ml-text p, .entry.white.mlbox .ml-row label { font-weight: bold; }
+/* Home: only the sign-off in bold; another 3px of room on every side. Both boxes: a little less space between the
+   letter's paragraphs. Contact: a bit more space under the title than between the paragraphs. */
+.entry.white.mlbox { padding: 16px 18px 18px; }
+.entry.white.mlbox .ml-text p, .entry.white.mlbox .ml-row label { font-weight: normal; }
+.entry.white.mlbox .ml-text .ml-sign { font-weight: bold; }
+.ml-text p { margin-bottom: .35em; }
+.ml-text .ml-sign { margin-top: .6em; }
+.entry:not(.white) .mailing-list .ml-text { margin-top: 10px; }
+.entry .mailing-list .ml-text p { margin: 0 0 .35em; }
+.entry .mailing-list .ml-text .ml-sign { margin: .6em 0 0; }
