@@ -44,3 +44,14 @@ html.m .gb-table td:last-child { padding-left: 10px; }
 html.m .gb-name-in { max-width: none; }
 html.m .gb-head, html.m .gb-head b { font-size: 16px; }
 html.m .gb-text { font-size: 16px; margin-left: 1.2em; }
+
+/* the Name and Message fields in the Submit page's old-web style: Times, labels not bold, white underlines that
+   turn yellow while typing. Everything stays on the blue; "Post" keeps its plain look, just in the same lettering */
+.gb-table th { font: normal 17px "Times New Roman", Times, serif; padding: 4px 8px 4px 0; }
+.gb-table td { padding: 4px 0; }
+.gb-name-in, .gb-msg-in { height: auto; padding: 2px 2px 1px; font: 16px "Times New Roman", Times, serif; }
+.gb-name-in:focus, .gb-msg-in:focus { border-bottom-color: rgb(255, 229, 41); }
+.gb-post { height: auto; padding: 2px 2px 1px; font: 17px "Times New Roman", Times, serif; }
+.gb-status { font: 15px "Times New Roman", Times, serif; }
+html.m .gb-table th, html.m .gb-post { font-size: 16px; }
+html.m .gb-name-in, html.m .gb-msg-in { font-size: 16px; }
