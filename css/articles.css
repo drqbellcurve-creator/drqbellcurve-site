@@ -71,3 +71,7 @@
 .sa-text { border: 2px inset rgb(255, 255, 255); }
 .sa-in:focus { outline: 0; border-bottom-color: rgb(255, 229, 41); }
 .sa-text:focus { outline: 0; border-color: rgb(255, 229, 41); }
+
+/* the Articles index: the article being shown is highlighted like the page you're on in the menu */
+.art-index li.now a { background: var(--sticker); color: var(--red); text-decoration: none; padding: 0 3px; }
+.art-index li.now a:hover, .art-index li.now a:focus-visible { background: var(--red); color: var(--yellow); }
