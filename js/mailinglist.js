@@ -12,7 +12,7 @@
           '<p>The Dr. Q Bellcurve Trick Yield Optimisation Corporation Holding Company extends its invitation to you.</p>' +
           '<p>By filling in your email we invite you to reach higher velocities, further extremes, and thresholds of power you would once have regarded as myth.</p>' +
           '<p>Our premium line of life enhancing products will take you there.</p>' +
-          '<p class="ml-sign">-<img class="ml-sigimg" src="assets/doctorq-signature.png?v=1" alt="Doctor Q" width="809" height="271">, CEO of Dr. Q Bellcurve Corp.</p>' +
+          '<p class="ml-sign">-<img class="ml-sigimg" src="assets/doctorq-signature.png?v=2" alt="Doctor Q" width="814" height="277">, CEO of Dr. Q Bellcurve Corp.</p>' +
         '</div>' +
         '<p class="ml-row"><label>Email: <input class="ml-in" type="email" maxlength="120" autocomplete="email" inputmode="email"></label> ' +
           '<button type="submit" class="ml-btn">Join</button></p>' +
