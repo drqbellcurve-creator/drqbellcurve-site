@@ -439,3 +439,16 @@ html { overflow-y: scroll; }
 .yqrow { align-items: flex-start; }
 .entry.yqspec { padding-bottom: 6px; }
 .entry.yqspec .spec:last-child { margin-bottom: 0; }
+/* YQ-YQs: the yoyos (which travel 109-473 x 84-362 in the 640x480 GIF) at the same size as before (0.756 of the
+   GIF), centred on where they actually spin, with the picture area reaching the box's inner edges so they always
+   have room; and bigger spec text */
+.entry.yqsq .ballsq { position: relative; margin: 0 -12px -12px; }
+.entry.yqsq .ballsq img { position: absolute; width: 484px; height: 363px; max-width: none; object-fit: fill; transform: none;
+  left: calc(50% - 220px); top: calc(50% - 168.6px); }
+.entry.yqspec .spec { font-size: 15px; }
+@media (max-width: 760px) { .entry.yqsq { width: auto; } }
+/* phones: the yoyo box full width and the whole GIF shown, so the yoyos are never cut off */
+@media (max-width: 760px) {
+  .yqrow { align-items: stretch; }
+  .entry.yqsq .ballsq img { position: static; width: 100%; height: 100%; object-fit: contain; }
+}
