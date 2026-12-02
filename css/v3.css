@@ -348,3 +348,8 @@ html.zip-big-open { overflow: hidden; }
 
 /* the Chuck page: 7px more room on the right instead of 4px */
 .entry.crewbox.chuckbox { padding-right: 19px; }
+
+/* YQ-YQs specs: packed to the left with ordinary spaces (two lines of similar length), 25% smaller */
+.entry .slashes { font-size: 11.25px; text-align: left; text-align-last: left; }
+.entry .slashes .ln { justify-content: flex-start; gap: 0 .45em; }
+@media (max-width: 760px) { .entry .slashes { font-size: 11.25px; } }
