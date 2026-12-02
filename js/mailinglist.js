@@ -10,7 +10,7 @@
         '<div class="ml-text">' +
           '<p>Dear Distinguished Client,</p>' +
           '<p>The Dr. Q Bellcurve Trick Yield Optimisation Corporation extends its invitation to you.</p>' +
-          '<p>By filling in your email we invite you to reach hight velocities, further extremes, and thresholds of power you would once have regarded as myth.</p>' +
+          '<p>By filling in your email we invite you to reach higher velocities, further extremes, and thresholds of power you would once have regarded as myth.</p>' +
           '<p>Our premium line of life enhancing products will take you there.</p>' +
           '<p class="ml-sign">-Doctor Q, CEO of Dr. Q Bellcurve Corp.</p>' +
         '</div>' +
