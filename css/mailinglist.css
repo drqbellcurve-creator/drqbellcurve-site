@@ -27,3 +27,10 @@
 .ml-text { margin: 2px 0 12px; }
 .ml-text p { margin: 0 0 .55em; }
 .ml-text .ml-sign { margin: .8em 0 0; font-style: italic; }
+/* in a white box like Announcements and About: black writing, a black line to write on, the sign-off on the right */
+.entry.white .mailing-list, .entry.white .mailing-list p { color: #000; }
+.entry.white .ml-in { color: #000; caret-color: #000; border-bottom-color: #000; }
+.entry.white .ml-in:focus { border-bottom-color: rgb(242, 32, 15); }
+.entry.white .ml-btn { border-color: rgb(242, 32, 15); border-style: outset; }
+.entry.white .ml-bad { color: rgb(242, 32, 15); }
+.ml-text .ml-sign { text-align: right; }
