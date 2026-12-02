@@ -22,13 +22,14 @@
   function fitFoot() {
     var f = document.querySelector('footer');
     if (!f) return;
-    if (!f.dataset.full) f.dataset.full = f.innerHTML;
-    if (window.innerWidth > 760) { if (f.dataset.split) { f.innerHTML = f.dataset.full; delete f.dataset.split; } return; }
+    var holder = f.querySelector('a') || f;   // the line is a link (the copyleft notice): split inside it, keeping the link
+    if (!f.dataset.full) f.dataset.full = holder.innerHTML;
+    if (window.innerWidth > 760) { if (f.dataset.split) { holder.innerHTML = f.dataset.full; delete f.dataset.split; } return; }
     if (!f.dataset.split) {
-      var t = f.textContent.replace(/\s+/g, ' ').trim(), words = t.split(' '), best = 1, diff = 1e9;
+      var t = holder.textContent.replace(/\s+/g, ' ').trim(), words = t.split(' '), best = 1, diff = 1e9;
       for (var i = 1; i < words.length; i++) { var d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length); if (d < diff) { diff = d; best = i; } }
-      f.innerHTML = '';
-      [words.slice(0, best).join(' '), words.slice(best).join(' ')].forEach(function (s) { var sp = document.createElement('span'); sp.className = 'fl'; sp.textContent = s; f.appendChild(sp); });
+      holder.innerHTML = '';
+      [words.slice(0, best).join(' '), words.slice(best).join(' ')].forEach(function (s) { var sp = document.createElement('span'); sp.className = 'fl'; sp.textContent = s; holder.appendChild(sp); });
       f.dataset.split = '1';
     }
     var lines = f.querySelectorAll('.fl'), w = f.clientWidth, lo = 6, hi = 40;
