@@ -516,3 +516,5 @@ html { overflow-y: scroll; }
 /* Home: back to the original - white boxes, the ZIP logo as before (a blue highlight on hover) */
 .zipann .zipimg { background: transparent; padding: 4px 6px; margin-left: -6px; }
 .zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--blue); }
+/* Home: the Announcements and About headings 10% smaller */
+.outside { font-size: 19.8px; }
