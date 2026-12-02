@@ -22,7 +22,12 @@
         id: a.id, title: a.title, author: a.author, day: a.day, body: a.body, youtube: a.youtube,
         images: (a.images || []).map(function (id) { return API + '/image/' + id; })
       }));
-      if (scroll) list.scrollIntoView({ block: 'start' });
+      // the page stays where it is when the new article's title can be seen in the window; when it can't (a long
+      // index, or zoomed in), the article is brought up to the top of the window
+      if (scroll) {
+        var title = list.querySelector('.top') || list, r = title.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > window.innerHeight) list.scrollIntoView({ block: 'start' });
+      }
     }
     articles.forEach(function (a, i) {
       var li = document.createElement('li'), link = document.createElement('a');
