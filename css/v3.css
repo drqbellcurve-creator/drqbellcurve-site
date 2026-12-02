@@ -367,7 +367,7 @@ html.zip-big-open { overflow: hidden; }
   .entry.fill { padding: 4.5px 4.5px 0; }
   .entry.fill.nocap { padding-bottom: 4.5px; }
   .entry.frame { border-width: 4.5px; }
-  .splash .gif { border-width: 6.75px; }
+  .splash .gif { border-width: 3px; }
   /* the menu and the page header 20% bigger */
   .side nav { font-size: 22.2px; }
   .side nav .sub { font-size: 19.8px; }
