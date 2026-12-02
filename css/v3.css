@@ -396,3 +396,6 @@ html.zip-big-open { overflow: hidden; }
 
 /* always keep the scrollbar space, so short pages (the entrances) line up exactly with long ones */
 html { overflow-y: scroll; }
+
+/* the entrance GIF frame starts on the line where the other pages have the red rule under their "Index:" header */
+@media (min-width: 761px) { .entrance .gif { margin-top: 68px; } }
