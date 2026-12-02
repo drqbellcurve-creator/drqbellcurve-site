@@ -511,3 +511,5 @@ html { overflow-y: scroll; }
 .zipann .zipimg:hover .zy, .zipann .zipimg:focus-visible .zy { display: none; }
 /* Home box titles: red, upright */
 .outside.hometitle { color: var(--red); font-style: normal; }
+/* Home box titles: white italics again, no frame (still lined up with the text below) */
+.outside.hometitle { color: var(--white); font-style: italic; border: 0; }
