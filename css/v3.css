@@ -452,3 +452,9 @@ html { overflow-y: scroll; }
   .yqrow { align-items: stretch; }
   .entry.yqsq .ballsq img { position: static; width: 100%; height: 100%; object-fit: contain; }
 }
+
+/* YQ-YQs: under the specs, the Dr. Q emblem fills the space down to the bottom of the yoyo box */
+.yqright { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; gap: 14px; }
+.yqright .entry.yqspec { flex: none; }
+.yqemblem { flex: 1; min-height: 0; width: 100%; object-fit: contain; object-position: center; display: block; }
+@media (max-width: 760px) { .yqright { align-self: auto; } .yqemblem { flex: none; height: auto; } }
