@@ -56,4 +56,6 @@
    box); "Dear Distinguished Client," a third of the way to bold */
 .entry .mailing-list .ml-text .ml-sign { white-space: nowrap; }
 .mailing-list .ml-sigimg { height: 2.4em; vertical-align: -0.6em; }
-.entry .mailing-list .ml-text p.ml-dear { -webkit-text-stroke: 0.35px currentColor; }
+.entry .mailing-list .ml-text p.ml-dear { -webkit-text-stroke: 0.5px currentColor; }
+/* more room between the letter and the signature */
+.entry .mailing-list .ml-text .ml-sign { margin-top: 14px; }
