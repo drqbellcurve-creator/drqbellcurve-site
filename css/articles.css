@@ -1,0 +1,53 @@
+/* The Submit page's form (js/submit.js) and the articles on the Articles page (js/articles.js): the site's blue,
+   white Georgia, red for problems, fields drawn as plain white lines like the guest book's. */
+#submit-article { font-family: Georgia, serif; color: rgb(255, 255, 255); }
+#submit-article * { box-sizing: border-box; }
+.sa-form { margin: 0; }
+.sa-lab { display: block; margin: 16px 0 4px; font: bold 18px Georgia, serif; }
+.sa-lab:first-child { margin-top: 12px; }
+.sa-hint { font-weight: normal; font-style: italic; font-size: 15px; opacity: .85; }
+.sa-line, .sa-text {
+  display: block; width: 100%; margin: 0; padding: 4px 2px;
+  font: 18px Georgia, serif; color: rgb(255, 255, 255); background: transparent; caret-color: rgb(255, 255, 255);
+  border: 0; border-bottom: 2px solid rgb(255, 255, 255); border-radius: 0; outline: none;
+}
+.sa-line::placeholder { color: rgba(255, 255, 255, .45); }
+.sa-text { border: 2px solid rgb(255, 255, 255); padding: 8px; line-height: 1.45; resize: vertical; min-height: 220px; }
+.sa-line:focus, .sa-text:focus { border-color: rgb(255, 229, 41); }
+.sa-badin { color: rgb(242, 32, 15); }
+.sa-count { min-height: 1.2em; margin: 3px 0 0; font-size: 14px; text-align: right; opacity: .85; }
+
+.sa-pics { display: flex; flex-wrap: wrap; gap: 10px; }
+.sa-pics:empty { display: none; }
+.sa-pic { position: relative; width: 120px; height: 120px; border: 2px solid rgb(255, 255, 255); background: rgba(0, 0, 0, .15); }
+.sa-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sa-x { position: absolute; top: -2px; right: -2px; width: 28px; height: 28px; padding: 0; border: 0; cursor: pointer;
+  background: rgb(242, 32, 15); color: rgb(255, 255, 255); font: bold 22px/28px Georgia, serif; }
+.sa-x:hover, .sa-x:focus-visible { background: rgb(255, 240, 31); color: rgb(242, 32, 15); outline: none; }
+.sa-add { display: inline-block; margin-top: 8px; padding: 6px 12px; border: 2px solid rgb(255, 255, 255); cursor: pointer; font: bold 17px Georgia, serif; }
+.sa-add:hover, .sa-add:focus-within { background: rgb(255, 240, 31); color: rgb(242, 32, 15); border-color: rgb(255, 240, 31); }
+.sa-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.sa-ytprev img { display: block; width: 240px; max-width: 100%; margin-top: 10px; border: 2px solid rgb(255, 255, 255); }
+.sa-ytprev p { margin: 6px 0 0; }
+.sa-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.sa-note { margin: 20px 0 10px; font-size: 16px; font-style: italic; }
+.sa-send { padding: 8px 22px; margin: 0; border: 2px solid rgb(255, 240, 31); background: rgb(255, 240, 31); color: rgb(242, 32, 15);
+  font: bold 19px Georgia, serif; cursor: pointer; }
+.sa-send:hover, .sa-send:focus-visible { background: rgb(242, 32, 15); color: rgb(255, 229, 41); border-color: rgb(242, 32, 15); outline: none; }
+.sa-send:disabled { opacity: .5; cursor: default; }
+.sa-status { min-height: 1.3em; margin: 10px 0 0; font-size: 16px; }
+.sa-bad { color: rgb(242, 32, 15); opacity: 1; }
+.sa-done p { margin: 0 0 8px; font-size: 18px; line-height: 1.45; }
+
+/* the articles */
+.art-index { margin: 0; padding-left: 1.6em; font: 17px/1.5 Georgia, serif; }
+.entry.art .art-by { margin: 0 0 10px; font: italic 15px Georgia, serif; opacity: .85; }
+.entry.art .art-p { margin: 0 0 .8em; font: 17px/1.5 "Times New Roman", Times, serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.entry.art .art-img { display: block; max-width: 100%; height: auto; margin: 12px 0; }
+.entry.art .art-video { position: relative; padding-top: 56.25%; margin: 12px 0 2px; }
+.entry.art .art-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+@media (max-width: 760px) {
+  .sa-lab { font-size: 16px; } .sa-line, .sa-text { font-size: 16px; }
+  .sa-pic { width: 96px; height: 96px; }
+}
