@@ -52,3 +52,8 @@
 .mailing-list .ml-sigimg { height: 2.6em; width: auto; vertical-align: -0.75em; margin: 0 1px 0 2px; }
 .entry:not(.white) .mailing-list .ml-sigimg { filter: invert(1); }
 .entry .mailing-list .ml-text .ml-sign { margin-top: .3em; }
+/* the signature in Alex Brush; the sign-off always on one line (js/mailinglist.js shrinks it to fit a narrow
+   box); "Dear Distinguished Client," a third of the way to bold */
+.entry .mailing-list .ml-text .ml-sign { white-space: nowrap; }
+.mailing-list .ml-sigimg { height: 2.4em; vertical-align: -0.6em; }
+.entry .mailing-list .ml-text p.ml-dear { -webkit-text-stroke: 0.35px currentColor; }
