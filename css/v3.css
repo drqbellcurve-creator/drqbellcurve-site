@@ -504,3 +504,8 @@ html { overflow-y: scroll; }
 .zipann .zipimg:hover .zr, .zipann .zipimg:focus-visible .zr { display: none; }
 .zipann .zipimg:hover .zy, .zipann .zipimg:focus-visible .zy { display: block; }
 @media (max-width: 760px) { .outside.hometitle { border-width: 3px; } }
+/* Home ZIP logo: plain (no highlight); on hover the red logo on a yellow highlight */
+.zipann .zipimg { background: transparent; }
+.zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--sticker); }
+.zipann .zipimg:hover .zr, .zipann .zipimg:focus-visible .zr { display: block; }
+.zipann .zipimg:hover .zy, .zipann .zipimg:focus-visible .zy { display: none; }
