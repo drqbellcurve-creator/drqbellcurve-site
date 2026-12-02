@@ -489,3 +489,18 @@ html { overflow-y: scroll; }
 .entry.fill.yqvid video.full { display: block; background: var(--blue, rgb(0,10,168)); }
 .entry.fill.yqvid .cap { color: var(--red); font: bold 18.5px/1.3 Georgia, serif; padding: 10px 12px 12px; border-top: 2px solid var(--red); }
 @media (max-width: 760px) { .entry.fill.yqvid { border-width: 3px; padding: 0; } .entry.fill.yqvid .cap { border-top-width: 3px; } }
+
+/* Home: Announcements and About as double boxes - the title framed in a thin red rectangle joined to the box below
+   by a single red line, white writing on the page's blue, the title 10% smaller and lined up with the text */
+.outside.hometitle { margin: 0; border: 2px solid var(--red); border-bottom: 0; padding: 7px 12px 6px; font-size: 19.8px; line-height: 1.2; }
+.entry.homebox { margin-bottom: 18px; }
+.entry.homebox, .entry.homebox p, .entry.homebox .about .txt, .entry.homebox .about .lab { color: var(--white); background: transparent; }
+.entry.homebox p { font-family: "Times New Roman", Times, serif; font-size: 17px; }
+.entry.homebox .about .lab { font-family: Georgia, serif; }
+/* the ZIP logo: red on a yellow highlight, like the highlighted menu link; on hover the reverse, yellow on red */
+.zipann .zipimg { background: var(--sticker); padding: 4px 6px; margin-left: 0; position: relative; }
+.zipann .zipimg .zy { display: none; }
+.zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--red); }
+.zipann .zipimg:hover .zr, .zipann .zipimg:focus-visible .zr { display: none; }
+.zipann .zipimg:hover .zy, .zipann .zipimg:focus-visible .zy { display: block; }
+@media (max-width: 760px) { .outside.hometitle { border-width: 3px; } }
