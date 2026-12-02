@@ -422,3 +422,9 @@ html { overflow-y: scroll; }
 .entry.yqsq { width: 64%; aspect-ratio: 4 / 3; }
 .entry.yqsq .ballsq img { transform: scale(1.3); }
 .entry.yqspec .spec { font-size: 14px; }
+/* YQ-YQs: the 4:3 yoyo box 20% bigger, the specs box narrower with smaller text */
+.entry.yqsq { width: 76.8%; }
+.entry.yqspec { padding: 12px 8px; }
+.entry.yqspec .spec { font-size: 10px; margin-bottom: .45em; }
+.entry.yqspec { padding: 12px 6px; }
+.entry.yqspec .spec { font-size: 9.5px; }
