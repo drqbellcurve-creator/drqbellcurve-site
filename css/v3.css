@@ -518,3 +518,5 @@ html { overflow-y: scroll; }
 .zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--blue); }
 /* Home: the Announcements and About headings 10% smaller */
 .outside { font-size: 19.8px; }
+/* YQ-YQs specs: regular weight (bigger, with small gaps - js/v3.js) */
+.entry.yqspec .specfit { font-weight: normal; }
