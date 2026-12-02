@@ -63,3 +63,11 @@
   #submit-article { font-size: 16px; }
   .sa-row .sa-yt { display: block; width: 100%; margin-top: 4px; }
 }
+
+/* the fields on the page's blue: the article box keeps its old-web sunken frame, the one-line fields are just
+   white underlines */
+.sa-in, .sa-text { background: transparent; color: rgb(255, 255, 255); caret-color: rgb(255, 255, 255); }
+.sa-in { border: 0; border-bottom: 2px solid rgb(255, 255, 255); padding: 2px 2px 1px; }
+.sa-text { border: 2px inset rgb(255, 255, 255); }
+.sa-in:focus { outline: 0; border-bottom-color: rgb(255, 229, 41); }
+.sa-text:focus { outline: 0; border-color: rgb(255, 229, 41); }
