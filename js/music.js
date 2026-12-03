@@ -1,0 +1,170 @@
+/* The site's music player (desktop only). A small music note sits just above the right end of the red line under
+   the index header (on the entrance pages, above the right end of the welcome GIF's frame); the player, a small
+   square, unfolds to the right from the end of that line, its top edge on the line, out beside the column.
+   It holds the DJ (assets/dj.gif, still while paused), the song's name, a seek bar, and previous / play-pause /
+   next / repeat. Songs always play in random order.
+   The songs are the files in the music/ folder; the builder (redesign-build-v3.ps1) lists them in js/playlist.js
+   as window.DRQ_SONGS = [{ title, src }]. The site is separate pages, so the player remembers the song, the
+   place in it, and whether it was open and playing, and picks up there on the next page. */
+(function () {
+  'use strict';
+  var songs = window.DRQ_SONGS || [];
+  // the line it sits on: the index header's, or on the entrance pages the top of the welcome GIF's frame
+  var head = document.querySelector('main .index-head'), gif = !head && document.querySelector('.entrance main .gif');
+  // desktops only: a wide window and a mouse
+  var desk = window.matchMedia && matchMedia('(min-width: 821px) and (hover: hover) and (pointer: fine)').matches;
+  if ((!head && !gif) || !desk) return;
+
+  var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, t: 0, back: [], rep: false };
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in st) if (k in saved) st[k] = saved[k]; } catch (e) {}
+  if (!(st.i >= 0 && st.i < songs.length)) { st.i = songs.length ? Math.floor(Math.random() * songs.length) : -1; st.t = 0; }
+  if (!Array.isArray(st.back)) st.back = [];
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+
+  var svg = function (d) { return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '" fill="currentColor"/></svg>'; };
+  var I_PREV = svg('M3 3h2v10H3zM14 3v10L6 8z'), I_NEXT = svg('M11 3h2v10h-2zM2 3v10l8-5z');
+  var I_PLAY = svg('M4 2.5v11L13.5 8z'), I_PAUSE = svg('M4 3h3v10H4zM9 3h3v10H9z');
+  var NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18.2V6.6l12-2.9v11.6" fill="none" stroke="currentColor" stroke-width="2.2"/>' +
+    '<path d="M8 6.6l12-2.9v3.1L8 9.7z" fill="currentColor"/><ellipse cx="5.6" cy="18.3" rx="3.1" ry="2.4" fill="currentColor"/>' +
+    '<ellipse cx="17.6" cy="15.4" rx="3.1" ry="2.4" fill="currentColor"/></svg>';
+
+  var I_REP = svg('M3 7V6a2 2 0 0 1 2-2h6V2l3 3-3 3V6H5v1zM13 9v1a2 2 0 0 1-2 2H5v2l-3-3 3-3v2h6V9z');
+
+  // the strip along the line: in the index header itself, or in the space above the entrance GIF
+  var host = head || gif.parentNode, bar = document.createElement('div');
+  bar.className = 'mu-bar'; host.classList.add('mu-host'); host.appendChild(bar);
+  function placeBar() { if (gif) { bar.style.top = '0'; bar.style.height = gif.offsetTop + 'px'; } }
+
+  // the note, at the right end, just above the line
+  var btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'mu-btn'; btn.title = 'Music player';
+  btn.setAttribute('aria-controls', 'mu-panel'); btn.setAttribute('aria-label', 'Music player'); btn.innerHTML = NOTE;
+  bar.appendChild(btn);
+
+  // the player: a small square that unfolds to the right from the end of the line, its top edge on the line
+  var p = document.createElement('aside');
+  p.id = 'mu-panel'; p.className = 'mu-panel'; p.setAttribute('aria-label', 'Music player');
+  p.innerHTML =
+    '<div class="mu-dj"><img alt="" width="209" height="244"><canvas width="209" height="244" aria-hidden="true"></canvas></div>' +
+    '<div class="mu-name"><span></span></div>' +
+    '<div class="mu-seek" role="slider" tabindex="0" aria-label="Position in the song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>' +
+    '<div class="mu-ctl"><button type="button" class="mu-prev" title="Previous" aria-label="Previous song">' + I_PREV + '</button>' +
+      '<button type="button" class="mu-play" title="Play" aria-label="Play">' + I_PLAY + '</button>' +
+      '<button type="button" class="mu-next" title="Next" aria-label="Next song">' + I_NEXT + '</button>' +
+      '<button type="button" class="mu-rep" title="Repeat this song" aria-pressed="false">' + I_REP + '</button></div>';
+  bar.appendChild(p);
+  // a window too narrow for it beside the column gets it just inside the column instead, under the line's right end
+  function placeBox() {
+    placeBar();
+    p.classList.toggle('mu-inside', host.getBoundingClientRect().right + 12 + p.offsetWidth + 8 > document.documentElement.clientWidth);
+  }
+  placeBox(); window.addEventListener('resize', placeBox);
+
+  var $ = function (s) { return p.querySelector(s); };
+  var img = $('.mu-dj img'), still = $('.mu-dj canvas'), name = $('.mu-name span'), seek = $('.mu-seek'), fill = $('.mu-seek i');
+  var playB = $('.mu-play');
+  var audio = new Audio(); audio.preload = 'metadata';
+
+  // the DJ moves while the music plays; while paused, the gif is hidden behind a still of its current frame
+  function dj(on) {
+    if (!img.src) img.src = 'assets/dj.gif?v=1';
+    if (on) { img.style.visibility = 'visible'; still.style.visibility = 'hidden'; return; }
+    try {
+      var g = still.getContext('2d'); g.clearRect(0, 0, still.width, still.height);
+      if (img.complete && img.naturalWidth) { g.drawImage(img, 0, 0, still.width, still.height); img.style.visibility = 'hidden'; still.style.visibility = 'visible'; }
+    } catch (e) {}
+  }
+
+  function showName() {
+    var s = songs[st.i];
+    name.textContent = s ? s.title : 'No songs yet';
+    name.parentNode.classList.remove('mu-scroll');
+    var over = name.scrollWidth - name.parentNode.clientWidth;
+    if (over > 0) { name.style.setProperty('--mu-run', -over + 'px'); name.style.animationDuration = Math.max(6, over / 15) + 's'; name.parentNode.classList.add('mu-scroll'); }
+    if (s && 'mediaSession' in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: 'Dr. Q Bellcurve' }); } catch (e) {}
+  }
+
+  function load(i, t) {
+    if (!songs.length) return;
+    st.i = (i + songs.length) % songs.length; st.t = t || 0;
+    audio.src = songs[st.i].src;
+    if (st.t) audio.addEventListener('loadedmetadata', function once() { audio.removeEventListener('loadedmetadata', once); try { audio.currentTime = st.t; } catch (e) {} });
+    fill.style.width = '0%'; showName(); save();
+  }
+  function play() {
+    if (!songs.length) return;
+    if (!audio.src) load(st.i, st.t);
+    var pr = audio.play();
+    if (pr && pr.catch) pr.catch(function () { waitForTap(); });
+  }
+  // a browser won't start sound on a new page by itself until the visitor has clicked or pressed a key there:
+  // when it refuses, the music starts again on the first click or key press anywhere on the page
+  function waitForTap() {
+    st.playing = true; save(); setPlayBtn(false);
+    function go() { document.removeEventListener('pointerdown', go, true); document.removeEventListener('keydown', go, true); if (st.playing && audio.paused) audio.play().catch(function () {}); }
+    document.addEventListener('pointerdown', go, true); document.addEventListener('keydown', go, true);
+  }
+  // always random: a different song from the one playing; Previous goes back through the ones already played
+  function next() {
+    if (!songs.length) return;
+    var r = st.i;
+    if (songs.length > 1) do { r = Math.floor(Math.random() * songs.length); } while (r === st.i);
+    st.back.push(st.i); if (st.back.length > 30) st.back.shift();
+    load(r, 0); play();
+  }
+  function prev() {
+    if (audio.currentTime > 3 || !st.back.length) { audio.currentTime = 0; return; }
+    load(st.back.pop(), 0); play();
+  }
+  function setPlayBtn(on) { playB.innerHTML = on ? I_PAUSE : I_PLAY; playB.title = on ? 'Pause' : 'Play'; playB.setAttribute('aria-label', playB.title); }
+
+  audio.addEventListener('play', function () { st.playing = true; save(); setPlayBtn(true); dj(true); });
+  audio.addEventListener('pause', function () { if (!audio.ended) { st.playing = false; save(); } setPlayBtn(false); dj(false); });
+  var lastSave = 0;
+  audio.addEventListener('timeupdate', function () {
+    st.t = audio.currentTime;
+    if (audio.duration) { var pc = st.t / audio.duration * 100; fill.style.width = pc + '%'; seek.setAttribute('aria-valuenow', Math.round(pc)); }
+    if (Date.now() - lastSave > 1000) { lastSave = Date.now(); save(); }
+  });
+  // the end of a song: the same one again while Repeat is on, otherwise another at random
+  audio.addEventListener('ended', function () { if (st.rep) { audio.currentTime = 0; play(); } else next(); });
+  var repB = $('.mu-rep');
+  function setRep() { repB.classList.toggle('on', st.rep); repB.setAttribute('aria-pressed', st.rep); repB.title = st.rep ? 'Repeat this song: on' : 'Repeat this song'; }
+  repB.addEventListener('click', function () { st.rep = !st.rep; setRep(); save(); });
+  setRep();
+  audio.addEventListener('error', function () { if (st.playing && songs.length > 1) setTimeout(next, 800); });
+
+  // the seek bar: click (or drag) along it to jump; arrow keys go 5 seconds back or forward
+  function seekTo(e) { var r = seek.getBoundingClientRect(); if (audio.duration) audio.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * audio.duration; }
+  seek.addEventListener('pointerdown', function (e) { seekTo(e); seek.setPointerCapture(e.pointerId); });
+  seek.addEventListener('pointermove', function (e) { if (seek.hasPointerCapture(e.pointerId)) seekTo(e); });
+  seek.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime + (e.key === 'ArrowLeft' ? -5 : 5)); }
+  });
+  playB.addEventListener('click', function () { if (audio.paused) play(); else audio.pause(); });
+  $('.mu-prev').addEventListener('click', prev);
+  $('.mu-next').addEventListener('click', next);
+  if ('mediaSession' in navigator) try {
+    navigator.mediaSession.setActionHandler('play', play);
+    navigator.mediaSession.setActionHandler('pause', function () { audio.pause(); });
+    navigator.mediaSession.setActionHandler('nexttrack', next);
+    navigator.mediaSession.setActionHandler('previoustrack', prev);
+  } catch (e) {}
+
+  // open and close (the note button)
+  function setOpen(on, quick) {
+    st.open = on; save();
+    if (quick) { p.classList.add('mu-quick'); requestAnimationFrame(function () { requestAnimationFrame(function () { p.classList.remove('mu-quick'); }); }); }
+    p.classList.toggle('open', on); btn.classList.toggle('on', on); btn.setAttribute('aria-expanded', on);
+    if (on) { dj(!audio.paused); showName(); }
+  }
+  btn.addEventListener('click', function () { setOpen(!st.open); });
+  img.addEventListener('load', function () { if (audio.paused) dj(false); });
+
+  // pick up where the last page left off
+  setPlayBtn(false);
+  if (songs.length) { var wasPlaying = st.playing; load(st.i, st.t); if (wasPlaying) play(); }
+  else showName();
+  setOpen(st.open, true);
+  window.addEventListener('pagehide', function () { if (audio.src) st.t = audio.currentTime; save(); });
+})();
