@@ -74,6 +74,15 @@ function player(songs) {
     p.classList.toggle('mu-inside', host.getBoundingClientRect().right + 12 + p.offsetWidth + 8 > document.documentElement.clientWidth);
   }
   placeBox(); window.addEventListener('resize', placeBox);
+  // scrolled past: the square stays in view, as far from the top of the window as it is from the column (GAP), and
+  // goes back to the line when scrolled back up (only beside the column; inside it, it would cover the page)
+  var GAP = 12;
+  function follow() {
+    var stuck = !p.classList.contains('mu-inside') && bar.getBoundingClientRect().bottom < GAP;
+    p.classList.toggle('mu-stuck', stuck);
+    p.style.left = stuck ? (host.getBoundingClientRect().right + GAP) + 'px' : '';
+  }
+  window.addEventListener('scroll', follow, { passive: true }); window.addEventListener('resize', follow); follow();
 
   var $ = function (s) { return p.querySelector(s); };
   var img = $('.mu-dj img'), still = $('.mu-dj canvas'), name = $('.mu-name span'), seek = $('.mu-seek'), fill = $('.mu-seek i');
