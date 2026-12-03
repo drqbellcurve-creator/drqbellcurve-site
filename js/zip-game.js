@@ -760,18 +760,18 @@ function trickSnag(title, sub) {
   c.dropped = true;
   SFX.nothing();
 }
-function pop(text, line2, color, len) { s.trick.ann = { text: text, pts: line2 || '', sub: '', color: color, t: 0, len: len }; }
+function pop(text, line2, color, len, line3) { s.trick.ann = { text: text, pts: line2 || '', sub: line3 || '', color: color, t: 0, len: len }; }
 
 /* -- Escolar -- */
 // Two bars. The first, while he holds the trapeze, throws the trick: below double the string snags; double or triple
 // is Green Triangle; quadruple or quintuple also gets a second bar once the yoyo is in the Green Triangle mount (where
 // it swings slightly). The second needs quadruple or better for the Eiffel Tower; otherwise it stays in Green Triangle.
-// Each bar pays separately: the first as the Jens trick of its level (when Green Triangle lands), the second the
-// Eiffel Tower's own points (ESC.eiffel); the time is added once, from the better of the two.
-// goEiffel: the least level for the Eiffel Tower; eiffel: what it pays; bail: the yoyo's swing back into the trapeze
+// The first bar pays as the Jens trick of its level (when Green Triangle lands); the second, if it's a quadruple or
+// better, multiplies that (ESC.eiffel); the time is added once, from the better of the two.
+// goEiffel: the least level for the Eiffel Tower; eiffel: what it multiplies the Green Triangle's score by; bail: the yoyo's swing back into the trapeze
 // when the second bar misses it (picture pixels from the Green Triangle mount out wide to the right and round, the
 // trapeze last) and its seconds
-var ESC = { goEiffel: 4, eiffel: { 4: 4000, 5: 8000 }, whooshGap: 0.22, sway: 6, swayArm: 300, swayPeriod: 1.6,
+var ESC = { goEiffel: 4, eiffel: { 4: 2, 5: 3 }, whooshGap: 0.22, sway: 6, swayArm: 300, swayPeriod: 1.6,
   bail: [[860, 900], [1010, 760], [1030, 590], [920, 470], [760, 520], [640, 680]], bailT: 1.1 };
 function escLevel(level) {
   var err = level < 0 ? 1 : 1 - level;
@@ -812,15 +812,21 @@ function escPay1() {
   floatText('+' + fmt(p), s.yo.x, s.yo.y - 30);
   return p;
 }
-// the run ends: the first bar's points (if not paid yet), the Eiffel Tower's own (the second bar's), and the time,
-// once, from the better of the two bars
+// what Escolar is worth: his 3,000 and the run's bonus
+function escWorth(bonus) { return 'Escolar worth ' + fmt(ESCOLAR.pts + bonus); }
+// the run ends: Green Triangle pays as the Jens trick of the first bar's level would; the Eiffel Tower multiplies that
+// (x2 for a quadruple on the second bar, x3 for a quintuple); the time comes once, from the better of the two bars
 function escLand(last) {
   var c = s.trick, n = last === 'eiffel' ? 2 : 1, best = Math.max(c.wraps, c.wraps2 || 0), extra = TRICK_TIME[best] || 0;
-  var p = n === 2 ? ESC.eiffel[c.wraps2] : escPay1(), w = n === 2 ? c.wraps2 : c.wraps;
-  if (n === 2) { s.score += p; floatText('+' + fmt(p), s.yo.x, s.yo.y - 30); }
+  var p1 = escPay1(), total = p1, line;
+  if (n === 2) {
+    var m = ESC.eiffel[c.wraps2], more = p1 * (m - 1);
+    total = p1 * m; s.score += more; floatText('+' + fmt(more), s.yo.x, s.yo.y - 30);
+    line = ESC_NAMES[c.wraps2] + '  x' + m + ' = ' + fmt(total) + '   ·   ' + escWorth(total);
+  } else line = ESC_NAMES[c.wraps] + '  +' + fmt(p1) + '   ·   ' + escWorth(p1);
   if (extra && !PRACTICE) s.time += extra;
-  SFX.land(); SFX.win(w);
-  pop(TK.TRICKS[n].name + '!', ESC_NAMES[w] + '  +' + fmt(p) + (extra ? '   ·   +' + extra + ' sec' : ''), TRICK_COL[n], TRICK.result);
+  SFX.land(); SFX.win(n === 2 ? c.wraps2 : c.wraps);
+  pop(TK.TRICKS[n].name + '!', line + (extra ? '   ·   +' + extra + ' sec' : ''), TRICK_COL[n], TRICK.result);
   trickEnd('', '');
 }
 // the second bar missed quadruple: the yoyo pops out of the Green Triangle mount, swings out wide to the right and
@@ -846,7 +852,7 @@ function escBailLand() {
   var c = s.trick, extra = TRICK_TIME[Math.max(c.wraps, c.wraps2 || 0)] || 0;
   if (extra && !PRACTICE) s.time += extra;
   SFX.land();
-  trickEnd('SO CLOSE!', ESC_NAMES[c.wraps] + '  +' + fmt(ESCOLAR.pts * (c.wraps - 1)) + (extra ? '   ·   +' + extra + ' sec' : ''), COL.yellow);
+  trickEnd('SO CLOSE!', 'No multiplier', COL.yellow);
 }
 // the slight swing in the Green Triangle mount (from high above it, starting from the middle)
 function escSwayAngle(rt) { return Math.sin(2 * Math.PI * rt / ESC.swayPeriod); }
@@ -907,7 +913,7 @@ function updateEscolar(dt) {
       if (c.wraps >= ESC.goEiffel) {
         // in the Green Triangle mount: its name pops up, and the second bar for the Eiffel Tower
         var p1 = escPay1(); SFX.land(); SFX.win(c.wraps);
-        pop(TK.TRICKS[1].name + '!', 'Continue the combo', TRICK_COL[1], 1e9);
+        pop(TK.TRICKS[1].name + '!', ESC_NAMES[c.wraps] + '  +' + fmt(p1) + '   ·   ' + escWorth(p1), TRICK_COL[1], 1e9, 'Combo multiplier');
         c.seg = 'wait'; c.rt = 0; c.mount = TK.posAt(c.gB); c.go = ''; escBarUp();
       } else escLand('green');
     }
@@ -1449,6 +1455,7 @@ function drawTrick() {
     g.globalAlpha = a.t > a.len - 0.3 ? Math.max(0, (a.len - a.t) / 0.3) : 1;
     tText(a.text, cx, HEAD.y, size, a.color);
     if (a.pts) tText(a.pts, cx, HEAD.y2, HEAD.size2, '#ffffff');
+    if (a.sub) tText(a.sub, cx, HEAD.y3, HEAD.size2, a.color);
     g.globalAlpha = 1;
   }
   if (c.title && c.phase === 'result') {
