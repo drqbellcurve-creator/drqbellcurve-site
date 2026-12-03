@@ -536,4 +536,4 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 /* Doctor Q's sign-off on phones: two lines, broken after the comma, both against the right side of the box */
 @media (max-width: 760px) { .entry.crewbox .text .sign .sign2 { display: block; } }
 /* the Archive on phones: the same margins inside its box as the Crew pages (Tiberius) */
-@media (max-width: 760px) { .entry.archivebox { padding: 14px 16px 16px; } }
+@media (max-width: 760px) { .entry.archivebox { padding: 14px 16px 16px; } .entry .text.archive { font-size: 17px; line-height: 1.36; } }
