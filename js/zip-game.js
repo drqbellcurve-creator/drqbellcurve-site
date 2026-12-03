@@ -359,6 +359,13 @@ function lbRequest(method, body, done) {
     if (res.ok && res.j && res.j.all) { boards = res.j; boardsBox(); done(null); } else done((res.j && res.j.error) || 'offline');
   }).catch(function () { if (!finished) { finished = true; clearTimeout(timer); done('offline'); } });
 }
+// A round's ticket: the leaderboard hands one out as each round starts, and only takes a score with an unused ticket
+// from at least a round earlier (so a score can't simply be made up and sent without playing).
+function fetchTicket(round) {
+  if (!LB_URL || !window.fetch) return;
+  fetch(LB_URL + '/ticket', { cache: 'no-store' }).then(function (r) { return r.json(); })
+    .then(function (j) { if (j && j.ticket) round.ticket = j.ticket; }).catch(function () {});
+}
 // The page's leaderboard box under the game (#zip-boards-cv), drawn the way the game draws: yellow Georgia bold on
 // the game's blue, into a low-resolution buffer that is blown up without smoothing (the CRT scanlines are css).
 var lbMine = null;
@@ -427,7 +434,7 @@ function submitName() {
   var lb = s.lb, name = lb.name.replace(/\s+/g, ' ').trim(), me = s;
   if (!name) { lb.err = 'Type a name first'; return; }
   lb.phase = 'sending'; lb.err = '';
-  lbRequest('POST', { name: name, score: Math.round(me.score), hits: me.hits, shots: me.shots }, function (err) {
+  lbRequest('POST', { name: name, score: Math.round(me.score), hits: me.hits, shots: me.shots, ticket: me.ticket || '' }, function (err) {
     if (s !== me) return;
     if (err) { lb.phase = 'enter'; lb.err = err === 'offline' ? 'Could not reach the leaderboard, Enter to retry' : err; return; }
     saveName(name); lb.phase = 'done'; lb.mine = { name: name, score: Math.round(me.score) }; boardsBox(lb.mine);
@@ -459,7 +466,7 @@ function nameKey(e) {
 }
 
 /* ---------- round flow ---------- */
-function startRound() { newState('play'); s.needRelease = true; SFX.start(); }
+function startRound() { newState('play'); s.needRelease = true; SFX.start(); fetchTicket(s); }
 function endRound() {
   s.mode = 'over'; s.overT = 0; SFX.end();
   if (s.yoState === 'out') s.yoState = 'back';
