@@ -768,7 +768,11 @@ function pop(text, line2, color, len) { s.trick.ann = { text: text, pts: line2 |
 // it swings slightly). The second needs quadruple or better for the Eiffel Tower; otherwise it stays in Green Triangle.
 // Each bar pays separately: the first as the Jens trick of its level (when Green Triangle lands), the second the
 // Eiffel Tower's own points (ESC.eiffel); the time is added once, from the better of the two.
-var ESC = { goEiffel: 4, eiffel: { 4: 4000, 5: 8000 }, sway: 6, swayArm: 300, swayPeriod: 1.6 };
+// goEiffel: the least level for the Eiffel Tower; eiffel: what it pays; bail: the yoyo's swing back into the trapeze
+// when the second bar misses it (picture pixels from the Green Triangle mount out wide to the right and round, the
+// trapeze last) and its seconds
+var ESC = { goEiffel: 4, eiffel: { 4: 4000, 5: 8000 }, sway: 6, swayArm: 300, swayPeriod: 1.6,
+  bail: [[860, 900], [1010, 760], [1030, 590], [920, 470], [760, 520], [640, 680]], bailT: 1.1 };
 function escLevel(level) {
   var err = level < 0 ? 1 : 1 - level;
   return err <= COMBO.quint ? 5 : err <= COMBO.quad ? 4 : err <= COMBO.triple ? 3 : err <= COMBO.double ? 2 : 0;
@@ -819,6 +823,31 @@ function escLand(last) {
   pop(TK.TRICKS[n].name + '!', ESC_NAMES[w] + '  +' + fmt(p) + (extra ? '   ·   +' + extra + ' sec' : ''), TRICK_COL[n], TRICK.result);
   trickEnd('', '');
 }
+// the second bar missed quadruple: the yoyo pops out of the Green Triangle mount, swings out wide to the right and
+// round, and drops back into his trapeze: SO CLOSE. The first bar's points stay.
+function escBail() {
+  var c = s.trick;
+  c.ann = null; c.seg = 'bail'; c.bt2 = 0;
+  var pts = [c.mount].concat(ESC.bail.map(function (a) { return { x: a[0], y: a[1] }; }), [TRAPEZE]);
+  c.bailAt = catmullAt(pts);
+  SFX.nothing();
+}
+// a smooth curve through points, u from 0 to 1 (evenly by point)
+function catmullAt(pts) {
+  var n = pts.length - 1;
+  return function (u) {
+    var f = Math.max(0, Math.min(1, u)) * n, i = Math.min(Math.floor(f), n - 1), t = f - i;
+    var p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, n)];
+    function c(a, b, cc, d) { return 0.5 * (2 * b + (-a + cc) * t + (2 * a - 5 * b + 4 * cc - d) * t * t + (-a + 3 * b - 3 * cc + d) * t * t * t); }
+    return { x: c(p0.x, p1.x, p2.x, p3.x), y: c(p0.y, p1.y, p2.y, p3.y) };
+  };
+}
+function escBailLand() {
+  var c = s.trick, extra = TRICK_TIME[Math.max(c.wraps, c.wraps2 || 0)] || 0;
+  if (extra && !PRACTICE) s.time += extra;
+  SFX.land();
+  trickEnd('SO CLOSE!', ESC_NAMES[c.wraps] + '  +' + fmt(ESCOLAR.pts * (c.wraps - 1)) + (extra ? '   ·   +' + extra + ' sec' : ''), COL.yellow);
+}
 // the slight swing in the Green Triangle mount (from high above it, starting from the middle)
 function escSwayAngle(rt) { return Math.sin(2 * Math.PI * rt / ESC.swayPeriod); }
 function escSway(c) {
@@ -842,6 +871,13 @@ function updateEscolar(dt) {
   var want = swing ? bRound(1).rate : TK.TRICKS[1].rate;
   c.rate = c.rate === undefined ? want : c.rate + (want - c.rate) * Math.min(1, dt * 7);
   var rate = c.rate;
+  if (c.seg === 'bail') {
+    c.bt2 += dt;
+    var bu = Math.min(1, c.bt2 / ESC.bailT), be = 1 - (1 - bu) * (1 - bu);
+    s.yo = tkPt(c.bailAt(be));
+    if (bu >= 1 && c.phase === 'run') escBailLand();
+    return;
+  }
   if (c.seg === 'miss') {
     c.mt += dt;
     s.yo = trickPos(c.miss, Math.min(c.mt, c.miss.dur)).p;
@@ -862,7 +898,7 @@ function updateEscolar(dt) {
       if (c.wraps >= ESC.goEiffel) {
         // in the Green Triangle mount: its name pops up, and the second bar for the Eiffel Tower
         var p1 = escPay1(); SFX.land(); SFX.win(c.wraps);
-        pop(TK.TRICKS[1].name + '!', ESC_NAMES[c.wraps] + '  +' + fmt(p1) + '   ·   quadruple or better for the Eiffel Tower', TRICK_COL[1], 1e9);
+        pop(TK.TRICKS[1].name + '!', 'Continue the combo', TRICK_COL[1], 1e9);
         c.seg = 'wait'; c.rt = 0; c.mount = TK.posAt(c.gB); c.go = ''; escBarUp();
       } else escLand('green');
     }
@@ -872,7 +908,7 @@ function updateEscolar(dt) {
     c.rt += dt;
     s.yo = tkPt(escSway(c));
     var mid = c.rt < dt * 1.5 || (was > 0) !== (escSwayAngle(c.rt) > 0);
-    if (c.go === 'stay' && mid) { s.yo = tkPt(c.mount); escLand('green'); }
+    if (c.go === 'stay' && mid) { s.yo = tkPt(c.mount); escBail(); }
     else if (c.go === 'eiffel' && mid) { c.ann = null; c.seg = 'eiffel'; c.tt = TK_T.ea; }
   } else if (c.seg === 'eiffel') {
     c.tt += dt * TK.TRICKS[2].rate;
@@ -1160,6 +1196,7 @@ function drawTrickStrings() {
   var kn = zoomPt(KNOT, s.zoom); kn.y -= s.lift;
   if (c.phase === 'shrink') { if (c.type === 'buddha') line(kn, s.yo); else drawTrapezeTo(s.yo); return; }   // Buddha's Revenge: just the string from K
   if (c.dropped) { line(kn, s.yo); return; }
+  if (c.seg === 'bail') { drawTrapezeTo(s.yo); return; }   // Escolar's swing back into the trapeze
   // the Escolar miss: the string across, and from his pointing hand to the yoyo, with the loop round that hand once
   // it comes down on it (as the Jens combo draws its miss)
   if (c.seg === 'miss') {
