@@ -822,11 +822,12 @@ function escLand(last) {
   if (n === 2) {
     var m = ESC.eiffel[c.wraps2], more = p1 * (m - 1);
     total = p1 * m; s.score += more; floatText('+' + fmt(more), s.yo.x, s.yo.y - 30);
-    line = ESC_NAMES[c.wraps2] + '  x' + m + ' = ' + fmt(total) + '   ·   ' + escWorth(total);
+    line = [[ESC_NAMES[c.wraps2] + '  +' + fmt(total) + '   ·   '], [m + 'x Combo', 'rgb(242, 32, 15)'], ['   ·   ' + escWorth(total)]];
   } else line = ESC_NAMES[c.wraps] + '  +' + fmt(p1) + '   ·   ' + escWorth(p1);
   if (extra && !PRACTICE) s.time += extra;
   SFX.land(); SFX.win(n === 2 ? c.wraps2 : c.wraps);
-  pop(TK.TRICKS[n].name + '!', line + (extra ? '   ·   +' + extra + ' sec' : ''), TRICK_COL[n], TRICK.result);
+  if (extra) { if (Array.isArray(line)) line.push(['   ·   +' + extra + ' sec']); else line += '   ·   +' + extra + ' sec'; }
+  pop(TK.TRICKS[n].name + '!', line, TRICK_COL[n], TRICK.result);
   trickEnd('', '');
 }
 // the second bar missed quadruple: the yoyo pops out of the Green Triangle mount, swings out wide to the right and
@@ -1414,6 +1415,17 @@ function tText(str, x, y, size, color) {
   g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = COL.blue; g.strokeText(str, x, y);
   g.fillStyle = color || COL.yellow; g.fillText(str, x, y);
 }
+// a line in parts, each [text, colour] (white unless given), centred together
+function tParts(parts, x, y, size) {
+  g.font = 'bold ' + size + 'px ' + FONT;
+  var total = parts.reduce(function (w, p) { return w + g.measureText(p[0]).width; }, 0), at = x - total / 2;
+  parts.forEach(function (p) {
+    var w = g.measureText(p[0]).width;
+    tText(p[0], at + w / 2, y, size, p[1] || '#ffffff');
+    g.font = 'bold ' + size + 'px ' + FONT;
+    at += w;
+  });
+}
 // Buddha's Revenge's discs, under the yoyo so it runs over them: red with a white arrow, and a red ring closing on
 // the next one; the ones after it faint
 var ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
@@ -1455,7 +1467,7 @@ function drawTrick() {
     var a = c.ann, pop = Math.min(1, a.t / 0.12), size = Math.round(HEAD.size * (0.6 + 0.4 * pop));
     g.globalAlpha = a.t > a.len - 0.3 ? Math.max(0, (a.len - a.t) / 0.3) : 1;
     tText(a.text, cx, HEAD.y, size, a.color);
-    if (a.pts) tText(a.pts, cx, HEAD.y2, HEAD.size2, '#ffffff');
+    if (Array.isArray(a.pts)) tParts(a.pts, cx, HEAD.y2, HEAD.size2); else if (a.pts) tText(a.pts, cx, HEAD.y2, HEAD.size2, '#ffffff');
     if (a.sub) tText(a.sub, cx, HEAD.y3, HEAD.size2, a.color);
     g.globalAlpha = 1;
   }
