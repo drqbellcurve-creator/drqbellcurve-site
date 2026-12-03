@@ -74,21 +74,6 @@ function player(songs) {
     p.classList.toggle('mu-inside', host.getBoundingClientRect().right + 12 + p.offsetWidth + 8 > document.documentElement.clientWidth);
   }
   placeBox(); window.addEventListener('resize', placeBox);
-  // scrolled past: the square slides down to stay in view, as far from the top of the window as it is from the column
-  // (GAP), and back up to the line when scrolled back. It only moves straight down (beside the column, never across),
-  // measured on screen so the entrances' smaller drawing (zoom) can't throw it off; not when it's inside the column,
-  // where it would cover the page
-  var GAP = 12, shift = 0;
-  function follow() {
-    var want = p.classList.contains('mu-inside') ? 0 : Math.max(0, GAP - bar.getBoundingClientRect().bottom);
-    if (!want) { if (shift) { shift = 0; p.style.transform = ''; } return; }
-    // how far it moves on screen for each pixel asked (less than one where the page is drawn smaller)
-    p.style.transform = 'translateY(' + want + 'px)';
-    var moved = p.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
-    if (moved > 0 && Math.abs(moved - want) > 0.5) p.style.transform = 'translateY(' + (want * want / moved) + 'px)';
-    shift = want;
-  }
-  window.addEventListener('scroll', follow, { passive: true }); window.addEventListener('resize', follow); follow();
 
   var $ = function (s) { return p.querySelector(s); };
   var img = $('.mu-dj img'), still = $('.mu-dj canvas'), name = $('.mu-name span'), seek = $('.mu-seek'), fill = $('.mu-seek i');
