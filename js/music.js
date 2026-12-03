@@ -2,7 +2,7 @@
    the index header (on the entrance pages, above the right end of the welcome GIF's frame); the player, a small
    square, unfolds to the right from the end of that line, its top edge on the line, out beside the column.
    It holds the DJ (assets/dj.gif, still while paused), the song's name, a seek bar, and previous / play-pause /
-   next / repeat. Songs always play in random order.
+   next / repeat, and a slim volume line on the right. Songs always play in random order.
    The songs are the files in the music/ folder; the builder (redesign-build-v3.ps1) lists them in js/playlist.js
    as window.DRQ_SONGS = [{ title, src }]. The site is separate pages, so the player remembers the song, the
    place in it, and whether it was open and playing, and picks up there on the next page. */
@@ -15,7 +15,7 @@
   var desk = window.matchMedia && matchMedia('(min-width: 821px) and (hover: hover) and (pointer: fine)').matches;
   if ((!head && !gif) || !desk) return;
 
-  var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, t: 0, back: [], rep: false };
+  var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, t: 0, back: [], rep: false, vol: 0.8 };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in st) if (k in saved) st[k] = saved[k]; } catch (e) {}
   if (!(st.i >= 0 && st.i < songs.length)) { st.i = songs.length ? Math.floor(Math.random() * songs.length) : -1; st.t = 0; }
   if (!Array.isArray(st.back)) st.back = [];
@@ -29,6 +29,7 @@
     '<ellipse cx="17.6" cy="15.4" rx="3.1" ry="2.4" fill="currentColor"/></svg>';
 
   var I_REP = svg('M3 7V6a2 2 0 0 1 2-2h6V2l3 3-3 3V6H5v1zM13 9v1a2 2 0 0 1-2 2H5v2l-3-3 3-3v2h6V9z');
+  var I_VOL = svg('M2 6h3l4-3v10l-4-3H2zM11 5.5a3.5 3.5 0 0 1 0 5v-1.6a2 2 0 0 0 0-1.8z');
 
   // the strip along the line: in the index header itself, or in the space above the entrance GIF
   var host = head || gif.parentNode, bar = document.createElement('div');
@@ -51,7 +52,9 @@
     '<div class="mu-ctl"><button type="button" class="mu-prev" title="Previous" aria-label="Previous song">' + I_PREV + '</button>' +
       '<button type="button" class="mu-play" title="Play" aria-label="Play">' + I_PLAY + '</button>' +
       '<button type="button" class="mu-next" title="Next" aria-label="Next song">' + I_NEXT + '</button>' +
-      '<button type="button" class="mu-rep" title="Repeat this song" aria-pressed="false">' + I_REP + '</button></div>';
+      '<button type="button" class="mu-rep" title="Repeat this song" aria-pressed="false">' + I_REP + '</button></div>' +
+    '<div class="mu-vol" role="slider" tabindex="0" title="Volume" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"><i></i></div>' +
+    '<span class="mu-vol-ic" aria-hidden="true">' + I_VOL + '</span>';
   bar.appendChild(p);
   // a window too narrow for it beside the column gets it just inside the column instead, under the line's right end
   function placeBox() {
@@ -141,6 +144,22 @@
   seek.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime + (e.key === 'ArrowLeft' ? -5 : 5)); }
   });
+  // the volume: a slim line on the right, filling red from the bottom; click or drag along it, or the up / down arrow
+  // keys; remembered from page to page
+  var vol = $('.mu-vol'), volFill = $('.mu-vol i');
+  function setVol(v) {
+    st.vol = Math.round(Math.min(1, Math.max(0, v)) * 100) / 100;
+    audio.volume = st.vol; volFill.style.height = st.vol * 100 + '%';
+    vol.setAttribute('aria-valuenow', Math.round(st.vol * 100)); vol.title = 'Volume ' + Math.round(st.vol * 100) + '%';
+    save();
+  }
+  function volTo(e) { var r = vol.getBoundingClientRect(); setVol((r.bottom - e.clientY) / r.height); }
+  vol.addEventListener('pointerdown', function (e) { volTo(e); vol.setPointerCapture(e.pointerId); });
+  vol.addEventListener('pointermove', function (e) { if (vol.hasPointerCapture(e.pointerId)) volTo(e); });
+  vol.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setVol(st.vol + (e.key === 'ArrowUp' ? 0.1 : -0.1)); }
+  });
+  setVol(typeof st.vol === 'number' ? st.vol : 0.8);
   playB.addEventListener('click', function () { if (audio.paused) play(); else audio.pause(); });
   $('.mu-prev').addEventListener('click', prev);
   $('.mu-next').addEventListener('click', next);
