@@ -771,7 +771,7 @@ function pop(text, line2, color, len, line3) { s.trick.ann = { text: text, pts: 
 // goEiffel: the least level for the Eiffel Tower; eiffel: what it multiplies the Green Triangle's score by; bail: the yoyo's swing back into the trapeze
 // when the second bar misses it (picture pixels from the Green Triangle mount out wide to the right and round, the
 // trapeze last) and its seconds
-var ESC = { goEiffel: 4, eiffel: { 4: 2, 5: 3 }, whooshGap: 0.22, sway: 6, swayArm: 300, swayPeriod: 1.6,
+var ESC = { goEiffel: 4, eiffel: { 4: 2, 5: 3 }, whooshGap: 0.55, whooshMin: 0.3, sway: 6, swayArm: 300, swayPeriod: 1.6,
   bail: [[860, 900], [1010, 760], [1030, 590], [920, 470], [760, 520], [640, 680]], bailT: 1.1 };
 function escLevel(level) {
   var err = level < 0 ? 1 : 1 - level;
@@ -878,11 +878,12 @@ function updateEscolar(dt) {
   c.rate = c.rate === undefined ? want : c.rate + (want - c.rate) * Math.min(1, dt * 7);
   var rate = c.rate;
   // the Jens trick's whoosh, in Green Triangle and the Eiffel Tower, each time the yoyo swings into a new part of the
-  // trick (the string catching a hand, a new loop); never two closer than ESC.whooshGap seconds
+  // trick (the string catching a hand, a new loop) that's a bigger one (at least ESC.whooshMin of the trick's time);
+  // never two closer than ESC.whooshGap seconds
   if ((c.seg === 'green' || c.seg === 'eiffel') && c.phase === 'run') {
     var stepNow = TK.stepAt(c.tt);
     if (stepNow !== c.whStep) {
-      if (c.whStep !== undefined && TK.STEPS[stepNow].dur > 0.05 && c.t - (c.whT || -9) >= ESC.whooshGap) { SFX.loop(); c.whT = c.t; }
+      if (c.whStep !== undefined && TK.STEPS[stepNow].dur >= ESC.whooshMin && c.t - (c.whT || -9) >= ESC.whooshGap) { SFX.loop(); c.whT = c.t; }
       c.whStep = stepNow;
     }
   }
