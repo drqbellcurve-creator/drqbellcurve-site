@@ -14,16 +14,19 @@ var FONT = 'Georgia, serif';
 // The character cut-out (drawn at 239 x 320, 4/15 of the original picture) stands at the bottom, in the middle.
 var PIC = { x: 402, y: 320, s: 4 / 15, w: 896, h: 1200 };
 function ip(x, y) { return { x: PIC.x + x * PIC.s, y: PIC.y + y * PIC.s }; } // original picture pixel -> game
-// Where zip-yoyo.png was cut out of the picture, so the yoyo sits exactly where it was.
+// Where zip-yoyo.png was cut out of the picture (its size is the yoyo's).
 var SPRITE = { x: 484, y: 704, w: 178, h: 194 };
-var REST = ip(SPRITE.x + SPRITE.w / 2, SPRITE.y + SPRITE.h / 2);
+// At rest he holds a trapeze, the yoyo where it was cut out of the picture: the string runs from the knot on his thumb
+// down through the yoyo's gap and back up to his pointing finger, and the yoyo's own string goes up over that finger.
+// In the original picture's pixels:
+var TRAPEZE = { x: SPRITE.x + SPRITE.w / 2, y: SPRITE.y + SPRITE.h / 2 };
+var TRAPEZE_STRINGS = [
+  [[240, 641], [TRAPEZE.x, TRAPEZE.y + 4], [786, 598]],   // knot -> down through the yoyo's gap -> up to the pointing finger
+  [[TRAPEZE.x + 4, TRAPEZE.y - 3], [789, 584]]            // the yoyo's string, up over the top of that finger
+];
+var REST = ip(TRAPEZE.x, TRAPEZE.y);
 var KNOT = ip(240, 641); // the string's knot on his thumb
-// The mounted string, traced from the original picture.
-var REST_STRINGS = [
-  [[240, 641], [275, 652], [725, 598], [786, 593]],
-  [[785, 618], [778, 650], [770, 672], [652, 778]],
-  [[240, 641], [262, 656], [234, 690], [230, 808], [240, 816], [532, 841]]
-].map(function (line) { return line.map(function (p) { return ip(p[0], p[1]); }); });
+var REST_STRINGS = TRAPEZE_STRINGS.map(function (line) { return line.map(function (p) { return ip(p[0], p[1]); }); });
 
 // REACH is the string length: long enough to touch the far (left) edge from his hand. Nearer edges stop it
 // sooner, so fully extended it reaches the edge on both sides and the top.
@@ -37,6 +40,17 @@ var ROUND = 60;
 var PRIM = { pts: 100, size: 74, r: 27, frames: 48, cols: 8, fw: 134, fh: 136, fps: 25 };
 var JENS = { pts: 3000, w: 54, h: 72, r: 29, chance: 0.12 };
 var BEST_KEY = 'zipShotBest';
+// The Hitman yoyo (hitman.png): unlocked by reaching round 5 of Buddha's Revenge; from then on it's his yoyo, and the
+// browser remembers that (like the best score). HITMAN.round: the round that unlocks it.
+var HITMAN_KEY = 'zipHitman', HITMAN = { round: 5 };
+function hitmanOn() { try { return window.localStorage.getItem(HITMAN_KEY) === '1'; } catch (e) { return false; } }
+function unlockHitman() { try { window.localStorage.setItem(HITMAN_KEY, '1'); } catch (e) {} hitmanUnlocked = true; pickYoyo('hitman'); }
+var hitmanUnlocked = hitmanOn();
+// once it's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
+var YOYO_KEY = 'zipYoyo', YOYOS = ['red', 'hitman'];
+var yoyoPick = (function () { try { return window.localStorage.getItem(YOYO_KEY) === 'hitman' ? 'hitman' : 'red'; } catch (e) { return 'red'; } })();
+function pickYoyo(name) { yoyoPick = name; try { window.localStorage.setItem(YOYO_KEY, name); } catch (e) {} }
+function usingHitman() { return hitmanUnlocked && yoyoPick === 'hitman'; }
 // The public leaderboard (a Cloudflare Worker, see zip-leaderboard/worker.js). Empty = no leaderboard.
 var LB_URL = 'https://zip-leaderboard.tyler-vno.workers.dev/scores';
 var NAME_KEY = 'zipName', NAME_MAX = 12, NAME_OK = /^[A-Za-z0-9 ._!?-]$/;
@@ -168,12 +182,8 @@ function phoneYoyo(panel) {
   if (!ctx) return;
   var yoyo = new Image(); yoyo.src = 'assets/zip-yoyo.png';
   // in the original picture's pixels (896 x 1200), like the game's own numbers
-  var REST0 = { x: SPRITE.x + SPRITE.w / 2, y: SPRITE.y + SPRITE.h / 2 }, KNOT0 = { x: 240, y: 641 };
-  var STRINGS0 = [
-    [[240, 641], [275, 652], [725, 598], [786, 593]],
-    [[785, 618], [778, 650], [770, 672], [652, 778]],
-    [[240, 641], [262, 656], [234, 690], [230, 808], [240, 816], [532, 841]]
-  ];
+  var REST0 = { x: TRAPEZE.x, y: TRAPEZE.y }, KNOT0 = { x: 240, y: 641 };
+  var STRINGS0 = TRAPEZE_STRINGS;
   var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var shot = null, nextAt = performance.now() + 1500, geo = null;
 
@@ -246,6 +256,9 @@ var COMBO = {
   quint: 0.015, quad: 0.0375, triple: 0.0825, double: 0.20,
   wrapTime: 0.8, landTime: 0.6             // seconds per loop round the hands; seconds for the drop over the right hand onto the string
 };
+// the titles over his head in the Jens and Escolar combos, all the same: the title, then a line under it (points or what
+// to press), then a third if needed
+var HEAD = { y: 130, size: 46, y2: 166, size2: 22, y3: 194 };
 var HAND_L = { x: 240, y: 641 }, HAND_R = { x: 783, y: 598 }; // knot thumb and pointing finger, in picture pixels
 var TRICK_TIME = { 2: 2, 3: 3, 4: 4, 5: 10 };   // seconds added to the clock for double, triple, quadruple and quintuple
 var TRICK_NAMES = { 2: 'DOUBLE OR NOTHING!', 3: 'TRIPLE OR NOTHING!', 4: 'QUADRUPLE OR NOTHING!', 5: 'QUINTUPLE OR NOTHING!' };
@@ -254,6 +267,18 @@ var FEET = { x: PIC.x + PIC.w * PIC.s / 2, y: PIC.y + PIC.h * PIC.s };
 function zoomPt(p, k) { return { x: FEET.x + (p.x - FEET.x) * k, y: FEET.y + (p.y - FEET.y) * k }; }
 function lerpPt(a, b, k) { return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; }
 function ease(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+
+// Escolar: as rare as Jens (they share his turn, half each) and worth the same; catching him starts the Escolar combo.
+// w / h: his face's size (escolar.png, cropped to the face: crop)
+var ESCOLAR = { pts: JENS.pts, w: 48, h: 72, r: 29, crop: { x: 92, y: 24, w: 161, h: 245 } };
+// The Hitman yoyo (hitmanfront.png): rarer still; catching it starts Buddha's Revenge, the endless arrow game.
+// w / h: its size on screen (the picture cropped to the yoyo: crop)
+var GOLD = { pts: 1000, r: 30, chance: 0.05, w: 62, h: 70, crop: { x: 44, y: 22, w: 461, h: 521 } };
+var TK = window.ZIP_TRICK || null;
+// lift: how far the zoomed-in view rises (none: he's the same size and in the same place as in the Jens combo)
+var TRICK = { lift: 0, grow: COMBO.grow, shrink: COMBO.shrink, result: 1.9 };
+// a point in the trick (in the character picture's pixels) -> the game, zoomed in and lifted as in the trick view
+function tkPt(p) { return { x: FEET.x + (PIC.x + p.x * PIC.s - FEET.x) * s.zoom, y: FEET.y + (PIC.y + p.y * PIC.s - FEET.y) * s.zoom - s.lift }; }
 
 /* ---------- sound effects (made on the fly with Web Audio, no files) ---------- */
 var MUTE_KEY = 'zipMuted';
@@ -334,7 +359,7 @@ function newState(mode) {
     mode: mode, aim: 0, time: ROUND, t: 0, score: 0, hits: 0, shots: 0, hitShots: 0,
     yo: { x: REST.x, y: REST.y }, yoState: 'rest', dir: { x: 0, y: -1 }, dist: 0, shotHits: 0,
     trail: [], targets: [], parts: [], texts: [], banner: null, spawnT: 0.3, overT: 0,
-    newBest: false, needRelease: false, zoom: 1, combo: null
+    newBest: false, needRelease: false, zoom: 1, lift: 0, combo: null, trick: null
   };
 }
 
@@ -495,10 +520,15 @@ function recall() { if (s.yoState === 'out') s.yoState = 'back'; }
 function progress() { return clamp(1 - s.time / ROUND, 0, 1); }
 function spawn() {
   var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
-  var jensUp = s.targets.some(function (x) { return x.kind === 'jens'; });
-  if (!jensUp && Math.random() < JENS.chance) {
-    // Jens: rare, fast, weaving across the top of the sky
-    t = { kind: 'jens', r: JENS.r, x: side < 0 ? -50 : W + 50, y0: rand(70, 250), vx: -side * rand(330, 430) * (1 + p * 0.3),
+  var special = s.targets.some(function (x) { return x.kind === 'jens' || x.kind === 'escolar' || x.kind === 'gold'; });
+  if (!special && TK && Math.random() < GOLD.chance) {
+    // the Hitman yoyo: rarest, weaving across the top of the sky a little slower than Jens
+    t = { kind: 'gold', r: GOLD.r, x: side < 0 ? -50 : W + 50, y0: rand(90, 260), vx: -side * rand(260, 340) * (1 + p * 0.3),
+      vy: 0, amp: rand(25, 55), fr: rand(2.5, 4), ph: rand(0, 6) };
+    t.y = t.y0;
+  } else if (!special && Math.random() < JENS.chance) {
+    // Jens or Escolar (half each): rare, fast, weaving across the top of the sky
+    t = { kind: TK && Math.random() < 0.5 ? 'escolar' : 'jens', r: JENS.r, x: side < 0 ? -50 : W + 50, y0: rand(70, 250), vx: -side * rand(330, 430) * (1 + p * 0.3),
       vy: 0, amp: rand(30, 70), fr: rand(3, 5), ph: rand(0, 6) };
     t.y = t.y0;
   } else if (Math.random() < 0.3) {
@@ -517,7 +547,7 @@ function spawn() {
 function moveTarget(t, dt) {
   t.age += dt;
   t.x += t.vx * dt;
-  if (t.kind === 'jens') t.y = t.y0 + Math.sin(t.age * t.fr + t.ph) * t.amp;
+  if (t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'gold') t.y = t.y0 + Math.sin(t.age * t.fr + t.ph) * t.amp;
   else { t.y += t.vy * dt; t.y += Math.sin(t.age * 1.8 + t.ph) * 14 * dt; }
 }
 function offscreen(t) { return t.x < -140 || t.x > W + 140 || t.y < -110; }
@@ -528,17 +558,21 @@ function touches(t) {
 function hit(t) {
   t.dead = true; s.shotHits++; s.hits++;
   // primordials in the same zip: 100, then 400, 800, 1,600 ... (the 2nd is x4, and each one after doubles)
-  // Jens keeps his own multiplier
-  var m = s.shotHits, mult = t.kind === 'jens' ? m : (m > 1 ? Math.pow(2, m) : 1);
-  var pts = (t.kind === 'jens' ? JENS.pts : PRIM.pts) * mult;
+  // Jens and Escolar keep their own multiplier; the Hitman yoyo has none
+  var m = s.shotHits, face = t.kind === 'jens' || t.kind === 'escolar';
+  var mult = face ? m : t.kind === 'gold' ? 1 : (m > 1 ? Math.pow(2, m) : 1);
+  var pts = face ? JENS.pts * mult : t.kind === 'gold' ? GOLD.pts : PRIM.pts * mult;
   s.score += pts;
   floatText('+' + fmt(pts) + (mult > 1 ? '  ×' + mult : ''), t.x, t.y);
   if (m === 2) s.banner = { text: 'DOUBLE ZIP!', t: 0 };
   else if (m === 3) s.banner = { text: 'TRIPLE ZIP!', t: 0 };
   else if (m > 3) s.banner = { text: 'ZIP ×' + m + '!', t: 0 };
   burst(t);
-  if (t.kind === 'jens') SFX.jens(); else SFX.pop(m);
-  if (t.kind === 'jens' && !s.combo) startCombo();
+  if (face || t.kind === 'gold') SFX.jens(); else SFX.pop(m);
+  if (s.combo || s.trick) return;
+  if (t.kind === 'jens') startCombo();
+  else if (t.kind === 'escolar') startTrick('escolar');
+  else if (t.kind === 'gold') startTrick('buddha');
 }
 
 /* ---------- Jens combo flow ---------- */
@@ -656,6 +690,314 @@ function updateCombo(dt) {
     }
   }
 }
+/* ---------- the string-trick mini games (js/zip-trick.js) ---------- */
+// Two of them, each started by its own rare target. Both clear the sky, freeze the clock and zoom in like Jens, with
+// the yoyo going back into his trapeze as he grows.
+// ESCOLAR (Escolar's face, which turns up as often as Jens): two Jens power bars (see the Escolar section). The first
+//   rises and falls while he holds the trapeze, and its stop throws the trick: the breakaway into the 1.5 mount, then
+//   Green Triangle; quadruple or better there earns a second bar in the Green Triangle mount, for the Eiffel Tower.
+//   It pays as the Jens trick of the better level. Below double the string snags.
+// BUDDHA'S REVENGE (the Hitman yoyo, rarer): the arrow game, endless. Once he's full size the yoyo breaks away and
+//   Buddha's Revenge plays round and round through the 1.5 mount. Red discs sit at random places on the yoyo's path
+//   (never overlapping), each with an arrow the way the yoyo is going there, and a red ring closes on each one as the
+//   yoyo gets there: press that arrow as it closes.
+//   Every round is faster, with more discs and less time, and pays more. A wrong arrow, a press too early or a miss
+//   snags the string and ends it.
+var TRICK_COL = [COL.yellow, 'rgb(40, 214, 60)', 'rgb(242, 32, 15)'];   // the tricks' title colours
+var ESC_NAMES = { 2: 'DOUBLE!', 3: 'TRIPLE!', 4: 'QUADRUPLE!', 5: 'QUINTUPLE!' };
+// practice: a page that sets window.ZIP_TRICK_ONLY to 'escolar' or 'buddha' (zip-lab/minigame.html, zip-lab/buddha.html)
+// plays only that mini game, again and again
+var PRACTICE = TK && (window.ZIP_TRICK_ONLY === 'escolar' || window.ZIP_TRICK_ONLY === 'buddha') ? window.ZIP_TRICK_ONLY : '';
+// the stretches of the tricks' own time: the breakaway into the 1.5 mount, the rest of Buddha's Revenge (back into 1.5),
+// Green Triangle, Eiffel Tower
+var TK_M15 = 0;
+if (TK) for (var tj = 0; tj < TK.STEPS.length; tj++) if (TK.STEPS[tj].name.indexOf('1.5 mount') === 0) { TK_M15 = TK.starts[tj]; break; }
+var TK_T = TK ? { b: TK.TRICKS[0].end, ga: TK.starts[TK.TRICKS[1].a], gb: TK.TRICKS[1].end, ea: TK.starts[TK.TRICKS[2].a], eb: TK.TRICKS[2].end } : {};
+// seconds for the yoyo to come off the trapeze onto the breakaway's path
+var LEAVE = 0.3;
+// Buddha's Revenge's rounds: speed (the trick's own time per second), discs (at most 7: more don't fit on the path
+// without overlapping), the press window either side of a ring
+// closing (seconds; PERFECT in the middle part of it), how early the ring shows, and the points (each times the round).
+// The first round is gentler (slower, fewer discs, twice the window), as in the first version of the game.
+function bRound(n) {
+  var k = n - 1;
+  var R = { rate: Math.min(1.2 + 0.15 * k, 2.6), discs: Math.min(4 + n, 7), good: Math.max(0.09, 0.17 - 0.008 * k),
+    lead: Math.max(0.6, 0.9 - 0.03 * k), perfect: 100 * n, ok: 50 * n, bonus: 500 * n };
+  if (n === 1) { R.rate = 1.1; R.discs = 4; R.good = 0.22; R.lead = 1.0; }
+  return R;
+}
+var BR = { early: 0.4, perfect: 0.5, gap: 0.38, disc: 24, ring: 64 };   // perfect: the share of the window that's PERFECT   // early: presses sooner than this before a ring closes don't count
+function startTrick(type) {
+  for (var i = 0; i < s.targets.length; i++) { var o = s.targets[i]; if (!o.dead) { o.dead = true; puff(o); } }
+  s.banner = null;
+  s.trick = { type: type, phase: 'run', seg: type === 'escolar' ? 'trapeze' : 'hold', t: 0, grow: 0, from: { x: s.yo.x, y: s.yo.y }, lt: LEAVE,
+    tt: 0, bar: false, bt: 0, level: 0, stopped: -1, st: 0, wraps: -1, title: '', sub: '', ann: null, pts: 0, round: 1 };
+  if (type === 'buddha') { s.trick.hits = bHits(1); s.trick.hit = 0; s.trick.next = bHits(2, s.trick.hits, 1); }
+  s.yoState = 'combo';
+  SFX.combo();
+}
+// off the trapeze and into the trick
+function trickLeave() {
+  var c = s.trick;
+  c.seg = c.type === 'escolar' ? 'throw' : 'loop'; c.tt = c.type === 'escolar' ? TK.ESC_THROW.a : 0; c.lt = 0;
+  c.leaveFrom = { x: s.yo.x, y: s.yo.y };
+  SFX.loop();
+}
+// the yoyo at a point of the trick, easing in from the trapeze for its first moments
+function trickAt(pic, dt) {
+  var c = s.trick, p = tkPt(pic);
+  if (c.lt < LEAVE) { c.lt += dt; p = lerpPt(c.leaveFrom, p, ease(c.lt / LEAVE)); }
+  s.yo = p;
+}
+// the end of a run: a title (the points are already on the score)
+function trickEnd(title, sub, color) {
+  var c = s.trick;
+  c.phase = 'result'; c.t = 0; c.title = title; c.sub = sub; c.tcol = color; c.bar = false;
+}
+function trickSnag(title, sub) {
+  var c = s.trick;
+  c.phase = 'snag'; c.t = 0; c.from = { x: s.yo.x, y: s.yo.y }; c.ann = null; c.bar = false; c.endTitle = title; c.endSub = sub;
+  c.dropped = true;
+  SFX.nothing();
+}
+function pop(text, line2, color, len) { s.trick.ann = { text: text, pts: line2 || '', sub: '', color: color, t: 0, len: len }; }
+
+/* -- Escolar -- */
+// Two bars. The first, while he holds the trapeze, throws the trick: below double the string snags; double or triple
+// is Green Triangle; quadruple or quintuple also gets a second bar once the yoyo is in the Green Triangle mount (where
+// it swings slightly). The second needs quadruple or better for the Eiffel Tower; otherwise it stays in Green Triangle.
+// Each bar pays separately: the first as the Jens trick of its level (when Green Triangle lands), the second the
+// Eiffel Tower's own points (ESC.eiffel); the time is added once, from the better of the two.
+var ESC = { goEiffel: 4, eiffel: { 4: 4000, 5: 8000 }, sway: 6, swayArm: 300, swayPeriod: 1.6 };
+function escLevel(level) {
+  var err = level < 0 ? 1 : 1 - level;
+  return err <= COMBO.quint ? 5 : err <= COMBO.quad ? 4 : err <= COMBO.triple ? 3 : err <= COMBO.double ? 2 : 0;
+}
+function escBarUp() { var c = s.trick; c.bar = true; c.bt = 0; c.level = 0; }
+// ↑ stops a bar (or it runs out)
+function escStop() {
+  var c = s.trick, w = escLevel(c.level);
+  c.stopped = Math.max(0, c.level); c.st = 0; c.bar = false;
+  SFX.press();
+  if (c.seg === 'trapeze') {
+    c.wraps = w;
+    if (!w) escMiss();
+    else trickLeave();
+  } else {
+    // the second bar, in the Green Triangle mount
+    c.wraps2 = w;
+    c.go = w >= ESC.goEiffel ? 'eiffel' : 'stay';
+    floatText(w >= ESC.goEiffel ? ESC_NAMES[w] : w ? ESC_NAMES[w] + '  not enough' : 'TOO LOW', BAR.cx, BAR.y - 26);
+    if (c.go === 'eiffel') SFX.loop();
+  }
+}
+// below double on the first bar (or no press): the Jens combo's miss, exactly. From the trapeze the yoyo makes one loop
+// round his pointing hand and comes down on top of it, and that's NOTHING
+function escMiss() {
+  var c = s.trick;
+  c.seg = 'miss'; c.mt = 0;
+  c.miss = { loops: 0, wraps: 0, orbit: COMBO.wrapTime * 1.3 };
+  c.miss.dur = c.miss.orbit + COMBO.landTime;
+  SFX.loop();
+}
+// the first bar pays when Green Triangle lands, as the Jens trick of its level would
+function escPay1() {
+  var c = s.trick, w = c.wraps, p = ESCOLAR.pts * (w - 1);
+  if (c.paid1) return p;   // already on the score: just what it was
+  c.paid1 = true; s.score += p;
+  floatText('+' + fmt(p), s.yo.x, s.yo.y - 30);
+  return p;
+}
+// the run ends: the first bar's points (if not paid yet), the Eiffel Tower's own (the second bar's), and the time,
+// once, from the better of the two bars
+function escLand(last) {
+  var c = s.trick, n = last === 'eiffel' ? 2 : 1, best = Math.max(c.wraps, c.wraps2 || 0), extra = TRICK_TIME[best] || 0;
+  var p = n === 2 ? ESC.eiffel[c.wraps2] : escPay1(), w = n === 2 ? c.wraps2 : c.wraps;
+  if (n === 2) { s.score += p; floatText('+' + fmt(p), s.yo.x, s.yo.y - 30); }
+  if (extra && !PRACTICE) s.time += extra;
+  SFX.land(); SFX.win(w);
+  pop(TK.TRICKS[n].name + '!', ESC_NAMES[w] + '  +' + fmt(p) + (extra ? '   ·   +' + extra + ' sec' : ''), TRICK_COL[n], TRICK.result);
+  trickEnd('', '');
+}
+// the slight swing in the Green Triangle mount (from high above it, starting from the middle)
+function escSwayAngle(rt) { return Math.sin(2 * Math.PI * rt / ESC.swayPeriod); }
+function escSway(c) {
+  var a = ESC.sway * Math.PI / 180 * escSwayAngle(c.rt);
+  return { x: c.mount.x + ESC.swayArm * Math.sin(a), y: c.mount.y - ESC.swayArm * (1 - Math.cos(a)) };
+}
+function updateEscolar(dt) {
+  var c = s.trick;
+  // the first bar comes up as in the Jens combo, while he holds the trapeze
+  if (!c.bar && c.wraps < 0 && c.t >= COMBO.grow) escBarUp();
+  if (c.bar) {
+    c.bt += dt;
+    var q = (c.bt / COMBO.barPeriod) % 1;
+    c.level = q < 0.5 ? q * 2 : 2 - q * 2;          // up, then back down
+    if (c.bt >= COMBO.barTimeout) { c.level = -1; escStop(); if (c.phase !== 'run') return; }
+  }
+  // its speed: the tricks' own, except the swing in the 1.5 mount at the start of Green Triangle, which plays at the
+  // pace of Buddha's Revenge's first round so it looks the same (slowing as the throw comes into the mount); it eases
+  // between the two
+  var swing = (c.seg === 'throw' && c.tt > TK.ESC_THROW.m15 - 0.5) || (c.seg === 'green' && c.tt < c.gA + TK.GSW_T);
+  var want = swing ? bRound(1).rate : TK.TRICKS[1].rate;
+  c.rate = c.rate === undefined ? want : c.rate + (want - c.rate) * Math.min(1, dt * 7);
+  var rate = c.rate;
+  if (c.seg === 'miss') {
+    c.mt += dt;
+    s.yo = trickPos(c.miss, Math.min(c.mt, c.miss.dur)).p;
+    if (c.mt >= c.miss.dur) { SFX.land(); SFX.nothing(); trickEnd('NOTHING', 'Escolar stays at ' + fmt(ESCOLAR.pts), COL.yellow); c.missed = true; }
+    return;
+  }
+  if (c.seg === 'throw') {
+    // the breakaway into the 1.5 mount, and on into Green Triangle
+    c.tt += dt * rate;
+    trickAt(TK.posAt(Math.min(c.tt, TK.ESC_THROW.m15)), dt);
+    // into Green Triangle (it starts with its swing to the right): always the short one (no big loop round both hands)
+    if (c.tt >= TK.ESC_THROW.m15) { c.seg = 'green'; c.gA = TK.GREEN_SHORT.a; c.gB = TK.GREEN_SHORT.end; c.tt = c.gA; }
+  } else if (c.seg === 'green') {
+    c.tt += dt * rate;
+    trickAt(TK.posAt(Math.min(c.tt, c.gB)), dt);
+    if (c.tt >= c.gB) {
+      c.tt = c.gB;
+      if (c.wraps >= ESC.goEiffel) {
+        // in the Green Triangle mount: its name pops up, and the second bar for the Eiffel Tower
+        var p1 = escPay1(); SFX.land(); SFX.win(c.wraps);
+        pop(TK.TRICKS[1].name + '!', ESC_NAMES[c.wraps] + '  +' + fmt(p1) + '   ·   quadruple or better for the Eiffel Tower', TRICK_COL[1], 1e9);
+        c.seg = 'wait'; c.rt = 0; c.mount = TK.posAt(c.gB); c.go = ''; escBarUp();
+      } else escLand('green');
+    }
+  } else if (c.seg === 'wait') {
+    // swinging slightly in the mount; once the second bar is stopped it goes (from the middle of a swing) or stays
+    var was = escSwayAngle(c.rt);
+    c.rt += dt;
+    s.yo = tkPt(escSway(c));
+    var mid = c.rt < dt * 1.5 || (was > 0) !== (escSwayAngle(c.rt) > 0);
+    if (c.go === 'stay' && mid) { s.yo = tkPt(c.mount); escLand('green'); }
+    else if (c.go === 'eiffel' && mid) { c.ann = null; c.seg = 'eiffel'; c.tt = TK_T.ea; }
+  } else if (c.seg === 'eiffel') {
+    c.tt += dt * TK.TRICKS[2].rate;
+    trickAt(TK.posAt(Math.min(c.tt, TK_T.eb)), dt);
+    if (c.tt >= TK_T.eb) { c.tt = TK_T.eb; escLand('eiffel'); }
+  }
+}
+
+/* -- Buddha's Revenge -- */
+// a round's discs: at random moments of the trick (different every round), at least BR.gap seconds apart, clear of
+// its start and its landing; each on the yoyo's path where the yoyo will be then, its arrow the way the yoyo is going
+// there. No two of a round's discs overlap: the spots are drawn again until they're all far enough apart.
+var KEYS4 = ['left', 'right', 'up', 'down'];
+// the arrow for the way the yoyo is going at trick time t (whichever of across or up/down it's mostly doing)
+function headingKey(t) {
+  var a = TK.posAt(t - 0.03), b = TK.posAt(t + 0.03), dx = b.x - a.x, dy = b.y - a.y;
+  return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+}
+// the least distance between two discs' middles, in picture pixels: two discs across (at the trick's zoom) and a gap
+var DISC_APART = (2 * BR.disc + 10) / (PIC.s * COMBO.zoom);
+// before: the round before's discs (with its number), so the first of these keep clear of its last ones, which can be on
+// screen with them (the next round's discs show faintly as they come up, even before it starts)
+function bHits(n, before, nb) {
+  var R = bRound(n), t0 = (n === 1 ? 0 : TK_M15) + 0.6, t1 = TK_T.b - 0.35, gap = BR.gap * R.rate, count = R.discs;
+  function spread(k) {
+    var slack = t1 - t0 - (k - 1) * gap, u = [];
+    for (var i = 0; i < k; i++) u.push(Math.random() * slack);
+    u.sort(function (a, b) { return a - b; });
+    return u.map(function (v, i) { var t = t0 + v + i * gap; return { t: t, at: TK.posAt(t) }; });
+  }
+  function apart(hs) {
+    for (var i = 0; i < hs.length; i++) for (var j = i + 1; j < hs.length; j++)
+      if (Math.hypot(hs[i].at.x - hs[j].at.x, hs[i].at.y - hs[j].at.y) < DISC_APART) return false;
+    // and clear of the round before's last discs (its final two seconds) for this one's first ones (its first two)
+    if (before) for (var p = 0; p < before.length; p++) {
+      if ((TK_T.b - before[p].t) / bRound(nb).rate > 2) continue;
+      for (var q = 0; q < hs.length; q++) if ((hs[q].t - TK_M15) / R.rate <= 2 && Math.hypot(before[p].at.x - hs[q].at.x, before[p].at.y - hs[q].at.y) < DISC_APART) return false;
+    }
+    return true;
+  }
+  while (count > 1 && t1 - t0 - (count - 1) * gap < 0) count--;
+  var hs = null;
+  // try a good many times; if a round really can't fit that many apart, it gets one fewer
+  for (var k = count; k >= 1 && !hs; k--) for (var tries = 0; tries < 300; tries++) { var h = spread(k); if (apart(h)) { hs = h; break; } }
+  return hs.map(function (h) { h.key = headingKey(h.t); return h; });
+}
+function bKey(k) {
+  var c = s.trick, R = bRound(c.round), h = c.hits[c.hit];
+  if (!h || c.seg !== 'loop') return;
+  var d = (h.t - c.tt) / R.rate;          // seconds until its ring closes (negative: it has)
+  if (d > R.good) { if (d <= BR.early) { floatText('TOO EARLY', s.yo.x, s.yo.y - 30); bOver(); } return; }
+  if (k !== h.key) { floatText('WRONG WAY', s.yo.x, s.yo.y - 30); bOver(); return; }
+  var perfect = Math.abs(d) <= R.good * BR.perfect, p = perfect ? R.perfect : R.ok;
+  c.pts += p; s.score += p; c.hit++;
+  var q = tkPt(h.at); floatText((perfect ? 'PERFECT +' : 'GOOD +') + fmt(p), q.x, q.y - 20);
+  SFX.loop();
+}
+function bOver() {
+  var c = s.trick;
+  trickSnag('SNAGGED!', 'Round ' + c.round + '   ·   ' + fmt(c.pts) + ' points');
+}
+function updateBuddha(dt) {
+  var c = s.trick, R = bRound(c.round);
+  // full size: the trick starts, swinging down from where it's held
+  if (c.seg === 'hold') { if (c.grow >= TRICK.grow) { c.seg = 'loop'; c.tt = 0; SFX.loop(); } return; }
+  c.tt += dt * R.rate;
+  trickAt(TK.posAt(Math.min(c.tt, TK_T.b)), dt);
+  var h = c.hits[c.hit];
+  if (h && (c.tt - h.t) / R.rate > R.good) { floatText('MISS', s.yo.x, s.yo.y - 30); bOver(); return; }
+  if (c.tt >= TK_T.b) {
+    // back in the 1.5 mount: the round's bonus, and straight round again, faster
+    c.pts += R.bonus; s.score += R.bonus;
+    c.round++;
+    if (c.round >= HITMAN.round && !hitmanUnlocked) c.unlocks = true;   // announced (and his yoyo switched) when it's over
+    pop('ROUND ' + c.round, "BUDDHA'S REVENGE  +" + fmt(R.bonus), COL.yellow, 1.2);
+    SFX.land(); SFX.win(Math.min(5, 1 + c.round));
+    c.tt = TK_M15 + (c.tt - TK_T.b); c.hits = c.next; c.hit = 0; c.next = bHits(c.round + 1, c.hits, c.round);
+  }
+}
+
+// the arrow keys during a mini game
+function trickKey(k, down) {
+  var c = s.trick;
+  if (!down || c.phase !== 'run') return;
+  if (c.type === 'escolar') { if (k === 'up' && c.bar) escStop(); }
+  else bKey(k);
+}
+function updateTrick(dt) {
+  var c = s.trick, k;
+  c.t += dt; c.st += dt;
+  if (c.ann) c.ann.t += dt;
+  // the zoom in, with the yoyo going back into the trapeze (from wherever it caught the target), as in the Jens combo
+  if (c.grow < TRICK.grow) {
+    c.grow = Math.min(TRICK.grow, c.grow + dt);
+    k = ease(c.grow / TRICK.grow);
+    s.zoom = 1 + (COMBO.zoom - 1) * k; s.lift = TRICK.lift * k;
+  }
+  if (c.phase === 'run' && c.seg === 'trapeze') s.yo = lerpPt(c.from, zoomPt(REST, s.zoom), ease(c.grow / TRICK.grow));
+  // Buddha's Revenge: from the first frame the string's straight out, 45 degrees up to the left, the yoyo as high as
+  // the top of his head (where the trick starts)
+  if (c.phase === 'run' && c.seg === 'hold') s.yo = tkPt(TK.posAt(0));
+  if (c.phase === 'run') { if (c.type === 'escolar') updateEscolar(dt); else updateBuddha(dt); }
+  else if (c.phase === 'snag') {
+    // the snagged yoyo drops away (in Buddha's Revenge it lands just below his feet, still in view)
+    var fy = c.from.y + 1400 * c.t * c.t, land = c.type === 'buddha' ? H - 34 : 1e9;
+    s.yo = { x: c.from.x + 60 * Math.min(c.t, c.landT || 9), y: Math.min(fy, land) };
+    if (fy >= land && !c.landT) { c.landT = c.t; SFX.land(); }
+    if (c.t >= 0.9) trickEnd(c.endTitle, c.endSub, 'rgb(242, 32, 15)');
+  } else if (c.phase === 'result') {
+    if (c.t >= TRICK.result) { c.phase = 'shrink'; c.t = 0; c.from = { x: s.yo.x, y: s.yo.y }; }
+  } else if (c.phase === 'shrink') {
+    k = ease(c.t / TRICK.shrink);
+    s.zoom = COMBO.zoom - (COMBO.zoom - 1) * k; s.lift = TRICK.lift * (1 - k);
+    s.yo = lerpPt(c.from, REST, k);
+    if (c.t >= TRICK.shrink) {
+      var unlocks = s.trick.unlocks;
+      s.zoom = 1; s.lift = 0; s.trick = null; s.yoState = 'rest'; s.yo = { x: REST.x, y: REST.y };
+      if (unlocks) { unlockHitman(); s.unlock = { t: 0 }; SFX.win(5); }
+      if (PRACTICE) { s.practiceWait = true; return; }
+      s.hitShots++; s.spawnT = 0.5;
+      if (keys.up) s.needRelease = true;
+    }
+  }
+}
+
 function puff(t) {
   for (var i = 0; i < 6; i++) {
     var a = rand(0, Math.PI * 2), v = rand(60, 160);
@@ -663,7 +1005,7 @@ function puff(t) {
   }
 }
 function burst(t) {
-  var cols = t.kind === 'jens' ? [COL.yellow, '#ffffff', 'rgb(242, 32, 15)'] : ['#ffffff', 'rgb(205, 232, 245)', 'rgb(160, 200, 235)'];
+  var cols = t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'gold' ? [COL.yellow, '#ffffff', 'rgb(242, 32, 15)'] : ['#ffffff', 'rgb(205, 232, 245)', 'rgb(160, 200, 235)'];
   for (var i = 0; i < 14; i++) {
     var a = rand(0, Math.PI * 2), v = rand(120, 360);
     s.parts.push({ x: t.x, y: t.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: rand(0.4, 0.8), t: 0, c: cols[i % cols.length], sz: rand(4, 9) });
@@ -675,6 +1017,8 @@ function floatText(text, x, y) { s.texts.push({ text: text, x: x, y: y, t: 0 });
 function update(dt) {
   // during the Jens combo the clock is paused and nothing else moves
   if (s.combo) { updateCombo(dt); updateFx(dt); return; }
+  if (s.trick) { updateTrick(dt); updateFx(dt); return; }
+  if (s.practiceWait) { updateFx(dt); return; }
   var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   // side arrows aim while the yoyo is in his hand, and steer it while it's flying out
   if (s.mode !== 'over' && s.yoState === 'rest') s.aim = clamp(s.aim + dir * AIM_SPEED * dt, -AIM_MAX, AIM_MAX);
@@ -734,6 +1078,7 @@ function updateFx(dt) {
   for (i = 0; i < s.texts.length; i++) s.texts[i].t += dt;
   s.texts = s.texts.filter(function (x) { return x.t < 0.9; });
   if (s.banner) { s.banner.t += dt; if (s.banner.t > 1.2) s.banner = null; }
+  if (s.unlock) { s.unlock.t += dt; if (s.unlock.t > UNLOCK_T) s.unlock = null; }
 }
 
 /* ---------- drawing ---------- */
@@ -748,7 +1093,8 @@ var g = buf.getContext('2d');
 function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
-  jensImg = loadImg('assets/zip-jens.png');
+  jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
+  hitmanYoyo = loadImg('assets/hitman.png');
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 
 function resize() {
@@ -766,6 +1112,15 @@ function text(t, x, y, size, align, color) {
 function circle(x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); }
 
 function line(a, b) { g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+// the trapeze's strings to wherever the yoyo is, at the view's zoom: from the knot to the yoyo and on to his pointing
+// finger, and the yoyo's own string over that finger. Used while he shrinks back, so the strings from NI stay.
+function drawTrapezeTo(yo) {
+  var T = TRAPEZE_STRINGS, z = s.zoom;
+  function at(p) { var q = zoomPt(ip(p[0], p[1]), z); q.y -= s.lift; return q; }
+  var k = at(T[0][0]), n1 = at(T[0][2]), n2 = at(T[1][1]);
+  g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(yo.x, yo.y); g.lineTo(n1.x, n1.y); g.stroke();
+  line(yo, n2);
+}
 function drawComboStrings() {
   var c = s.combo, z = s.zoom, i;
   g.strokeStyle = COL.string; g.lineWidth = 2 * z; g.lineJoin = 'round'; g.lineCap = 'round';
@@ -778,7 +1133,8 @@ function drawComboStrings() {
     }
     return;
   }
-  if (c.phase === 'grow' || c.phase === 'shrink') { line(zoomPt(KNOT, z), s.yo); return; }
+  if (c.phase === 'grow') { line(zoomPt(KNOT, z), s.yo); return; }
+  if (c.phase === 'shrink') { drawTrapezeTo(s.yo); return; }
   // trick and result: the string between his hands, one more strand for every wrap so far
   var G = trickGeometry(), done, landing;
   if (c.phase === 'result') { done = c.loops; landing = true; }
@@ -797,8 +1153,44 @@ function drawComboStrings() {
     line(G.R, s.yo);
   }
 }
+// the trick's strings: tight, straight lines between his hands and the yoyo (as set out in js/zip-trick.js)
+function drawTrickStrings() {
+  var c = s.trick;
+  g.strokeStyle = COL.string; g.lineWidth = 2 * s.zoom; g.lineJoin = 'round'; g.lineCap = 'round';
+  var kn = zoomPt(KNOT, s.zoom); kn.y -= s.lift;
+  if (c.phase === 'shrink') { if (c.type === 'buddha') line(kn, s.yo); else drawTrapezeTo(s.yo); return; }   // Buddha's Revenge: just the string from K
+  if (c.dropped) { line(kn, s.yo); return; }
+  // the Escolar miss: the string across, and from his pointing hand to the yoyo, with the loop round that hand once
+  // it comes down on it (as the Jens combo draws its miss)
+  if (c.seg === 'miss') {
+    var G = trickGeometry(), landing = c.missed || !!trickPos(c.miss, Math.min(c.mt, c.miss.dur)).landing;
+    line(G.L, G.R);
+    if (landing) { circle(G.R.x, G.R.y, 7 * G.k); g.stroke(); }
+    line(G.R, s.yo);
+    return;
+  }
+  // holding the trapeze (as the Jens combo does): one string from the knot while the yoyo comes back to it, then the
+  // trapeze's strings; one string again while it comes off onto the trick's path
+  if (c.seg === 'trapeze') {
+    if (c.grow < TRICK.grow) { line(kn, s.yo); return; }
+    REST_STRINGS.forEach(function (L) {
+      g.beginPath();
+      L.forEach(function (p, j) { var q = zoomPt(p, s.zoom); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+      g.stroke();
+    });
+    return;
+  }
+  if (c.lt < LEAVE) { line(kn, s.yo); return; }
+  var i = TK.stepAt(c.tt), st = TK.STEPS[i], u = clamp((c.tt - TK.starts[i]) / st.dur, 0, 1), Y = c.type === 'escolar' && c.seg === 'wait' && c.phase === 'run' ? escSway(c) : TK.posAt(c.tt);
+  st.str(u, Y).forEach(function (L) {
+    g.beginPath();
+    L.forEach(function (p, j) { var q = tkPt(p); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+    g.stroke();
+  });
+}
 function drawStrings() {
   if (s.combo) { drawComboStrings(); return; }
+  if (s.trick) { drawTrickStrings(); return; }
   g.strokeStyle = COL.string; g.lineWidth = 2; g.lineJoin = 'round'; g.lineCap = 'round';
   if (s.yoState === 'rest') {
     for (var i = 0; i < REST_STRINGS.length; i++) {
@@ -813,7 +1205,7 @@ function drawStrings() {
 }
 
 function drawAim() {
-  if (s.yoState !== 'rest' || s.mode === 'over') return;
+  if (s.yoState !== 'rest' || s.mode === 'over' || PRACTICE) return;
   var a = s.aim * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a);
   g.fillStyle = COL.yellow;
   for (var d = 34; d < 190; d += 16) {
@@ -839,25 +1231,58 @@ function drawTarget(t) {
     g.save(); g.translate(t.x, t.y); g.rotate(Math.sin(t.age * 6) * 0.18);
     g.drawImage(jensImg, -JENS.w / 2, -JENS.h / 2, JENS.w, JENS.h);
     g.restore();
+  } else if (t.kind === 'escolar') {
+    // Escolar's face, rocking like Jens's
+    if (!ready(escolarImg)) return;
+    var cr = ESCOLAR.crop;
+    g.save(); g.translate(t.x, t.y); g.rotate(Math.sin(t.age * 6) * 0.18);
+    g.drawImage(escolarImg, cr.x, cr.y, cr.w, cr.h, -ESCOLAR.w / 2, -ESCOLAR.h / 2, ESCOLAR.w, ESCOLAR.h);
+    g.restore();
+  } else if (t.kind === 'gold') {
+    // the Hitman yoyo, rocking like Jens's and Escolar's faces
+    if (!ready(hitmanImg)) return;
+    var hc = GOLD.crop;
+    g.save(); g.translate(t.x, t.y); g.rotate(Math.sin(t.age * 6) * 0.18);
+    g.drawImage(hitmanImg, hc.x, hc.y, hc.w, hc.h, -GOLD.w / 2, -GOLD.h / 2, GOLD.w, GOLD.h);
+    g.restore();
   }
 }
 
+// his yoyo: the red one he starts with, or the Hitman once it's unlocked (drawn in the same space, keeping its shape)
 function drawYoyo() {
-  if (!ready(yoyoImg)) return;
+  var img = usingHitman() && ready(hitmanYoyo) ? hitmanYoyo : yoyoImg;
+  if (!ready(img)) return;
   var w = SPRITE.w * PIC.s * s.zoom, h = SPRITE.h * PIC.s * s.zoom, i;
+  if (img === hitmanYoyo) { var k = Math.min(w / img.naturalWidth, h / img.naturalHeight) * 1.05; w = img.naturalWidth * k; h = img.naturalHeight * k; }
   for (i = 0; i < s.trail.length; i++) {
     g.globalAlpha = 0.08 + 0.3 * (i / s.trail.length);
-    g.drawImage(yoyoImg, s.trail[i].x - w / 2, s.trail[i].y - h / 2, w, h);
+    g.drawImage(img, s.trail[i].x - w / 2, s.trail[i].y - h / 2, w, h);
   }
   g.globalAlpha = 1;
   g.save(); g.translate(s.yo.x, s.yo.y);
   if (s.yoState !== 'rest') g.rotate(Math.sin(Date.now() / 22) * 0.12); // spinning shimmy while it flies
-  g.drawImage(yoyoImg, -w / 2, -h / 2, w, h);
+  g.drawImage(img, -w / 2, -h / 2, w, h);
   g.restore();
+}
+// the unlock announcement, on the main screen once Buddha's Revenge is over: the Hitman, big, and its name
+var UNLOCK_T = 3.2;
+function drawUnlock() {
+  var u = s.unlock;
+  if (!u || u.t > UNLOCK_T) return;
+  var pop = Math.min(1, u.t / 0.18), cx = W / 2, cy = 262;   // cy: the picture's middle, above his head
+  g.globalAlpha = u.t > UNLOCK_T - 0.4 ? Math.max(0, (UNLOCK_T - u.t) / 0.4) : 1;
+  if (ready(hitmanYoyo)) {
+    var hh = 100 * (0.6 + 0.4 * pop), ww = hh * hitmanYoyo.naturalWidth / hitmanYoyo.naturalHeight;
+    g.save(); g.translate(cx, cy); g.rotate(Math.sin(u.t * 5) * 0.1); g.drawImage(hitmanYoyo, -ww / 2, -hh / 2, ww, hh); g.restore();
+  }
+  tText('HITMAN UNLOCKED!', cx, HEAD.y + 20, Math.round(HEAD.size * (0.6 + 0.4 * pop)), 'rgb(242, 32, 15)');
+  tText('A new yoyo: yours from now on', cx, HEAD.y2 + 20, HEAD.size2, '#ffffff');
+  g.globalAlpha = 1;
 }
 
 function drawHud() {
   if (s.mode === 'title') return;
+  if (PRACTICE) { text('SCORE', 24, 34, 18); text(fmt(s.score), 24, 70, 34); return; }
   text('SCORE', 24, 34, 18);
   text(fmt(s.score), 24, 70, 34);
   text('BEST', W - 24, 34, 18, 'right');
@@ -900,41 +1325,124 @@ function barShape() {
   g.moveTo(BAR.cx - BAR.top / 2, BAR.y); g.lineTo(BAR.cx + BAR.top / 2, BAR.y);
   g.lineTo(BAR.cx + BAR.bottom / 2, b); g.lineTo(BAR.cx - BAR.bottom / 2, b); g.closePath();
 }
+// the power bar at a level (0 bottom to 1 top)
+function drawBar(level) {
+  var lv = clamp(level, 0, 1), fy = BAR.y + BAR.h * (1 - lv);
+  g.save(); barShape(); g.clip();
+  var grad = g.createLinearGradient(0, BAR.y + BAR.h, 0, BAR.y);
+  for (var gi = 0; gi < BAR_STOPS.length; gi++) grad.addColorStop(BAR_STOPS[gi][0], 'rgb(' + BAR_STOPS[gi][1].join(', ') + ')');
+  g.fillStyle = grad; g.fillRect(BAR.cx - BAR.top, fy, BAR.top * 2, BAR.y + BAR.h - fy);
+  g.restore();
+  barShape(); g.strokeStyle = COL.yellow; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke();
+  text('POWER', BAR.cx, BAR.y + BAR.h + 30, 18, 'center');
+}
 function drawCombo() {
   var c = s.combo;
   if (!c) return;
-  if (c.phase === 'power' || c.phase === 'trick') {
-    var lv = clamp(c.level, 0, 1), fy = BAR.y + BAR.h * (1 - lv);
-    g.save(); barShape(); g.clip();
-    var grad = g.createLinearGradient(0, BAR.y + BAR.h, 0, BAR.y);
-    for (var gi = 0; gi < BAR_STOPS.length; gi++) grad.addColorStop(BAR_STOPS[gi][0], 'rgb(' + BAR_STOPS[gi][1].join(', ') + ')');
-    g.fillStyle = grad; g.fillRect(BAR.cx - BAR.top, fy, BAR.top * 2, BAR.y + BAR.h - fy);
-    g.restore();
-    barShape(); g.strokeStyle = COL.yellow; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke();
-    text('POWER', BAR.cx, BAR.y + BAR.h + 30, 18, 'center');
-  }
+  if (c.phase === 'power' || c.phase === 'trick') drawBar(c.level);
   if (c.phase === 'power') {
-    text('JENS COMBO!', W / 2, 130, 46, 'center');
-    text('Press ↑ as close to the top as you can', W / 2, 166, 22, 'center');
+    text('JENS COMBO!', W / 2, HEAD.y, HEAD.size, 'center');
+    text('Press ↑ as close to the top as you can', W / 2, HEAD.y2, HEAD.size2, 'center');
   }
   if (c.phase === 'result') {
     var k = Math.min(1, c.t / 0.12);
     g.globalAlpha = c.t > COMBO.result - 0.3 ? Math.max(0, (COMBO.result - c.t) / 0.3) : 1;
     // the top two tricks get their own colours: quintuple red, quadruple orange
     var tc = c.wraps === 5 ? 'rgb(242, 32, 15)' : c.wraps === 4 ? 'rgb(255, 140, 20)' : null;
-    text(c.title, W / 2, 140, Math.round(48 * (0.6 + 0.4 * k)), 'center', tc);
-    text(c.sub, W / 2, 178, 24, 'center');
+    text(c.title, W / 2, HEAD.y, Math.round(HEAD.size * (0.6 + 0.4 * k)), 'center', tc);
+    text(c.sub, W / 2, HEAD.y2, HEAD.size2, 'center');
     g.globalAlpha = 1;
   }
 }
 
+// lettering for the trick: yellow with a blue edge so it reads over the character
+function tText(str, x, y, size, color) {
+  g.font = 'bold ' + size + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = COL.blue; g.strokeText(str, x, y);
+  g.fillStyle = color || COL.yellow; g.fillText(str, x, y);
+}
+// Buddha's Revenge's discs, under the yoyo so it runs over them: red with a white arrow, and a red ring closing on
+// the next one; the ones after it faint
+var ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
+function drawTrickDiscs() {
+  var c = s.trick;
+  if (!c || c.type !== 'buddha' || c.phase !== 'run' || c.seg !== 'loop') return;
+  var R = bRound(c.round), Rn = bRound(c.round + 1), RED = 'rgb(242, 32, 15)', toEnd = (TK_T.b - c.tt) / R.rate;
+  // this round's discs still to come, then the next round's (seconds until each ring closes, counting on into the
+  // next round at its speed): each shows once it's within the lead, the very next one solid with its ring closing
+  var list = [];
+  for (var j = c.hit; j < c.hits.length; j++) list.push({ h: c.hits[j], left: (c.hits[j].t - c.tt) / R.rate, lead: R.lead });
+  (c.next || []).forEach(function (h) { list.push({ h: h, left: toEnd + (h.t - TK_M15) / Rn.rate, lead: Rn.lead }); });
+  for (var k = 0; k < list.length; k++) {
+    var d = list[k];
+    if (d.left > d.lead) break;
+    var q = tkPt(d.h.at), now = k === 0;
+    g.globalAlpha = now ? 1 : 0.4;
+    g.fillStyle = RED; circle(q.x, q.y, BR.disc); g.fill();
+    text(ARROWS[d.h.key], q.x, q.y + 11, 30, 'center', '#ffffff');
+    if (now) { g.lineWidth = 4; g.strokeStyle = RED; circle(q.x, q.y, BR.disc + BR.ring * Math.max(0, d.left) / d.lead); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+}
+function drawTrick() {
+  var c = s.trick;
+  if (!c) return;
+  var cx = W / 2, RED = 'rgb(242, 32, 15)';
+  // Escolar: the Jens power bar beside him, with the title and what to press over his head; frozen a moment once stopped
+  if (c.type === 'escolar') {
+    if (c.bar && c.phase === 'run') {
+      drawBar(c.level);
+      if (c.seg === 'trapeze') { tText('ESCOLAR COMBO!', cx, HEAD.y, HEAD.size); tText('Press ↑ as close to the top as you can', cx, HEAD.y2, HEAD.size2); }
+    } else if (c.stopped >= 0 && c.st < 0.6) drawBar(c.stopped);
+  } else if (c.phase === 'run' && c.round === 1 && c.hit === 0 && !c.ann) {
+    tText("BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size); tText('Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2);
+  }
+  // a landed trick or a new round, popping up in its colour (the Eiffel Tower's red)
+  if (c.ann && c.ann.t < c.ann.len) {
+    var a = c.ann, pop = Math.min(1, a.t / 0.12), size = Math.round(HEAD.size * (0.6 + 0.4 * pop));
+    g.globalAlpha = a.t > a.len - 0.3 ? Math.max(0, (a.len - a.t) / 0.3) : 1;
+    tText(a.text, cx, HEAD.y, size, a.color);
+    if (a.pts) tText(a.pts, cx, HEAD.y2, HEAD.size2, '#ffffff');
+    g.globalAlpha = 1;
+  }
+  if (c.title && c.phase === 'result') {
+    tText(c.title, cx, HEAD.y, HEAD.size, c.tcol || RED);
+    tText(c.sub, cx, HEAD.y2, HEAD.size2, '#ffffff');
+  }
+}
+// the yoyo picker on the start screen (once the Hitman is unlocked), in one row above his head: the red yoyo on the
+// left, the Hitman on the right, the chosen one boxed
+function drawPicker(cx, y) {
+  var size = 40, apart = 150;
+  text('←', cx - apart - 52, y + 8, 24, 'center'); text('→', cx + apart + 52, y + 8, 24, 'center');
+  text('choose your yoyo', cx, y + 7, 20, 'center');
+  YOYOS.forEach(function (name, i) {
+    var img = name === 'hitman' ? hitmanYoyo : yoyoImg, x = cx + (i ? 1 : -1) * apart;
+    if (!ready(img)) return;
+    var k = size / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+    g.globalAlpha = name === yoyoPick ? 1 : 0.45;
+    g.drawImage(img, x - w / 2, y - h / 2, w, h);
+    g.globalAlpha = 1;
+    if (name === yoyoPick) { g.strokeStyle = COL.yellow; g.lineWidth = 3; g.strokeRect(x - size / 2 - 6, y - size / 2 - 6, size + 12, size + 12); }
+  });
+}
 function drawOverlay() {
   var cx = W / 2, blink = Math.floor(Date.now() / 450) % 2;
+  if (PRACTICE) {
+    if (s.practiceWait) {
+      tText(PRACTICE === 'escolar' ? 'ESCOLAR COMBO!' : "BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size);
+      tText(s.score ? 'Last run: ' + fmt(s.score) : PRACTICE === 'escolar' ? 'Stop the bar as close to the top as you can' : 'Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2, '#ffffff');
+      if (blink) tText('Press ↑ to play', cx, HEAD.y3 + 12, 28);
+    }
+    return;
+  }
   if (s.mode === 'title') {
     if (ready(logo)) g.drawImage(logo, cx - 193, 36, 386, 94);
     text('← → aim, then steer     ↑ zip the yoyo     ↓ pull it back', cx, 172, 24, 'center');
-    text('60 seconds. Hit several in one zip to multiply. Hit Jens for a trick bonus.', cx, 204, 20, 'center');
-    if (blink) text('Press ↑ to start', cx, 240, 28, 'center');
+    text('60 seconds. Hit several in one zip to multiply.', cx, 202, 20, 'center');
+    text('Hit Jens, Escolar or the Hitman yoyo for trick bonuses.', cx, 226, 20, 'center');
+    if (blink) text('Press ↑ to start', cx, 262, 28, 'center');
+    if (hitmanUnlocked) drawPicker(cx, 304);
   } else if (s.mode === 'over' && s.overT > 0.4) {
     text('TIME!', cx, 92, 56, 'center');
     text('Score  ' + fmt(s.score), cx, 136, 28, 'center');
@@ -946,6 +1454,7 @@ function drawOverlay() {
     else if (lb && lb.phase === 'checking') text('Checking the leaderboard…', cx, 232, 22, 'center');
     else if (lb && lb.phase === 'sending') text('Saving…', cx, 232, 22, 'center');
     else if (s.overT > 1 && blink) text('Press ↑ to play again', cx, 232, 24, 'center');
+    if (hitmanUnlocked && s.overT > 1 && !lbBusy()) text('←  yoyo: ' + (yoyoPick === 'hitman' ? 'HITMAN' : 'RED') + '  →', cx, 288, 18, 'center');
     if (lb && lb.phase === 'error' && s.overT > 1) text('Leaderboard offline', cx, 262, 18, 'center');
   }
   // the boards show after a round (where your new place is marked); the start screen keeps clear of them, since the
@@ -990,15 +1499,18 @@ function render() {
   g.fillStyle = COL.blue; g.fillRect(0, 0, W, H);
   if (ready(pic)) {
     var z = s.zoom, tl = zoomPt({ x: PIC.x, y: PIC.y }, z);
-    g.drawImage(pic, tl.x, tl.y, PIC.w * PIC.s * z, PIC.h * PIC.s * z);
+    g.drawImage(pic, tl.x, tl.y - s.lift, PIC.w * PIC.s * z, PIC.h * PIC.s * z);
   }
   drawAim();
   for (var i = 0; i < s.targets.length; i++) drawTarget(s.targets[i]);
+  drawTrickDiscs();
   drawStrings();
   drawYoyo();
   drawFx();
   drawCombo();
+  drawTrick();
   drawHud();
+  drawUnlock();
   drawOverlay();
   drawSpeaker();
   drawSizeBtn();
@@ -1086,11 +1598,17 @@ window.addEventListener('keydown', function (e) {
   if (!k) return;
   e.preventDefault();
   SFX.wake();   // browsers only allow sound after a key press or click
+  if (s.trick) { if (!keys[k]) trickKey(k, true); keys[k] = true; return; }
+  if (PRACTICE) { if (!keys[k] && k === 'up' && s.practiceWait) { s.practiceWait = false; s.score = 0; startTrick(PRACTICE); } keys[k] = true; return; }
   if (!keys[k]) {
     if (k === 'up') {
       if (s.combo && s.combo.phase === 'power') judgeCombo();
       else if (s.mode === 'title' || (s.mode === 'over' && s.overT > 1 && !lbBusy())) startRound();
     } else if (k === 'down' && s.mode === 'play' && !s.combo) recall();
+    else if ((k === 'left' || k === 'right') && hitmanUnlocked && (s.mode === 'title' || (s.mode === 'over' && s.overT > 1 && !lbBusy()))) {
+      var at = YOYOS.indexOf(yoyoPick) + (k === 'right' ? 1 : -1);
+      pickYoyo(YOYOS[(at + YOYOS.length) % YOYOS.length]); SFX.press();
+    }
   }
   keys[k] = true;
 });
@@ -1099,6 +1617,7 @@ window.addEventListener('keyup', function (e) {
   if (!k) return;
   e.preventDefault();
   keys[k] = false;
+  if (s.trick) trickKey(k, false);
   if (k === 'up') s.needRelease = false;
 });
 window.addEventListener('blur', function () { keys.left = keys.right = keys.up = keys.down = false; s.needRelease = false; });
@@ -1115,6 +1634,7 @@ function frame(ts) {
   window.requestAnimationFrame(frame);
 }
 newState('title');
+if (PRACTICE) { newState('play'); s.practiceWait = true; }
 boardsBox();
 lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
 setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
