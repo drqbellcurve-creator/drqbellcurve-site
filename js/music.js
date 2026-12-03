@@ -3,23 +3,35 @@
    square, unfolds to the right from the end of that line, its top edge on the line, out beside the column.
    It holds the DJ (assets/dj.gif, still while paused), the song's name, a seek bar, and previous / play-pause /
    next / repeat, and a slim volume line on the right. Songs always play in random order.
-   The songs are the files in the music/ folder; the builder (redesign-build-v3.ps1) lists them in js/playlist.js
-   as window.DRQ_SONGS = [{ title, src }]. The site is separate pages, so the player remembers the song, the
-   place in it, and whether it was open and playing, and picks up there on the next page. */
+   The songs are the files in the music/ folder (the builder, redesign-build-v3.ps1, lists them in js/playlist.js
+   as window.DRQ_SONGS = [{ title, src }]), plus any uploaded on the private Music page. The site is separate
+   pages, so the player remembers the song, the place in it, and whether it was open and playing, and picks up
+   there on the next page. */
 (function () {
   'use strict';
-  var songs = window.DRQ_SONGS || [];
   // the line it sits on: the index header's, or on the entrance pages the top of the welcome GIF's frame
   var head = document.querySelector('main .index-head'), gif = !head && document.querySelector('.entrance main .gif');
   // desktops only: a wide window and a mouse
   var desk = window.matchMedia && matchMedia('(min-width: 821px) and (hover: hover) and (pointer: fine)').matches;
   if ((!head && !gif) || !desk) return;
+  // the songs: the music folder's (js/playlist.js), then the ones uploaded on the private Music page (the leaderboard's
+  // Worker lists them). It starts once that list is in, or without it if it's slow.
+  var SONGS_URL = 'https://zip-leaderboard.tyler-vno.workers.dev/songs', started = false;
+  function go(extra) { if (!started) { started = true; player((window.DRQ_SONGS || []).concat(extra || [])); } }
+  if (window.fetch) fetch(SONGS_URL, { cache: 'no-store' }).then(function (r) { return r.json(); })
+    .then(function (j) { go(j && Array.isArray(j.songs) ? j.songs : []); }).catch(function () { go([]); });
+  else go([]);
+  setTimeout(function () { go([]); }, 2500);
 
-  var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, t: 0, back: [], rep: false, vol: 0.8 };
+function player(songs) {
+  // st.src: which song (by its file, so adding or removing songs never moves it to another); st.i its place in the list
+  var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, src: '', t: 0, back: [], rep: false, vol: 0.8 };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in st) if (k in saved) st[k] = saved[k]; } catch (e) {}
+  if (st.src) { st.i = -1; for (var si = 0; si < songs.length; si++) if (songs[si].src === st.src) st.i = si; }
   if (!(st.i >= 0 && st.i < songs.length)) { st.i = songs.length ? Math.floor(Math.random() * songs.length) : -1; st.t = 0; }
   if (!Array.isArray(st.back)) st.back = [];
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  st.back = st.back.filter(function (b) { return b >= 0 && b < songs.length; });
+  function save() { if (songs[st.i]) st.src = songs[st.i].src; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
 
   var svg = function (d) { return '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '" fill="currentColor"/></svg>'; };
   var I_PREV = svg('M3 3h2v10H3zM14 3v10L6 8z'), I_NEXT = svg('M11 3h2v10h-2zM2 3v10l8-5z');
@@ -186,4 +198,5 @@
   else showName();
   setOpen(st.open, true);
   window.addEventListener('pagehide', function () { if (audio.src) st.t = audio.currentTime; save(); });
+}
 })();
