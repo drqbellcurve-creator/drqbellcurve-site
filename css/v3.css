@@ -537,3 +537,7 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 @media (max-width: 760px) { .entry.crewbox .text .sign .sign2 { display: block; } }
 /* the Archive on phones: the same margins inside its box as the Crew pages (Tiberius) */
 @media (max-width: 760px) { .entry.archivebox { padding: 14px 16px 16px; } .entry .text.archive { font-size: 17px; line-height: 1.36; } }
+
+/* the Index page: every page on the site, one link a line, no bullets (red on yellow on hover, like every link) */
+.entry .sitelist { font: bold 19px/1.75 Georgia, serif; }
+.entry .sitelist a { display: table; }
