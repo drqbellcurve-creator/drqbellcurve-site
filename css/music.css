@@ -64,6 +64,3 @@
 .mu-vol:focus-visible { outline: 1px dotted #fff; outline-offset: 1px; }
 .mu-vol-ic { position: absolute; right: 8px; top: 78px; width: 13px; height: 13px; color: #fff; opacity: .55; pointer-events: none; }
 .mu-vol-ic svg { width: 100%; height: 100%; display: block; }
-
-/* scrolled past the line: the square stays in view, as far from the top of the window as it is from the column */
-.mu-panel.mu-stuck { position: fixed; top: 12px; }
