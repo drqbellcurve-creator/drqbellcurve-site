@@ -705,6 +705,8 @@ function updateCombo(dt) {
 //   snags the string and ends it.
 var TRICK_COL = [COL.yellow, 'rgb(40, 214, 60)', 'rgb(242, 32, 15)'];   // the tricks' title colours
 var ESC_NAMES = { 2: 'DOUBLE!', 3: 'TRIPLE!', 4: 'QUADRUPLE!', 5: 'QUINTUPLE!' };
+// the second bar's levels, named for the multiplier they give the Eiffel Tower (same timing as the Jens levels)
+var EIFFEL_NAMES = { 3: 'DOUBLE!', 4: 'TRIPLE!', 5: 'QUADRUPLE!' };
 // practice: a page that sets window.ZIP_TRICK_ONLY to 'escolar' or 'buddha' (zip-lab/minigame.html, zip-lab/buddha.html)
 // plays only that mini game, again and again
 var PRACTICE = TK && (window.ZIP_TRICK_ONLY === 'escolar' || window.ZIP_TRICK_ONLY === 'buddha') ? window.ZIP_TRICK_ONLY : '';
@@ -792,7 +794,7 @@ function escStop() {
     // the second bar, in the Green Triangle mount
     c.wraps2 = w;
     c.go = w >= ESC.goEiffel ? 'eiffel' : 'stay';
-    floatText(w >= ESC.goEiffel ? ESC_NAMES[w] : w ? ESC_NAMES[w] + '  not enough' : 'TOO LOW', BAR.cx, BAR.y - 26);
+    floatText(w >= ESC.goEiffel ? EIFFEL_NAMES[w] : w ? 'NOT ENOUGH' : 'TOO LOW', BAR.cx, BAR.y - 26);
     if (c.go === 'eiffel') SFX.loop();
   }
 }
@@ -823,7 +825,7 @@ function escLand(last) {
   if (n === 2) {
     var m = ESC.eiffel[c.wraps2], more = p1 * (m - 1);
     total = p1 * m; s.score += more; floatText('+' + fmt(more), s.yo.x, s.yo.y - 30);
-    line = ESC_NAMES[c.wraps2] + '  +' + fmt(total) + '   ·   ' + escWorth(total); combo = m + 'x Combo';
+    line = EIFFEL_NAMES[c.wraps2] + '  +' + fmt(total) + '   ·   ' + escWorth(total); combo = m + 'x Combo';
   } else line = ESC_NAMES[c.wraps] + '  +' + fmt(p1) + '   ·   ' + escWorth(p1);
   if (extra && !PRACTICE) s.time += extra;
   SFX.land(); SFX.win(n === 2 ? c.wraps2 : c.wraps);
