@@ -768,10 +768,11 @@ function pop(text, line2, color, len, line3) { s.trick.ann = { text: text, pts: 
 // it swings slightly). The second needs quadruple or better for the Eiffel Tower; otherwise it stays in Green Triangle.
 // The first bar pays as the Jens trick of its level (when Green Triangle lands); the second, if it's a quadruple or
 // better, multiplies that (ESC.eiffel); the time is added once, from the better of the two.
-// goEiffel: the least level for the Eiffel Tower; eiffel: what it multiplies the Green Triangle's score by; bail: the yoyo's swing back into the trapeze
+// combo: the least first-bar level for the second bar; goEiffel: the least second-bar level for the Eiffel Tower;
+// eiffel: what it multiplies the Green Triangle's score by (2x triple, 3x quadruple, 4x quintuple); bail: the yoyo's swing back into the trapeze
 // when the second bar misses it (picture pixels from the Green Triangle mount out wide to the right and round, the
 // trapeze last) and its seconds
-var ESC = { goEiffel: 4, eiffel: { 4: 2, 5: 3 }, whooshGap: 0.55, whooshMin: 0.3, sway: 6, swayArm: 300, swayPeriod: 1.6,
+var ESC = { combo: 4, goEiffel: 3, eiffel: { 3: 2, 4: 3, 5: 4 }, whooshGap: 0.55, whooshMin: 0.3, sway: 6, swayArm: 300, swayPeriod: 1.6,
   bail: [[860, 900], [1010, 760], [1030, 590], [920, 470], [760, 520], [640, 680]], bailT: 1.1 };
 function escLevel(level) {
   var err = level < 0 ? 1 : 1 - level;
@@ -912,7 +913,7 @@ function updateEscolar(dt) {
     trickAt(TK.posAt(Math.min(c.tt, c.gB)), dt);
     if (c.tt >= c.gB) {
       c.tt = c.gB;
-      if (c.wraps >= ESC.goEiffel) {
+      if (c.wraps >= ESC.combo) {
         // in the Green Triangle mount: its name pops up, and the second bar for the Eiffel Tower
         var p1 = escPay1(); SFX.land(); SFX.win(c.wraps);
         pop(TK.TRICKS[1].name + '!', ESC_NAMES[c.wraps] + '  +' + fmt(p1) + '   ·   ' + escWorth(p1), TRICK_COL[1], 1e9, 'Combo multiplier');
