@@ -276,7 +276,8 @@ var ESCOLAR = { pts: JENS.pts, w: 48, h: 72, r: 29, crop: { x: 92, y: 24, w: 161
 var GOLD = { pts: 1000, r: 30, chance: 0.05, w: 62, h: 70, crop: { x: 44, y: 22, w: 461, h: 521 } };
 var TK = window.ZIP_TRICK || null;
 // lift: how far the zoomed-in view rises (none: he's the same size and in the same place as in the Jens combo)
-var TRICK = { lift: 0, grow: COMBO.grow, shrink: COMBO.shrink, result: 1.9 };
+// result: seconds the title stays up before he zooms back out (it stays on through the zoom out too, fading at its end)
+var TRICK = { lift: 0, grow: COMBO.grow, shrink: COMBO.shrink, result: 1.0 };
 // a point in the trick (in the character picture's pixels) -> the game, zoomed in and lifted as in the trick view
 function tkPt(p) { return { x: FEET.x + (PIC.x + p.x * PIC.s - FEET.x) * s.zoom, y: FEET.y + (PIC.y + p.y * PIC.s - FEET.y) * s.zoom - s.lift }; }
 
@@ -830,7 +831,7 @@ function escLand(last) {
   if (extra && !PRACTICE) s.time += extra;
   SFX.land(); SFX.win(n === 2 ? c.wraps2 : c.wraps);
   if (extra) line += '   ·   +' + extra + ' sec';
-  pop(TK.TRICKS[n].name + '!', line, TRICK_COL[n], TRICK.result, combo);   // the combo on its own line, in the trick's red
+  pop(TK.TRICKS[n].name + '!', line, TRICK_COL[n], TRICK.result + TRICK.shrink, combo);   // the combo on its own line, in the trick's red
   trickEnd('', '');
 }
 // the second bar missed quadruple: the yoyo pops out of the Green Triangle mount, swings out wide to the right and
@@ -856,7 +857,7 @@ function escBailLand() {
   var c = s.trick, extra = TRICK_TIME[Math.max(c.wraps, c.wraps2 || 0)] || 0;
   if (extra && !PRACTICE) s.time += extra;
   SFX.land();
-  trickEnd('SO CLOSE!', 'No multiplier', COL.yellow);
+  trickEnd('SO CLOSE!', 'No multiplier' + (extra ? '   ·   +' + extra + ' sec' : ''), COL.yellow);
 }
 // the slight swing in the Green Triangle mount (from high above it, starting from the middle)
 function escSwayAngle(rt) { return Math.sin(2 * Math.PI * rt / ESC.swayPeriod); }
@@ -1465,9 +1466,12 @@ function drawTrick() {
     if (a.sub) tText(a.sub, cx, HEAD.y3, HEAD.size2, a.color);
     g.globalAlpha = 1;
   }
-  if (c.title && c.phase === 'result') {
+  // the end's title: up through the result and the zoom out, fading over the zoom out's last part
+  if (c.title && (c.phase === 'result' || c.phase === 'shrink')) {
+    g.globalAlpha = c.phase === 'shrink' ? Math.max(0, Math.min(1, (TRICK.shrink - c.t) / 0.25)) : 1;
     tText(c.title, cx, HEAD.y, HEAD.size, c.tcol || RED);
     tText(c.sub, cx, HEAD.y2, HEAD.size2, '#ffffff');
+    g.globalAlpha = 1;
   }
 }
 // the yoyo picker on the start screen (once the Hitman is unlocked), in one row above his head: the red yoyo on the
