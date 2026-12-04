@@ -28,7 +28,7 @@
     if (!ours(u)) { location.href = u.href; return; }
     if (push) keepScroll();
     document.documentElement.classList.add('drq-going');
-    fetch(u.href, { credentials: 'same-origin' }).then(function (r) {
+    fetch(u.href, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
       if (!r.ok || !/html/.test(r.headers.get('Content-Type') || '')) throw new Error('not a page');
       return r.text();
     }).then(function (text) {
