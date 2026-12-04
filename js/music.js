@@ -21,7 +21,8 @@
   if (window.fetch) fetch(SONGS_URL, { cache: 'no-store' }).then(function (r) { return r.json(); })
     .then(function (j) { go(j && Array.isArray(j.songs) ? j.songs : []); }).catch(function () { go([]); });
   else go([]);
-  setTimeout(function () { go([]); }, 2500);
+  // (with no songs in the music folder, it waits longer for the uploaded ones)
+  setTimeout(function () { go([]); }, (window.DRQ_SONGS || []).length ? 2500 : 10000);
 
 function player(songs) {
   // st.src: which song (by its file, so adding or removing songs never moves it to another); st.i its place in the list
@@ -147,7 +148,21 @@ function player(songs) {
   function setRep() { repB.classList.toggle('on', st.rep); repB.setAttribute('aria-pressed', st.rep); repB.title = st.rep ? 'Repeat this song: on' : 'Repeat this song'; }
   repB.addEventListener('click', function () { st.rep = !st.rep; setRep(); save(); });
   setRep();
-  audio.addEventListener('error', function () { if (st.playing && songs.length > 1) setTimeout(next, 800); });
+  // a song that won't load: try it once more from the same place, then move on to another; after a few in a row
+  // fail, stop (instead of running through the songs without playing any) and say so
+  var fails = 0, retried = -1;
+  audio.addEventListener('playing', function () { fails = 0; retried = -1; });
+  audio.addEventListener('error', function () {
+    if (!st.playing) return;
+    if (retried !== st.i) { retried = st.i; var i = st.i, t = st.t; setTimeout(function () { if (st.i === i) { load(i, t); play(); } }, 1500); return; }
+    fails++;
+    if (fails >= Math.min(3, songs.length) || songs.length < 2) {
+      fails = 0; retried = -1; st.playing = false; save(); setPlayBtn(false); dj(false);
+      name.textContent = 'The songs won’t load right now. Try Play again in a bit';
+      return;
+    }
+    setTimeout(next, 800);
+  });
 
   // the seek bar: click (or drag) along it to jump; arrow keys go 5 seconds back or forward
   function seekTo(e) { var r = seek.getBoundingClientRect(); if (audio.duration) audio.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * audio.duration; }
