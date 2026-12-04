@@ -440,8 +440,8 @@ function stepAt(tt) { var i = STEPS.length - 1; while (i > 0 && starts[i] > tt) 
 // each trick: rate = how fast it plays (all quick); land = its points; mult = what it multiplies the run by
 var TRICKS = [
   { name: "BUDDHA'S REVENGE", a: 0, b: GSTART, land: 3000, mult: 1, rate: 2 },
-  { name: 'GREEN TRIANGLE', a: GSTART, b: ESTART, land: 3000, mult: 2, rate: 2.6 },
-  { name: 'EIFFEL TOWER', a: ESTART, b: EEND, land: 5000, mult: 3, rate: 2.6 }
+  { name: 'GREEN TRIANGLE', a: GSTART, b: ESTART, land: 3000, mult: 2, rate: 2.3 },
+  { name: 'EIFFEL TOWER', a: ESTART, b: EEND, land: 5000, mult: 3, rate: 2.3 }
 ];
 function posAt(tt) { var i = stepAt(tt); return STEPS[i].yo(Math.max(0, Math.min(1, (tt - starts[i]) / STEPS[i].dur))); }
 TRICKS.forEach(function (tr) {
