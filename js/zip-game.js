@@ -986,9 +986,11 @@ function bKey(k) {
   var q = tkPt(h.at); floatText((perfect ? 'PERFECT +' : 'GOOD +') + fmt(p), q.x, q.y - 20);
   SFX.loop();
 }
+// the end: a second on the clock for every round got past (reach round N, get N - 1 seconds)
 function bOver() {
-  var c = s.trick;
-  trickSnag('SNAGGED!', 'Round ' + c.round + '   ·   ' + fmt(c.pts) + ' points');
+  var c = s.trick, extra = c.round - 1;
+  if (extra > 0 && !PRACTICE) s.time += extra;
+  trickSnag('SNAGGED!', 'Round ' + c.round + '   ·   ' + fmt(c.pts) + ' points' + (extra > 0 ? '   ·   +' + extra + ' sec' : ''));
 }
 function updateBuddha(dt) {
   var c = s.trick, R = bRound(c.round);
