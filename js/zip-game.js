@@ -706,6 +706,10 @@ function updateCombo(dt) {
 //   snags the string and ends it.
 var TRICK_COL = [COL.yellow, 'rgb(40, 214, 60)', 'rgb(242, 32, 15)'];   // the tricks' title colours
 var ESC_NAMES = { 2: 'DOUBLE!', 3: 'TRIPLE!', 4: 'QUADRUPLE!', 5: 'QUINTUPLE!' };
+// the second bar's levels, named for the multiplier they give the Eiffel Tower (same timing as the Jens levels)
+var EIFFEL_NAMES = { 3: 'DOUBLE!', 4: 'TRIPLE!', 5: 'QUADRUPLE!' };
+// seconds Escolar adds to the clock, from his better bar's level (a quintuple is 5, where Jens's is 10)
+var ESC_TIME = { 2: 2, 3: 3, 4: 4, 5: 5 };
 // practice: a page that sets window.ZIP_TRICK_ONLY to 'escolar' or 'buddha' (zip-lab/minigame.html, zip-lab/buddha.html)
 // plays only that mini game, again and again
 var PRACTICE = TK && (window.ZIP_TRICK_ONLY === 'escolar' || window.ZIP_TRICK_ONLY === 'buddha') ? window.ZIP_TRICK_ONLY : '';
@@ -770,10 +774,10 @@ function pop(text, line2, color, len, line3) { s.trick.ann = { text: text, pts: 
 // The first bar pays as the Jens trick of its level (when Green Triangle lands); the second, if it's a quadruple or
 // better, multiplies that (ESC.eiffel); the time is added once, from the better of the two.
 // combo: the least first-bar level for the second bar; goEiffel: the least second-bar level for the Eiffel Tower;
-// eiffel: what it multiplies the Green Triangle's score by (the level: 3x triple, 4x quadruple, 5x quintuple); bail: the yoyo's swing back into the trapeze
+// eiffel: what it multiplies the Green Triangle's score by (2x triple, 3x quadruple, 4x quintuple); bail: the yoyo's swing back into the trapeze
 // when the second bar misses it (picture pixels from the Green Triangle mount out wide to the right and round, the
 // trapeze last) and its seconds
-var ESC = { combo: 4, goEiffel: 3, eiffel: { 3: 3, 4: 4, 5: 5 }, whooshGap: 0.45, sway: 6, swayArm: 300, swayPeriod: 1.6,
+var ESC = { combo: 4, goEiffel: 3, eiffel: { 3: 2, 4: 3, 5: 4 }, whooshGap: 0.45, sway: 6, swayArm: 300, swayPeriod: 1.6,
   bail: [[860, 900], [1010, 760], [1030, 590], [920, 470], [760, 520], [640, 680]], bailT: 1.1 };
 function escLevel(level) {
   var err = level < 0 ? 1 : 1 - level;
@@ -793,7 +797,7 @@ function escStop() {
     // the second bar, in the Green Triangle mount
     c.wraps2 = w;
     c.go = w >= ESC.goEiffel ? 'eiffel' : 'stay';
-    floatText(w >= ESC.goEiffel ? ESC_NAMES[w] : w ? 'NOT ENOUGH' : 'TOO LOW', BAR.cx, BAR.y - 26);
+    floatText(w >= ESC.goEiffel ? EIFFEL_NAMES[w] : w ? 'NOT ENOUGH' : 'TOO LOW', BAR.cx, BAR.y - 26);
     if (c.go === 'eiffel') SFX.loop();
   }
 }
@@ -819,12 +823,12 @@ function escWorth(bonus) { return 'Escolar worth ' + fmt(ESCOLAR.pts + bonus); }
 // the run ends: Green Triangle pays as the Jens trick of the first bar's level would; the Eiffel Tower multiplies that
 // (x2 for a quadruple on the second bar, x3 for a quintuple); the time comes once, from the better of the two bars
 function escLand(last) {
-  var c = s.trick, n = last === 'eiffel' ? 2 : 1, best = Math.max(c.wraps, c.wraps2 || 0), extra = TRICK_TIME[best] || 0;
+  var c = s.trick, n = last === 'eiffel' ? 2 : 1, best = Math.max(c.wraps, c.wraps2 || 0), extra = ESC_TIME[best] || 0;
   var p1 = escPay1(), total = p1, line, combo = '';
   if (n === 2) {
     var m = ESC.eiffel[c.wraps2], more = p1 * (m - 1);
     total = p1 * m; s.score += more; floatText('+' + fmt(more), s.yo.x, s.yo.y - 30);
-    line = ESC_NAMES[c.wraps2] + '  +' + fmt(total) + '   ·   ' + escWorth(total); combo = m + 'x Combo';
+    line = EIFFEL_NAMES[c.wraps2] + '  +' + fmt(total) + '   ·   ' + escWorth(total); combo = m + 'x Combo';
   } else line = ESC_NAMES[c.wraps] + '  +' + fmt(p1) + '   ·   ' + escWorth(p1);
   if (extra && !PRACTICE) s.time += extra;
   SFX.land(); SFX.win(n === 2 ? c.wraps2 : c.wraps);
@@ -852,7 +856,7 @@ function catmullAt(pts) {
   };
 }
 function escBailLand() {
-  var c = s.trick, extra = TRICK_TIME[Math.max(c.wraps, c.wraps2 || 0)] || 0;
+  var c = s.trick, extra = ESC_TIME[Math.max(c.wraps, c.wraps2 || 0)] || 0;
   if (extra && !PRACTICE) s.time += extra;
   SFX.land();
   trickEnd('SO CLOSE!', 'No multiplier' + (extra ? '   ·   +' + extra + ' sec' : ''), COL.yellow);
