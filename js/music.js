@@ -44,7 +44,10 @@ function player(songs) {
   var I_REP = svg('M3 7V6a2 2 0 0 1 2-2h6V2l3 3-3 3V6H5v1zM13 9v1a2 2 0 0 1-2 2H5v2l-3-3 3-3v2h6V9z');
   var I_VOL = svg('M2 6h3l4-3v10l-4-3H2zM11 5.5a3.5 3.5 0 0 1 0 5v-1.6a2 2 0 0 0 0-1.8z');
 
-  // the strip along the line: in the index header itself, or in the space above the entrance GIF
+  // the strip along the line: in the index header itself, or in the space above the entrance GIF (looked for again
+  // here, as the page may have been swapped while the song list was coming in)
+  var h2 = document.querySelector('main .index-head'), g2 = !h2 && document.querySelector('.entrance main .gif');
+  if (h2 || g2) { head = h2; gif = g2; }
   var host = head || gif.parentNode, bar = document.createElement('div');
   bar.className = 'mu-bar'; host.classList.add('mu-host'); host.appendChild(bar);
   function placeBar() { if (gif) { bar.style.top = '0'; bar.style.height = gif.offsetTop + 'px'; } }
@@ -75,6 +78,15 @@ function player(songs) {
     p.classList.toggle('mu-inside', host.getBoundingClientRect().right + 12 + p.offsetWidth + 8 > document.documentElement.clientWidth);
   }
   placeBox(); window.addEventListener('resize', placeBox);
+  // moving to another page without a reload (js/nav.js): the same player, still playing, moves into the new page's
+  // header (or above its welcome GIF)
+  window.DRQmusic = { reattach: function () {
+    head = document.querySelector('main .index-head'); gif = !head && document.querySelector('.entrance main .gif');
+    if (!head && !gif) { bar.remove(); return; }
+    host = head || gif.parentNode; host.classList.add('mu-host');
+    bar.style.top = ''; bar.style.height = '';
+    host.appendChild(bar); placeBox();
+  } };
 
   var $ = function (s) { return p.querySelector(s); };
   var img = $('.mu-dj img'), still = $('.mu-dj canvas'), name = $('.mu-name span'), seek = $('.mu-seek'), fill = $('.mu-seek i');

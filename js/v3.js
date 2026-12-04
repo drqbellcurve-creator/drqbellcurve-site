@@ -2,6 +2,8 @@
    the one line fills the width, and resized whenever the window changes. */
 (function () {
   'use strict';
+  // run again after a page swap (js/nav.js): just fit the new page's lines (the listeners are already in place)
+  if (window.DRQv3) { window.DRQv3(); return; }
   function fit() {
     // on phones the copyright line wraps to two readable lines instead (css), so only the other lines are fitted
     var els = document.querySelectorAll(window.innerWidth <= 760 ? '.fitline' : 'footer, .fitline');
@@ -110,4 +112,9 @@
   window.addEventListener('resize', later);
   window.addEventListener('load', later);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  // (the new page's pictures may still be coming in: fit again once they have)
+  window.DRQv3 = function () {
+    fit(); fitFoot(); fitSpecs(); later();
+    [].forEach.call(document.images, function (im) { if (!im.complete) im.addEventListener('load', function () { fitSpecs(); later(); }, { once: true }); });
+  };
 })();

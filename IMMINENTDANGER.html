@@ -32,8 +32,10 @@
   </main>
 </div>
 <script>/* a click anywhere on the background (not a link) switches back to the red entrance */
-document.addEventListener('click', function (e) { if (!e.target.closest('a, .mu-bar')) location.href = 'index.html'; });</script>
+/* (once only, and only while this page is showing: js/nav.js can swap pages without a reload) */
+if (!window.DRQgreen) { window.DRQgreen = 1; document.addEventListener('click', function (e) { if (!document.querySelector('.entrance.green') || e.target.closest('a, .mu-bar')) return; if (window.DRQgo) window.DRQgo('index.html'); else location.href = 'index.html'; }); }</script>
 <script src="js/playlist.js?v=57150"></script>
-<script src="js/music.js?v=18"></script>
+<script src="js/music.js?v=19"></script>
+<script src="js/nav.js?v=1"></script>
 </body>
 </html>
