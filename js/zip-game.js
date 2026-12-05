@@ -519,20 +519,25 @@ function recall() { if (s.yoState === 'out') s.yoState = 'back'; }
 
 /* ---------- targets ---------- */
 function progress() { return clamp(1 - s.time / ROUND, 0, 1); }
-function spawn() {
+function anySpecial() { return s.targets.some(function (x) { return !x.dead && (x.kind === 'jens' || x.kind === 'escolar' || x.kind === 'gold'); }); }
+// Jens, Escolar or the Hitman yoyo, coming in from one side and weaving across the top of the sky
+function special(kind) {
   var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
-  var special = s.targets.some(function (x) { return x.kind === 'jens' || x.kind === 'escolar' || x.kind === 'gold'; });
-  if (!special && TK && Math.random() < GOLD.chance) {
-    // the Hitman yoyo: rarest, weaving across the top of the sky a little slower than Jens
+  if (kind === 'gold')   // the Hitman yoyo: a little slower than Jens
     t = { kind: 'gold', r: GOLD.r, x: side < 0 ? -50 : W + 50, y0: rand(90, 260), vx: -side * rand(260, 340) * (1 + p * 0.3),
       vy: 0, amp: rand(25, 55), fr: rand(2.5, 4), ph: rand(0, 6) };
-    t.y = t.y0;
-  } else if (!special && Math.random() < JENS.chance) {
-    // Jens or Escolar (half each): rare, fast, weaving across the top of the sky
-    t = { kind: TK && Math.random() < 0.5 ? 'escolar' : 'jens', r: JENS.r, x: side < 0 ? -50 : W + 50, y0: rand(70, 250), vx: -side * rand(330, 430) * (1 + p * 0.3),
+  else
+    t = { kind: kind, r: JENS.r, x: side < 0 ? -50 : W + 50, y0: rand(70, 250), vx: -side * rand(330, 430) * (1 + p * 0.3),
       vy: 0, amp: rand(30, 70), fr: rand(3, 5), ph: rand(0, 6) };
-    t.y = t.y0;
-  } else if (Math.random() < 0.3) {
+  t.y = t.y0; t.age = 0; t.frame0 = Math.floor(rand(0, PRIM.frames));
+  s.targets.push(t);
+}
+function spawn() {
+  var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
+  var already = anySpecial();
+  if (!already && TK && Math.random() < GOLD.chance) { special('gold'); return; }   // the Hitman yoyo: rarest
+  if (!already && Math.random() < JENS.chance) { special(TK && Math.random() < 0.5 ? 'escolar' : 'jens'); return; }   // Jens or Escolar, half each
+  if (Math.random() < 0.3) {
     // primordial rising from below, beside him rather than through him
     var bx = rand(50, W - 50);
     if (bx > 390 && bx < 655) bx += bx < 522 ? -200 : 200;
@@ -570,6 +575,10 @@ function hit(t) {
   else if (m > 3) s.banner = { text: 'ZIP ×' + m + '!', t: 0 };
   burst(t);
   if (face || t.kind === 'gold') SFX.jens(); else SFX.pop(m);
+  // a TRIPLE ZIP (or more) of primordials brings out Jens, Escolar or the Hitman yoyo (one at random), if none is
+  // on the way already
+  if (m === 3 && t.kind === 'prim' && !s.combo && !s.trick && s.mode === 'play' && !anySpecial())
+    special(TK ? ['jens', 'escolar', 'gold'][Math.floor(Math.random() * 3)] : 'jens');
   if (s.combo || s.trick) return;
   if (t.kind === 'jens') startCombo();
   else if (t.kind === 'escolar') startTrick('escolar');
