@@ -355,10 +355,19 @@
     me.reset(1); them.reset(1);
     try { ws = new WebSocket(SERVER); } catch (e) { gone("Couldn't reach the game server"); return; }
     var mine = ws;
-    ws.onopen = function () { send({ t: 'join', name: myName, yoyo: mineHitman ? 'hitman' : 'red' }); pingT = setInterval(function () { send({ t: 'ping' }); }, 20000); };
+    // (cid: this browser's own id, so joining again from it replaces its old lobby place; a ping every 5 seconds,
+    // as the server takes out anyone silent for 20)
+    ws.onopen = function () { send({ t: 'join', name: myName, yoyo: mineHitman ? 'hitman' : 'red', cid: clientId() }); pingT = setInterval(function () { send({ t: 'ping' }); }, 5000); };
     ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (ws === mine) onNet(m); };
     ws.onclose = function () { if (ws === mine) gone(M.mode === 'connecting' ? "Couldn't reach the game server" : 'The connection was lost'); };
   }
+  // this browser's id (made once, kept)
+  function clientId() {
+    try { var id = localStorage.getItem('b1v1Id'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('b1v1Id', id); } return id; }
+    catch (e) { return ''; }
+  }
+  // leaving the page: out of the lobby or the match straight away (so no one is left waiting for this page)
+  window.addEventListener('pagehide', function () { if (ws) leave(); });
   // out of the lobby or the match (telling the server), back to the title or a message
   function leave() {
     clearInterval(pingT);
