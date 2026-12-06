@@ -557,3 +557,5 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 .zipann .zipimg .zy { display: none; }
 .zipann .zipimg:hover .zr, .zipann .zipimg:focus-visible .zr { display: none; }
 .zipann .zipimg:hover .zy, .zipann .zipimg:focus-visible .zy { display: block; }
+/* ...and ZIP's hover highlight there is yellow (it was blue); Buddha 1v1 keeps the blue one */
+.zipann:not(.b1v1ann) .zipimg:hover, .zipann:not(.b1v1ann) .zipimg:focus-visible { background: var(--sticker); }
