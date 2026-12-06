@@ -14,6 +14,16 @@
   document.head.appendChild(st);
   // put the "!" on (or take it off) the menu's link on the page as it is now
   function mark() {
+    // Home's announcement line: "! NAME is waiting to 1v1 !" (a link to the game), only while someone is waiting
+    [].forEach.call(document.querySelectorAll('.b1v1wait'), function (p) {
+      var a = p.querySelector('a');
+      p.hidden = !waiting;
+      if (!waiting || !a) return;
+      a.textContent = '';
+      var b1 = document.createElement('span'); b1.className = 'bang'; a.appendChild(b1);
+      a.appendChild(document.createTextNode((name || 'Someone') + ' is waiting to 1v1'));
+      var b2 = document.createElement('span'); b2.className = 'bang'; a.appendChild(b2);
+    });
     // (the link with the logo: on the 1v1 page itself it points back to the Vault, so it's found by its picture)
     [].forEach.call(document.querySelectorAll('.side nav img.zy[src*="buddha1v1index"], .b1v1ann img[src*="buddha1v1index"]'), function (img) {
       var a = img.parentNode;
