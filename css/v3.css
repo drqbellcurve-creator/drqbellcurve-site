@@ -150,6 +150,11 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 
 /* the ZIP logo stands in for its name in the directory, the size of the text */
 .navzip { height: 1.21em; width: auto; vertical-align: -0.12em; display: inline-block; }
+/* the Buddha 1v1 logo: a fifth bigger than ZIP's */
+.navzip.b1v1nav { height: 1.45em; }
+/* the small red "BETA" sticker, tilted, just before the Buddha 1v1 logo (like the red "!" js/lobby.js adds) */
+.side nav a:has(.b1v1beta) { position: relative; }
+.b1v1beta { position: absolute; left: -24px; top: -3px; transform: rotate(-24deg); background: rgb(242, 32, 15); color: #fff; font: bold 9px/1 Georgia, serif; letter-spacing: .04em; padding: 2px 3px 1px; border-radius: 3px; box-shadow: 0 0 0 1.5px rgb(0, 10, 168); pointer-events: none; text-decoration: none; }
 
 /* the home page, like the original: headings above white boxes of black text, About all down the left */
 .outside { margin: 4px 0 6px; color: var(--white); font: italic normal 22px Georgia, serif; }

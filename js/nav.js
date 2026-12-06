@@ -9,9 +9,9 @@
   if (!desk || !window.fetch || !window.DOMParser || !history.pushState || window.DRQgo) return;
   // pages that always load normally: the ZIP game and the article form keep their own state; the phone welcome page
   // is a different site layout
-  var HARD = ['zip.html', 'submit.html', 'welcome_dear_friend.html'];
+  var HARD = ['zip.html', 'submit.html', 'buddha1v1.html', 'welcome_dear_friend.html'];
   // scripts that stay running from page to page (the player and this) and aren't run again
-  var KEEP = /(^|\/)js\/(playlist|music|nav)\.js(\?|$)/;
+  var KEEP = /(^|\/)js\/(playlist|music|nav|lobby)\.js(\?|$)/;
   var busy = 0, added = [];
 
   function file(u) { return (u.pathname.split('/').pop() || 'index.html').toLowerCase(); }
@@ -79,6 +79,8 @@
     added.forEach(function (s) { s.remove(); }); added = [];
     // the player moves into the new page's header
     if (window.DRQmusic) window.DRQmusic.reattach();
+    // the red "!" on the Buddha 1v1 logo, if someone is waiting (js/lobby.js)
+    if (window.DRQlobby) window.DRQlobby.mark();
   }
 
   // the new page's scripts, in order (not the ones that stay running): each waits for the one before, as on a load

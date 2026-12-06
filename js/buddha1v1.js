@@ -1,0 +1,712 @@
+/* Buddha's Revenge 1v1: two Buddha's Revenge games side by side, best of 5. Its own game, apart from ZIP (it only
+   borrows the trick's paths from js/zip-trick.js, and copies Buddha's Revenge's rules from js/zip-game.js, so ZIP
+   is never changed by it).
+   Each game, both players get exactly the same discs (the same random seed) and play at the same time until they
+   snag. The higher round wins the game (the points if it's the same round); the first to 3 wins the match. As soon
+   as the one still going has passed the one who snagged, that game is theirs.
+   A board's presses are judged on its own: the player's from the keyboard; the other board's are given to it as
+   (trick time, arrow) pairs, from the computer player here, and later from the other player over the network.
+   Needs: <canvas id="b1v1"> and js/zip-trick.js loaded first. */
+(function () {
+  'use strict';
+  var TK = window.ZIP_TRICK, cv = document.getElementById('b1v1');
+  if (!TK || !cv || !cv.getContext) return;
+
+  /* ---------- the world (as in ZIP: the same picture, sizes and trick view) ---------- */
+  var W = 1045, H = 640, PIX = 2 / 1.2;
+  var COL = { blue: 'rgb(0, 10, 168)', yellow: 'rgb(255, 229, 41)', string: 'rgb(228, 228, 222)', red: 'rgb(242, 32, 15)' };
+  var FONT = 'Georgia, serif';
+  var PIC = { x: 402, y: 320, s: 4 / 15, w: 896, h: 1200 };
+  var SPRITE = { w: 178, h: 194 };
+  var KNOT = { x: PIC.x + 240 * PIC.s, y: PIC.y + 641 * PIC.s };
+  var ZOOM = 1.5;
+  var FEET = { x: PIC.x + PIC.w * PIC.s / 2, y: PIC.y + PIC.h * PIC.s };
+  function zoomPt(p, k) { return { x: FEET.x + (p.x - FEET.x) * k, y: FEET.y + (p.y - FEET.y) * k }; }
+  function tkPt(p) { return { x: FEET.x + (PIC.x + p.x * PIC.s - FEET.x) * ZOOM, y: FEET.y + (PIC.y + p.y * PIC.s - FEET.y) * ZOOM }; }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  // the trick's times: the breakaway into the 1.5 mount, and the end of a lap (back in 1.5)
+  var TK_M15 = 0;
+  for (var j = 0; j < TK.STEPS.length; j++) if (TK.STEPS[j].name.indexOf('1.5 mount') === 0) { TK_M15 = TK.starts[j]; break; }
+  var LAP_END = TK.TRICKS[0].end;
+
+  /* ---------- Buddha's Revenge's rules (as in ZIP) ---------- */
+  function bRound(n) {
+    var k = n - 1;
+    var R = { rate: Math.min(1.2 + 0.15 * k, 2.6), discs: Math.min(4 + n, 7), good: Math.max(0.09, 0.17 - 0.008 * k),
+      lead: Math.max(0.6, 0.9 - 0.03 * k), perfect: 100 * n, ok: 50 * n, bonus: 500 * n };
+    if (n === 1) { R.rate = 1.1; R.discs = 4; R.good = 0.22; R.lead = 1.0; }
+    return R;
+  }
+  var BR = { early: 0.4, perfect: 0.5, gap: 0.38, disc: 24, ring: 64 };
+  var DISC_APART = (2 * BR.disc + 10) / (PIC.s * ZOOM);
+  function headingKey(t) {
+    var a = TK.posAt(t - 0.03), b = TK.posAt(t + 0.03), dx = b.x - a.x, dy = b.y - a.y;
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+  }
+  // a seeded random number maker, so both boards get exactly the same discs
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  function bHits(rand, n, before, nb) {
+    var R = bRound(n), t0 = TK_M15 + 0.6, t1 = LAP_END - 0.35, gap = BR.gap * R.rate, count = R.discs;
+    function spread(k) {
+      var slack = t1 - t0 - (k - 1) * gap, u = [];
+      for (var i = 0; i < k; i++) u.push(rand() * slack);
+      u.sort(function (a, b) { return a - b; });
+      return u.map(function (v, i) { var t = t0 + v + i * gap; return { t: t, at: TK.posAt(t) }; });
+    }
+    function apart(hs) {
+      for (var i = 0; i < hs.length; i++) for (var j = i + 1; j < hs.length; j++)
+        if (Math.hypot(hs[i].at.x - hs[j].at.x, hs[i].at.y - hs[j].at.y) < DISC_APART) return false;
+      if (before) for (var p = 0; p < before.length; p++) {
+        if ((LAP_END - before[p].t) / bRound(nb).rate > 2) continue;
+        for (var q = 0; q < hs.length; q++) if ((hs[q].t - TK_M15) / R.rate <= 2 && Math.hypot(before[p].at.x - hs[q].at.x, before[p].at.y - hs[q].at.y) < DISC_APART) return false;
+      }
+      return true;
+    }
+    while (count > 1 && t1 - t0 - (count - 1) * gap < 0) count--;
+    var hs = null;
+    for (var k = count; k >= 1 && !hs; k--) for (var tries = 0; tries < 300; tries++) { var h = spread(k); if (apart(h)) { hs = h; break; } }
+    return hs.map(function (h) { h.key = headingKey(h.t); return h; });
+  }
+
+  /* ---------- a board: one player's Buddha's Revenge ----------
+     Unlike ZIP's (which starts with the breakaway, swinging out wide), every game starts with the yoyo hanging in the
+     1.5 mount, and every round, the first too, loops from there: so a board only needs the loop's narrower space. */
+  // phase: 'wait' (held, before the start), 'run', 'snag' (the yoyo dropping), 'done'
+  function Board(name, local) {
+    this.name = name; this.local = local; this.wins = 0;
+    this.buf = document.createElement('canvas'); this.buf.width = Math.ceil(W / PIX); this.buf.height = Math.ceil(H / PIX);
+    this.g = this.buf.getContext('2d');
+    this.queue = [];   // presses to make at trick times: [{ tt, key }] (the computer player, or the other player)
+  }
+  Board.prototype.reset = function (seed) {
+    this.rand = rng(seed);
+    this.phase = 'wait'; this.round = 1; this.tt = TK_M15; this.pts = 0; this.t = 0;
+    this.hits = bHits(this.rand, 1); this.hit = 0; this.next = bHits(this.rand, 2, this.hits, 1);
+    this.yo = tkPt(TK.posAt(TK_M15)); this.trail = []; this.texts = []; this.ann = null; this.dropped = false; this.landT = 0;
+    this.title = ''; this.sub = ''; this.queue = []; this.ev = [];
+  };
+  Board.prototype.go = function () { this.phase = 'run'; if (this.local) SFX.loop(); };
+  Board.prototype.float = function (text) { this.texts.push({ text: text, x: this.yo.x, y: this.yo.y - 30, t: 0 }); };
+  // an arrow pressed now, or (the other player's, passed on over the network) at the trick time it was pressed there
+  Board.prototype.press = function (k, at) {
+    if (this.phase !== 'run') return;
+    var tt = typeof at === 'number' ? at : this.tt;
+    var R = bRound(this.round), h = this.hits[this.hit], fail = '';
+    if (h) {
+      var d = (h.t - tt) / R.rate;
+      if (d > R.good) { if (d <= BR.early) fail = 'TOO EARLY'; }
+      else if (k !== h.key) fail = 'WRONG WAY';
+      else {
+        var perfect = Math.abs(d) <= R.good * BR.perfect, p = perfect ? R.perfect : R.ok;
+        this.pts += p; this.hit++;
+        var q = tkPt(h.at); this.texts.push({ text: (perfect ? 'PERFECT +' : 'GOOD +') + fmt(p), x: q.x, y: q.y - 20, t: 0 });
+        if (this.local) SFX.loop();
+      }
+    }
+    // (passed on before a snag it causes, so the other side sees the press, then the snag)
+    if (this.onPress) this.onPress(tt, k);
+    if (fail) this.over(fail);
+  };
+  Board.prototype.over = function (why) {
+    if (this.phase !== 'run') return;
+    if (why) this.float(why);
+    this.why = why || '';
+    this.phase = 'snag'; this.t = 0; this.from = { x: this.yo.x, y: this.yo.y }; this.ann = null; this.dropped = true;
+    this.title = 'SNAGGED!'; this.sub = 'Round ' + this.round + '  ·  ' + fmt(this.pts);
+    if (this.local) SFX.nothing(); else SFX.thud();
+    if (this.onSnag) this.onSnag();
+  };
+  Board.prototype.update = function (dt) {
+    this.t += dt;
+    var i;
+    for (i = this.texts.length - 1; i >= 0; i--) { this.texts[i].t += dt; if (this.texts[i].t > 0.9) this.texts.splice(i, 1); }
+    if (this.ann) this.ann.t += dt;
+    if (this.phase === 'run') {
+      var R = bRound(this.round);
+      // the other player's board waits for their messages (it never decides a miss itself); it runs a moment behind
+      // them (DELAY), so their presses are usually in before it gets there
+      if (this.remote && this.queue.length === 0 && this.hits[this.hit] && this.tt + dt * R.rate > this.hits[this.hit].t + R.good * R.rate * 0.9) return this.hold();
+      this.tt += dt * R.rate;
+      while (this.queue.length && this.queue[0].tt <= this.tt && this.phase === 'run') {
+        var e = this.queue.shift();
+        if (e.snag) this.over(e.why || 'SNAGGED'); else this.press(e.key, this.remote ? e.tt : undefined);
+      }
+      if (this.phase !== 'run') return;
+      this.yo = tkPt(TK.posAt(Math.min(this.tt, LAP_END)));
+      var h = this.hits[this.hit];
+      if (!this.remote && h && (this.tt - h.t) / R.rate > R.good) { this.over('MISS'); return; }
+      if (this.tt >= LAP_END) {
+        this.pts += R.bonus; this.round++;
+        this.ann = { text: 'ROUND ' + this.round, sub: '+' + fmt(R.bonus), t: 0, len: 1.2 };
+        if (this.local) { SFX.land(); SFX.win(Math.min(5, this.round)); }
+        this.tt = TK_M15 + (this.tt - LAP_END); this.hits = this.next; this.hit = 0;
+        this.next = bHits(this.rand, this.round + 1, this.hits, this.round);
+        if (this.onRound) this.onRound();
+      }
+    } else if (this.phase === 'snag') {
+      var fy = this.from.y + 1400 * this.t * this.t, land = H - 34;
+      this.yo = { x: this.from.x + 60 * Math.min(this.t, this.landT || 9), y: Math.min(fy, land) };
+      if (fy >= land && !this.landT) { this.landT = this.t; if (this.local) SFX.land(); }
+      if (this.t >= 0.9) this.phase = 'done';
+    }
+    if (this.phase === 'run' || this.phase === 'snag') { this.trail.push({ x: this.yo.x, y: this.yo.y }); if (this.trail.length > 6) this.trail.shift(); }
+  };
+  // the other player's board, waiting on a disc for word of their press (or that they missed it): it stays put
+  Board.prototype.hold = function () { this.held = true; };
+  // the score to compare: the round, then the points
+  Board.prototype.mark = function () { return this.round * 1e7 + this.pts; };
+
+  /* ---------- the computer player ---------- */
+  // it plans each disc's press as the disc comes up: a little off the moment the ring closes (more so each round),
+  // and now and then the wrong arrow
+  function botPlan(b) {
+    if (b.phase !== 'run') return;
+    var R = bRound(b.round);
+    b.hits.forEach(function (h) {
+      if (h.planned) return; h.planned = true;
+      var sd = 0.035 + 0.011 * b.round, err = (b.rand2() + b.rand2() + b.rand2() - 1.5) * sd * 2;
+      var key = b.rand2() < 0.004 * b.round ? ['left', 'right', 'up', 'down'][Math.floor(b.rand2() * 4)] : h.key;
+      b.queue.push({ tt: h.t + err * R.rate, key: key });
+    });
+    b.queue.sort(function (a, c) { return a.tt - c.tt; });
+  }
+
+  /* ---------- sound (as in ZIP, made on the fly) ---------- */
+  var SFX = (function () {
+    var a = null, master = null, muted = false, noiseBuf = null;
+    try { muted = window.localStorage.getItem('zipMuted') === '1'; } catch (e) {}
+    function ctx() {
+      if (!a) { var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; a = new A(); master = a.createGain(); master.gain.value = 0.22; master.connect(a.destination); }
+      if (a.state === 'suspended') a.resume();
+      return a;
+    }
+    function tone(freq, dur, o) {
+      o = o || {}; var c = ctx(); if (!c || muted) return;
+      var t0 = c.currentTime + (o.delay || 0), osc = c.createOscillator(), gn = c.createGain();
+      osc.type = o.type || 'square'; osc.frequency.setValueAtTime(freq, t0);
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
+      gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(o.vol || 0.4, t0 + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gn); gn.connect(master); osc.start(t0); osc.stop(t0 + dur + 0.03);
+    }
+    function whoosh(dur, from, to, vol) {
+      var c = ctx(); if (!c || muted) return;
+      if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      var t0 = c.currentTime, src = c.createBufferSource(), f = c.createBiquadFilter(), gn = c.createGain();
+      src.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 2.5;
+      f.frequency.setValueAtTime(from, t0); f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+      gn.gain.setValueAtTime(0.0001, t0); gn.gain.exponentialRampToValueAtTime(vol || 0.5, t0 + dur * 0.3); gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(f); f.connect(gn); gn.connect(master); src.start(t0); src.stop(t0 + dur + 0.03);
+    }
+    function notes(list, step, o) { for (var i = 0; i < list.length; i++) tone(list[i], o.dur || 0.12, { type: o.type, vol: o.vol, delay: i * step }); }
+    return {
+      wake: ctx,
+      isMuted: function () { return muted; },
+      toggle: function () { muted = !muted; try { window.localStorage.setItem('zipMuted', muted ? '1' : '0'); } catch (e) {} },
+      loop: function () { whoosh(0.3, 500, 2600, 0.45); },
+      land: function () { tone(190, 0.14, { type: 'sine', to: 70, vol: 0.6 }); tone(900, 0.04, { type: 'square', vol: 0.15 }); },
+      thud: function () { tone(150, 0.12, { type: 'sine', to: 60, vol: 0.35 }); },
+      win: function (n) { var sc = [523, 659, 784, 1047, 1319, 1568], l = sc.slice(0, n + 1); notes(l, 0.09, { type: 'square', vol: 0.22, dur: 0.16 }); tone(l[l.length - 1], 0.45, { type: 'triangle', vol: 0.35, delay: l.length * 0.09 }); },
+      nothing: function () { tone(330, 0.28, { type: 'sawtooth', to: 250, vol: 0.18 }); tone(250, 0.45, { type: 'sawtooth', to: 150, vol: 0.18, delay: 0.3 }); },
+      tick: function () { tone(1000, 0.05, { type: 'square', vol: 0.2 }); },
+      go: function () { tone(1500, 0.18, { type: 'square', vol: 0.25 }); },
+      start: function () { notes([440, 660, 880], 0.07, { type: 'square', vol: 0.25, dur: 0.1 }); },
+      end: function () { tone(392, 0.2, { type: 'square', vol: 0.25 }); tone(330, 0.2, { type: 'square', vol: 0.25, delay: 0.22 }); tone(262, 0.5, { type: 'square', vol: 0.25, delay: 0.44 }); }
+    };
+  })();
+
+  /* ---------- pictures ---------- */
+  function loadImg(src) { var i = new Image(); i.src = src; return i; }
+  function ready(i) { return i.complete && i.naturalWidth > 0; }
+  var pic = loadImg('assets/zip-character-cutout.png'), yellowPic = loadImg('assets/buddha-yellow-cutout.png'), titleImg = loadImg('assets/buddhasrevenge1v1.png'),
+    redYoyo = loadImg('assets/zip-yoyo.png'), yellowYoyo = loadImg('assets/zip-yoyo-yellow.png'), hitmanYoyo = loadImg('assets/hitman.png');
+  // the player's own yoyo: the Hitman if they've unlocked it in ZIP and chosen it there
+  var mineHitman = (function () { try { return localStorage.getItem('zipHitman') === '1' && localStorage.getItem('zipYoyo') === 'hitman'; } catch (e) { return false; } })();
+
+  /* ---------- drawing a board (into its own chunky buffer, in ZIP's world coordinates) ---------- */
+  var ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
+  var HEAD = { y: 175, size: 54, y2: 214, size2: 28 };
+  function drawBoard(b) {
+    var g = b.g;
+    function text(t, x, y, size, color, edge) {
+      g.font = 'bold ' + size + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      if (edge) { g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = COL.blue; g.strokeText(t, x, y); }
+      g.fillStyle = color || COL.yellow; g.fillText(t, x, y);
+    }
+    function circle(x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); }
+    function line(a, c) { g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(c.x, c.y); g.stroke(); }
+    g.setTransform(1 / PIX, 0, 0, 1 / PIX, 0, 0); g.imageSmoothingEnabled = true;
+    g.fillStyle = COL.blue; g.fillRect(0, 0, W, H);
+    // him: in red on this player's board, in yellow on the other's
+    var who = b.local ? pic : yellowPic;
+    if (!ready(who)) who = pic;
+    if (ready(who)) { var tl = zoomPt({ x: PIC.x, y: PIC.y }, ZOOM); g.drawImage(who, tl.x, tl.y, PIC.w * PIC.s * ZOOM, PIC.h * PIC.s * ZOOM); }
+    // the discs: this round's still to come, then the next round's, each once it's within its lead; the very next solid
+    // with its ring closing
+    if (b.phase === 'run') {
+      var R = bRound(b.round), Rn = bRound(b.round + 1), toEnd = (LAP_END - b.tt) / R.rate, list = [], k;
+      for (k = b.hit; k < b.hits.length; k++) list.push({ h: b.hits[k], left: (b.hits[k].t - b.tt) / R.rate, lead: R.lead });
+      b.next.forEach(function (h) { list.push({ h: h, left: toEnd + (h.t - TK_M15) / Rn.rate, lead: Rn.lead }); });
+      for (k = 0; k < list.length; k++) {
+        var d = list[k]; if (d.left > d.lead) break;
+        var q = tkPt(d.h.at), now = k === 0;
+        g.globalAlpha = now ? 1 : 0.4;
+        g.fillStyle = COL.red; circle(q.x, q.y, BR.disc); g.fill();
+        text(ARROWS[d.h.key], q.x, q.y + 11, 30, '#ffffff');
+        if (now) { g.lineWidth = 4; g.strokeStyle = COL.red; circle(q.x, q.y, BR.disc + BR.ring * Math.max(0, d.left) / d.lead); g.stroke(); }
+        g.globalAlpha = 1;
+      }
+    }
+    // the strings: tight and straight between his hands and the yoyo (as js/zip-trick.js sets them out); one string
+    // from the knot once it has snagged
+    g.strokeStyle = COL.string; g.lineWidth = 2 * ZOOM; g.lineJoin = 'round'; g.lineCap = 'round';
+    var kn = zoomPt(KNOT, ZOOM);
+    if (b.dropped) line(kn, b.yo);
+    else {
+      var tt = Math.min(b.tt, LAP_END), si = TK.stepAt(tt), st = TK.STEPS[si], u = clamp((tt - TK.starts[si]) / st.dur, 0, 1), Y = TK.posAt(tt);
+      st.str(u, Y).forEach(function (L) { g.beginPath(); L.forEach(function (p, j) { var q = tkPt(p); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.stroke(); });
+    }
+    // the yoyo, with its trail
+    // the yoyo: the Hitman if that player chose it (in ZIP); otherwise red for this player, yellow for the other
+    var img = b.hitman && ready(hitmanYoyo) ? hitmanYoyo : !b.local && ready(yellowYoyo) ? yellowYoyo : redYoyo;
+    if (ready(img)) {
+      var w = SPRITE.w * PIC.s * ZOOM, h = SPRITE.h * PIC.s * ZOOM;
+      if (img === hitmanYoyo) { var kk = Math.min(w / img.naturalWidth, h / img.naturalHeight) * 1.05; w = img.naturalWidth * kk; h = img.naturalHeight * kk; }
+      for (var i = 0; i < b.trail.length; i++) { g.globalAlpha = 0.08 + 0.3 * (i / b.trail.length); g.drawImage(img, b.trail[i].x - w / 2, b.trail[i].y - h / 2, w, h); }
+      g.globalAlpha = 1;
+      g.save(); g.translate(b.yo.x, b.yo.y); if (b.phase === 'run') g.rotate(Math.sin(Date.now() / 22) * 0.12); g.drawImage(img, -w / 2, -h / 2, w, h); g.restore();
+    }
+    // floating words (PERFECT, MISS ...)
+    b.texts.forEach(function (f) { g.globalAlpha = Math.max(0, 1 - f.t / 0.9); text(f.text, f.x, f.y - 24 - f.t * 50, 28, COL.yellow, true); });
+    g.globalAlpha = 1;
+    // a new round, popping up
+    if (b.ann && b.ann.t < b.ann.len) {
+      var a = b.ann, pop = Math.min(1, a.t / 0.12);
+      g.globalAlpha = a.t > a.len - 0.3 ? Math.max(0, (a.len - a.t) / 0.3) : 1;
+      text(a.text, FEET.x, HEAD.y, Math.round(HEAD.size * (0.6 + 0.4 * pop)), COL.yellow, true);
+      text(a.sub, FEET.x, HEAD.y2, HEAD.size2, '#ffffff', true);
+      g.globalAlpha = 1;
+    }
+    if (b.phase === 'done' || b.phase === 'snag') { text(b.title, FEET.x, HEAD.y, HEAD.size, COL.red, true); text(b.sub, FEET.x, HEAD.y2, HEAD.size2, '#ffffff', true); }
+  }
+
+  /* ---------- the whole window: a strip along the top, the two boards under it ---------- */
+  // each board shows only the part of the world in use: the yoyo's whole path (with room for a disc) and him (his
+  // picture's visible part: x 92-836, y 32-1166 of its 896 x 1200), side by side, at SC of ZIP's size
+  var CROP = (function () {
+    var x0 = 1e9, x1 = -1e9, y0 = 1e9;
+    for (var t = TK_M15; t <= LAP_END; t += 0.02) { var p = tkPt(TK.posAt(t)); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); }
+    var a = tkPt({ x: 92, y: 32 }), b = tkPt({ x: 836, y: 1166 });
+    x0 = Math.max(0, Math.min(x0 - BR.disc - 8, a.x - 8)); x1 = Math.min(W, Math.max(x1 + BR.disc + 8, b.x + 8));
+    var top = Math.max(0, Math.min(y0 - BR.disc - 8, a.y - 8, HEAD.y - HEAD.size - 6));
+    return { x: x0, y: top, w: x1 - x0, h: H - top };
+  })();
+  var TOP = 84, GAP = 6, SC = 0.8, PW = Math.round(CROP.w * SC), PH = Math.round(CROP.h * SC), CW = 2 * PW + GAP, CH = TOP + PH;
+  cv.width = CW; cv.height = CH;
+  var ctx = cv.getContext('2d');
+  var me = new Board('YOU', true), them = new Board('OPPONENT', false);
+  them.rand2 = Math.random;
+
+  /* ---------- the match ----------
+     Against the computer (M.online false) the page runs it all. Online, the server (buddha-1v1, see its src/index.js)
+     pairs the players, starts each game with the seed for both, passes on each player's presses, and says who won.
+     modes: 'title'; online: 'connecting', 'lobby' (waiting for someone), 'matched' (paired, game 1 coming);
+     'count' (3, 2, 1), 'play', 'between' (a game's result), 'over' (the match's); online again: 'again' (asked for
+     another match, waiting on them); 'gone' (a message: the other player left, the connection was lost ...) */
+  var M = { mode: 'title', t: 0, game: 0, msg: '', msg2: '', winner: null, online: false, note: '', overNext: false };
+  var SERVER = window.B1V1_SERVER || 'wss://buddha-1v1.tyler-vno.workers.dev/ws';
+  // who's waiting in the lobby (for the title screen): asked of the server every few seconds while on the title
+  var lobby = { name: '' }, STATUS = SERVER.replace(/^ws/, 'http').replace(/\/ws$/, '/status');
+  function askLobby() {
+    if ((M.mode === 'title' || M.mode === 'name') && !document.hidden && window.fetch)
+      fetch(STATUS, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { lobby.name = j && j.waiting ? String(j.name || 'Someone') : ''; }).catch(function () {});
+  }
+  setTimeout(askLobby, 300); setInterval(askLobby, 5000);
+  var DELAY = 0.35;   // seconds the other player's board runs behind them, so their presses are in before it gets there
+  // the name the other player sees: the one saved in ZIP's leaderboard, if any
+  var myName = (function () { try { var n = (localStorage.getItem('zipName') || '').trim(); return /^[A-Za-z0-9 ._!?-]{1,12}$/.test(n) ? n : ''; } catch (e) { return ''; } })() || 'PLAYER';
+  me.hitman = mineHitman;
+
+  function newMatch() { M.online = false; them.name = 'COMPUTER'; them.hitman = false; me.wins = 0; them.wins = 0; M.game = 0; nextGame(); SFX.start(); }
+  function nextGame() { startGame(M.game + 1, Math.floor(Math.random() * 4294967296)); }
+  function startGame(n, seed) {
+    M.game = n; me.reset(seed); them.reset(seed); them.remote = M.online; them.goT = 0;
+    M.mode = 'count'; M.t = 0; M.lastTick = 4;
+  }
+  // a game's result: the one still going stops where they are (they've won it)
+  // (lapper: the match winner's board, which plays on: the victory lap)
+  function showResult(w, lapper) {
+    [me, them].forEach(function (b) { if (b !== lapper && (b.phase === 'run' || b.goT > 0)) { b.phase = 'done'; b.goT = 0; b.title = 'WINS!'; b.sub = 'Round ' + b.round + '  ·  ' + fmt(b.pts); } });
+    if (w === 'draw') { M.msg = 'A DRAW!'; M.msg2 = 'This game is played again'; }
+    else { M.msg = (w === me ? 'YOU WIN' : (M.online ? them.name : 'COMPUTER') + ' WINS') + ' GAME ' + M.game; M.msg2 = ''; if (w === me) SFX.win(3); }
+    M.mode = 'between'; M.t = 0;
+  }
+
+  /* -- online -- */
+  var ws = null, pingT = null;
+  function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+  function goOnline() {
+    M.online = true; M.mode = 'connecting'; M.t = 0; me.wins = 0; them.wins = 0; M.game = 0; them.name = '...'; them.hitman = false;
+    me.name = myName; M.lapRes = null; M.lapper = null;
+    me.reset(1); them.reset(1);
+    try { ws = new WebSocket(SERVER); } catch (e) { gone("Couldn't reach the game server"); return; }
+    var mine = ws;
+    ws.onopen = function () { send({ t: 'join', name: myName, yoyo: mineHitman ? 'hitman' : 'red' }); pingT = setInterval(function () { send({ t: 'ping' }); }, 20000); };
+    ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (ws === mine) onNet(m); };
+    ws.onclose = function () { if (ws === mine) gone(M.mode === 'connecting' ? "Couldn't reach the game server" : 'The connection was lost'); };
+  }
+  // out of the lobby or the match (telling the server), back to the title or a message
+  function leave() {
+    clearInterval(pingT);
+    if (ws) { var w = ws; ws = null; try { w.send(JSON.stringify({ t: 'leave' })); } catch (e) {} try { w.close(); } catch (e) {} }
+  }
+  function gone(note) { leave(); M.online = false; M.mode = note ? 'gone' : 'title'; M.note = note || ''; M.t = 0; }
+  function onNet(m) {
+    if (m.t === 'lobby') { M.mode = 'lobby'; M.t = 0; }
+    else if (m.t === 'badname') { leave(); M.online = false; M.mode = 'name'; M.t = 0; M.nameErr = 2; }
+    else if (m.t === 'match') {
+      them.name = String(m.opp && m.opp.name || 'PLAYER').slice(0, 12); them.hitman = m.opp && m.opp.yoyo === 'hitman';
+      me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.overNext = false; SFX.start();
+    }
+    else if (m.t === 'game') { if (m.n === 1) { me.wins = 0; them.wins = 0; } startGame(m.n, m.seed >>> 0); }
+    else if (m.t === 'ev') them.queue.push({ tt: +m.tt, key: m.key });
+    else if (m.t === 'snag') them.queue.push({ tt: +m.tt, snag: true, why: m.why === 'MISS' ? 'MISS' : '' });
+    else if (m.t === 'result') {
+      me.wins = m.wins[0]; them.wins = m.wins[1];
+      // the other board runs a moment behind: show where they really finished
+      if (m.marks && m.marks[1] && m.marks[1][0] >= them.round) { them.round = m.marks[1][0]; them.pts = m.marks[1][1]; }
+      M.lapper = m.lap === 'you' ? me : m.lap === 'them' ? them : null;
+      showResult(m.winner === 'you' ? me : m.winner === 'them' ? them : 'draw', M.lapper);
+      M.overNext = !!m.over; M.lapRes = null;
+      // the match is won and the winner is still going: their victory lap
+      if (M.lapper) { M.mode = 'lap'; M.t = 0; SFX.win(5); }
+    }
+    else if (m.t === 'lapdone') {
+      M.lapRes = m; if (m.boards) scores.data = m.boards;
+      if (m.counted) LB.mine = { name: m.name, score: m.score };   // marked on the leaderboard under the game
+      if (M.lapper === them && them.phase === 'run') them.queue.push({ tt: them.tt, snag: true, why: '' });
+      M.lapper = null;
+      M.mode = 'between'; M.t = 2.6 - 1.2;   // a moment to see the snag, then the match's end
+    }
+    else if (m.t === 'left') {
+      var mid = M.mode === 'count' || M.mode === 'play' || M.mode === 'between' || M.mode === 'matched';
+      gone(them.name + (mid ? ' left the match: it’s yours' : ' has gone'));
+    }
+  }
+  // this player's own board tells the server (and so the other player) what happens on it
+  me.onPress = function (tt, k) { if (M.online) send({ t: 'ev', tt: tt, key: k, round: me.round, pts: me.pts }); };
+  me.onRound = function () { if (M.online) send({ t: 'prog', round: me.round, pts: me.pts }); };
+  me.onSnag = function () { if (M.online) send({ t: 'snag', tt: me.tt, round: me.round, pts: me.pts, why: me.why }); };
+  // has the game been decided? (both down, or the one still going has passed the one who snagged)
+  function decide() {
+    var a = me, b = them, aDown = a.phase === 'snag' || a.phase === 'done', bDown = b.phase === 'snag' || b.phase === 'done';
+    if (aDown && bDown) return a.mark() > b.mark() ? a : b.mark() > a.mark() ? b : 'draw';
+    if (aDown && b.mark() > a.mark()) return b;
+    if (bDown && a.mark() > b.mark()) return a;
+    return null;
+  }
+  function update(dt) {
+    M.t += dt;
+    if (M.mode === 'count') {
+      var n = Math.ceil(3 - M.t / 0.7);
+      if (n < M.lastTick && n > 0) { M.lastTick = n; SFX.tick(); }
+      if (M.t >= 2.1) {
+        M.mode = 'play'; M.t = 0; me.go(); SFX.go();
+        if (M.online) them.goT = DELAY; else them.go();
+      }
+    }
+    if (M.mode === 'play' || M.mode === 'between' || M.mode === 'lap') {
+      if (!M.online) botPlan(them);
+      me.update(dt);
+      if (them.goT > 0) { them.goT -= dt; if (them.goT <= 0) { them.goT = 0; them.go(); } }
+      else them.update(dt);
+    }
+    if (M.mode === 'play' && !M.online) {
+      var w = decide();
+      if (w) {
+        if (w === 'draw') M.game--; else w.wins++;
+        showResult(w);
+      }
+    } else if (M.mode === 'between' && M.t > 2.6) {
+      // the match is over (online the server says so, and sends the victory lap's score; it also starts the next
+      // game itself)
+      if (M.online ? M.overNext && M.lapRes : me.wins >= 3 || them.wins >= 3) { M.mode = 'over'; M.t = 0; M.winner = me.wins >= 3 ? me : them; if (M.winner === me) SFX.win(5); else SFX.end(); }
+      else if (!M.online) nextGame();
+    } else if (M.mode === 'gone' && M.t > 3.5) { M.mode = 'title'; M.t = 0; }
+  }
+
+  function strip() {
+    ctx.fillStyle = COL.blue; ctx.fillRect(0, 0, CW, TOP);
+    function t(str, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = align || 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color || COL.yellow; ctx.fillText(str, x, y); }
+    // the title picture (its lettering, if it hasn't loaded)
+    if (ready(titleImg)) { var th = 40, tw = th * titleImg.naturalWidth / titleImg.naturalHeight; ctx.drawImage(titleImg, CW / 2 - tw / 2, 8, tw, th); }
+    else t("BUDDHA'S REVENGE 1v1", CW / 2, 34, 28);
+    t(M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 62, 17);
+    // each side, out at its edge: the name with the games won (filled dots), and the round and points now
+    [[me, 22, 'left', 1], [them, CW - 22, 'right', -1]].forEach(function (s) {
+      var b = s[0], x = s[1], al = s[2], dir = s[3];
+      t(b.name, x, 34, 24, COL.yellow, al);
+      ctx.font = 'bold 24px ' + FONT; var nw = ctx.measureText(b.name).width;
+      for (var i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + dir * (nw + 20 + i * 22), 26, 7, 0, Math.PI * 2); ctx.fillStyle = i < b.wins ? COL.red : 'rgba(255,255,255,.25)'; ctx.fill(); }
+      if (M.game) t('Round ' + b.round + '  ·  ' + fmt(b.pts), x, 64, 18, COL.yellow, al);
+    });
+    ctx.fillStyle = COL.red; ctx.fillRect(0, TOP - 3, CW, 3);
+    ctx.fillRect(PW + GAP / 2 - 1.5, TOP, 3, PH);
+  }
+  // the screens over the boards, in ZIP's style (but sharp): bold yellow Georgia, no outline, the "Press" lines blinking (as
+  // ZIP's start screen does), red for bad news
+  function overlay() {
+    function t(str, y, size, color) {
+      ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = color || COL.yellow; ctx.fillText(str, CW / 2, y);
+    }
+    var blink = Math.floor(Date.now() / 450) % 2, mid = TOP + PH * 0.42;
+    // a backing for the messages over the middle (so the line between the boards doesn't run through them)
+    function back(h) { ctx.fillStyle = COL.blue; ctx.fillRect(CW / 2 - 200, mid - h, 400, h + 60); ctx.strokeStyle = COL.red; ctx.lineWidth = 3; ctx.strokeRect(CW / 2 - 200, mid - h, 400, h + 60); }
+    if (M.mode === 'count') back(100);
+    else if (M.mode === 'between' && M.t > 0.6) back(70);
+    function shade() { ctx.fillStyle = 'rgba(0,10,168,.86)'; ctx.fillRect(0, TOP, CW, PH); }
+    var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
+    if (M.mode === 'title') {
+      shade();
+      if (ready(titleImg)) { var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth; ctx.drawImage(titleImg, CW / 2 - tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2); }
+      else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
+      t('Press each arrow as its ring closes. The same discs for both of you:', mid - 14, 19);
+      t('the higher round wins each game. First to 3 wins the match.', mid + 10, 19);
+      t('Win the match and your victory lap round counts toward the leaderboard.', mid + 34, 19);
+      if (blink) t('Press ↑ to play someone online', mid + 76, 28);
+      // someone already waiting in the lobby: their name, between red "!"s like the menu's
+      if (lobby.name) {
+        var line = lobby.name + ' is waiting', y = mid + 114;
+        t(line, y, 22);
+        ctx.font = 'bold 22px ' + FONT; var lw = ctx.measureText(line).width;
+        [-1, 1].forEach(function (s) {
+          var bx = CW / 2 + s * (lw / 2 + 20), by = y - 8;
+          ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.fillStyle = COL.red; ctx.fill();
+          ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText('!', bx, by + 6);
+        });
+      }
+    } else if (M.mode === 'name') {
+      // as ZIP's leaderboard name entry: twelve slots, the next one's line blinking red
+      shade();
+      t('Type your username:', mid - 30, 26);
+      var cw = 28, x0 = CW / 2 - NAME_MAX * cw / 2, ny = mid + 22, on = Math.floor(Date.now() / 300) % 2, nm = M.nameBuf || '';
+      for (var i = 0; i < NAME_MAX; i++) {
+        var sx = x0 + i * cw + cw / 2, cur = i === Math.min(nm.length, NAME_MAX - 1);
+        ctx.fillStyle = cur && on ? COL.red : COL.yellow; ctx.fillRect(sx - 10, ny + 7, 20, 3);
+        var ch = nm.charAt(i);
+        if (ch && ch !== ' ') { ctx.font = 'bold 28px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = COL.yellow; ctx.fillText(ch, sx, ny); }
+      }
+      t(M.nameErr === 2 ? 'Please pick a different username' : M.nameErr ? 'Type a name first' : 'Enter to join the lobby   ·   Esc to go back', ny + 42, 18, M.nameErr ? COL.red : null);
+    } else if (M.mode === 'connecting') {
+      shade(); t('Connecting' + dots, mid, 32);
+    } else if (M.mode === 'lobby') {
+      shade();
+      t('Waiting for an opponent' + dots, mid - 10, 34);
+      t('The match starts as soon as someone else comes to play', mid + 24, 19);
+      if (blink) t('Press ↓ to stop waiting', mid + 62, 22);
+    } else if (M.mode === 'matched') {
+      shade(); t(me.name + '  vs  ' + them.name, mid, 44); t('Game 1 is coming up', mid + 38, 22);
+    } else if (M.mode === 'again') {
+      shade(); t('Waiting for ' + them.name + dots, mid, 32); t('They need to press ↑ too   ·   ↓ to leave', mid + 34, 19);
+    } else if (M.mode === 'gone') {
+      shade(); t(M.note, mid, 28);
+    } else if (M.mode === 'count') {
+      var n = Math.ceil(3 - M.t / 0.7);
+      t(n > 0 ? String(n) : 'GO!', mid, 90);
+      t('Game ' + M.game, mid + 46, 24);
+    } else if (M.mode === 'between' && M.t > 0.6) {
+      t(M.msg, mid, 40, M.msg.indexOf('YOU') === 0 || M.msg.indexOf('A DRAW') === 0 ? COL.yellow : COL.red);
+      if (M.msg2) t(M.msg2, mid + 34, 20);
+    } else if (M.mode === 'lap') {
+      // over the winner's board: VICTORY LAP (flashing), and that it counts
+      var lx = (M.lapper === me ? 0 : PW + GAP) + PW / 2, ly = TOP + 34;
+      var lt = M.lapper === me ? 'VICTORY LAP!' : them.name + '’S VICTORY LAP';
+      ctx.font = 'bold 26px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = blink ? COL.yellow : COL.red; ctx.fillText(lt, lx, ly);
+      ctx.font = 'bold 15px ' + FONT; ctx.fillStyle = COL.yellow; ctx.fillText('Every point counts for the leaderboard', lx, ly + 22);
+    } else if (M.mode === 'over') {
+      shade();
+      var top0 = TOP + 50;
+      t(M.winner === me ? 'YOU WIN THE MATCH!' : them.name + ' WINS THE MATCH', top0, 40, M.winner === me ? COL.yellow : COL.red);
+      t(me.wins + ' – ' + them.wins, top0 + 40, 30);
+      var lr = M.lapRes;
+      if (lr) {
+        var who = lr.who === 'you' ? 'Your' : lr.name + '’s';
+        t(who + ' victory lap: ' + fmt(lr.score) + ' points  ·  round ' + lr.round, top0 + 82, 22);
+        t(lr.counted ? (lr.rank <= 10 ? '#' + lr.rank + ' on the leaderboard!' : 'On the leaderboard at #' + lr.rank) : 'It didn’t count for the leaderboard', top0 + 110, 18, lr.counted ? null : COL.red);
+        drawBoardList(scores.data && scores.data.all, CW / 2, top0 + 146, 5, lr.counted ? lr.name : '', lr.score);
+      }
+      if (M.t > 1 && blink) t('Press ↑ for a rematch   ·   ↓ to leave', TOP + PH - 22, 22);
+    }
+  }
+  /* -- the high scores (the server's GET /scores: { all: top 10, today: top 5 }) -- */
+  var scores = { data: null, err: false };
+  function loadScores() {
+    scores.err = false;
+    fetch(SERVER.replace(/^ws/, 'http').replace(/\/ws$/, '/scores'), { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (j) { scores.data = j; }).catch(function () { scores.err = true; });
+  }
+  // The page's leaderboard box under the game (#b1v1-boards), laid out as ZIP's,
+  // with a note on where its scores come from. Fetched as the page opens and every 30 seconds.
+  var LB = { el: document.getElementById('b1v1-boards'), key: '', mine: null };
+  function lbBox() {
+    var c = LB.el; if (!c || !c.getContext) return;
+    var LW = 1045, LH = 500, dpr = window.devicePixelRatio || 1, cw = c.clientWidth || LW;
+    // at the screen's own resolution (sharp), not ZIP's chunky pixels
+    var bw = Math.max(1, Math.round(cw * dpr)), bh = Math.max(1, Math.round(cw * LH / LW * dpr));
+    var bf = lbBox.buf || (lbBox.buf = document.createElement('canvas')); bf.width = bw; bf.height = bh;
+    var b = bf.getContext('2d');
+    b.setTransform(bw / LW, 0, 0, bh / LH, 0, 0); b.imageSmoothingEnabled = true;
+    b.fillStyle = COL.blue; b.fillRect(0, 0, LW, LH);
+    function t(str, x, y, size, align, color) { b.font = 'bold ' + size + 'px ' + FONT; b.textAlign = align || 'left'; b.textBaseline = 'alphabetic'; b.fillStyle = color || COL.yellow; b.fillText(str, x, y); }
+    t('LIVE LEADERBOARD', LW / 2, 74, 40, 'center');
+    var d = scores.data, mine = LB.mine;
+    function board(x, w, title, rows, n) {
+      var marked = false;
+      t(title, x + w / 2, 132, 22, 'center');
+      for (var i = 0; i < n; i++) {
+        var y = 176 + i * 28, r = rows[i];
+        if (r && mine && !marked && r.name === mine.name && r.score === mine.score) { marked = true; b.fillStyle = COL.red; b.fillRect(x - 10, y - 21, w + 20, 27); }
+        t((i + 1) + '.', x + 30, y, 20, 'right');
+        t(r ? r.name : '—', x + 42, y, 20);
+        // the points, then the round they reached
+        if (r) { t(fmt(r.score), x + w - 92, y, 20, 'right'); t('Round ' + r.round, x + w, y, 17, 'right'); }
+      }
+    }
+    board(70, 410, 'ALL-TIME TOP 10', (d && d.all) || [], 10);
+    board(LW - 70 - 410, 410, "TODAY'S TOP 5", (d && d.today) || [], 5);
+    if (!d) t(scores.err ? 'Leaderboard offline' : 'Loading…', LW - 110 - 170, 350, 18, 'center');
+    // where the scores come from
+    t('Scores come from the victory lap: whoever wins a match plays on for their final round', LW / 2, 468, 19, 'center');
+    var W2 = Math.round(cw * dpr), H2 = Math.round(cw * LH / LW * dpr);
+    if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
+    var o = c.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(bf, 0, 0, bw, bh, 0, 0, W2, H2);
+  }
+  if (LB.el) {
+    loadScores(); setInterval(function () { if (!document.hidden) loadScores(); }, 30000);
+    (function lbLoop() {
+      var key = Math.floor(Date.now() / 450) % 2 + ':' + LB.el.clientWidth + ':' + (window.devicePixelRatio || 1) + ':' + JSON.stringify(scores.data) + ':' + scores.err + ':' + JSON.stringify(LB.mine);
+      if (key !== LB.key) { LB.key = key; lbBox(); }
+      requestAnimationFrame(lbLoop);
+    })();
+  }
+  // a list of scores in a column centred on cx, as ZIP's boards: place, name, points; the new one on a red bar
+  function drawBoardList(list, cx, y, n, myN, myS) {
+    list = list || [];
+    ctx.font = 'bold 18px ' + FONT; ctx.textBaseline = 'alphabetic';
+    var marked = false;
+    for (var i = 0; i < n; i++) {
+      var s = list[i], yy = y + i * 25, mine = s && !marked && myN && s.name === myN && s.score === myS;
+      if (mine) { marked = true; ctx.fillStyle = COL.red; ctx.fillRect(cx - 150, yy - 19, 345, 25); }
+      ctx.fillStyle = COL.yellow;
+      ctx.textAlign = 'right'; ctx.fillText((i + 1) + '.', cx - 112, yy);
+      ctx.textAlign = 'left'; ctx.fillText(s ? s.name : '—', cx - 102, yy);
+      if (s) { ctx.textAlign = 'right'; ctx.fillText(fmt(s.score), cx + 110, yy); ctx.font = 'bold 15px ' + FONT; ctx.fillText('Round ' + s.round, cx + 186, yy); ctx.font = 'bold 18px ' + FONT; }
+    }
+  }
+  // page's column on the title screen (the page's css: .b1v1-big, body.b1v1-on)
+  // That's the player's choice (remembered): the corner button turns it off and on (Esc turns it off). Only on the
+  // site's page (the practice page doesn't have the css).
+  var wrap = cv.parentNode, bigNow = null, sitePage = !!document.querySelector('.b1v1-m');
+  var bigPref = (function () { try { return localStorage.getItem('b1v1Big') !== '0'; } catch (e) { return true; } })();
+  function setBigPref(v) { bigPref = v; try { localStorage.setItem('b1v1Big', v ? '1' : '0'); } catch (e) {} }
+  function setBig() {
+    var on = sitePage && bigPref && M.mode !== 'title' && M.mode !== 'name';
+    if (on === bigNow) return;
+    bigNow = on; wrap.classList.toggle('b1v1-big', on); document.body.classList.toggle('b1v1-on', on);
+    // as big as it really is (or the window allows), not stretched
+    wrap.style.width = on ? 'min(' + CW + 'px, 96vw, calc(94vh * ' + (CW / CH).toFixed(3) + '))' : '';
+  }
+  // the corner button: four corner marks, bright while full-window play is on
+  var SIZE_BTN = { w: 34, h: 26 };
+  function sizeBtn() { return { x: CW - SIZE_BTN.w - 8, y: CH - SIZE_BTN.h - 8, w: SIZE_BTN.w, h: SIZE_BTN.h }; }
+  function drawSizeBtn() {
+    if (!sitePage) return;
+    var b = sizeBtn(), c = 9;
+    ctx.globalAlpha = bigPref ? 1 : 0.55; ctx.strokeStyle = COL.yellow; ctx.lineWidth = 3; ctx.lineCap = 'square';
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y + c); ctx.lineTo(b.x, b.y); ctx.lineTo(b.x + c, b.y);
+    ctx.moveTo(b.x + b.w - c, b.y); ctx.lineTo(b.x + b.w, b.y); ctx.lineTo(b.x + b.w, b.y + c);
+    ctx.moveTo(b.x + b.w, b.y + b.h - c); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.lineTo(b.x + b.w - c, b.y + b.h);
+    ctx.moveTo(b.x + c, b.y + b.h); ctx.lineTo(b.x, b.y + b.h); ctx.lineTo(b.x, b.y + b.h - c);
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  function overSizeBtn(e) {
+    if (!sitePage) return false;
+    var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * CW / r.width, y = (e.clientY - r.top) * CH / r.height, b = sizeBtn();
+    return x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6;
+  }
+  cv.addEventListener('click', function (e) { if (overSizeBtn(e)) { setBigPref(!bigPref); bigNow = null; } });
+  // a click on the see-through blue around the full-window game (anywhere off the game box) turns it off, as Esc does
+  document.addEventListener('click', function (e) { if (bigNow && !wrap.contains(e.target)) { e.preventDefault(); setBigPref(false); bigNow = null; } }, true);
+  cv.addEventListener('mousemove', function (e) {
+    var over = overSizeBtn(e);
+    cv.style.cursor = over ? 'pointer' : '';
+    cv.title = over ? (bigPref ? 'Full-window play is on: click to play in the page' : 'Full-window play is off: click to turn it on') : '';
+  });
+  function render() {
+    setBig();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
+    ctx.fillStyle = COL.blue; ctx.fillRect(0, 0, CW, CH);   // the whole box each time (nothing left over from the screen before)
+    strip();
+    ctx.imageSmoothingEnabled = false;
+    [[me, 0], [them, PW + GAP]].forEach(function (s) {
+      drawBoard(s[0]);
+      ctx.drawImage(s[0].buf, CROP.x / PIX, CROP.y / PIX, CROP.w / PIX, CROP.h / PIX, s[1], TOP, PW, PH);
+    });
+    ctx.imageSmoothingEnabled = true;
+    overlay();
+    drawSizeBtn();
+  }
+
+  /* ---------- keys and the loop ---------- */
+  var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };
+  // the username, typed before going online (remembered for next time): letters, numbers, spaces and . _ ! ? -
+  var NAME_MAX = 12, NAME_CH = /^[A-Za-z0-9 ._!?-]$/;
+  function savedName() { try { return (localStorage.getItem('b1v1Name') || localStorage.getItem('zipName') || '').slice(0, NAME_MAX); } catch (e) { return ''; } }
+  function nameKey(e) {
+    if (e.key === 'Enter') {
+      var n = M.nameBuf.replace(/\s+/g, ' ').trim();
+      if (!n) { M.nameErr = 1; return; }
+      myName = n; try { localStorage.setItem('b1v1Name', n); } catch (x) {}
+      goOnline();
+    } else if (e.key === 'Escape') { M.mode = 'title'; M.t = 0; }
+    else if (e.key === 'Backspace') M.nameBuf = M.nameBuf.slice(0, -1);
+    else if (e.key.length === 1 && NAME_CH.test(e.key) && M.nameBuf.length < NAME_MAX) { M.nameBuf += e.key; M.nameErr = 0; }
+    else return false;
+    return true;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (M.mode === 'name') { if (nameKey(e)) e.preventDefault(); return; }
+    if (e.key === 'Escape' && bigNow) { setBigPref(false); bigNow = null; return; }
+    var k = MAP[e.key];
+    if (!k) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (M.mode === 'play' || (M.mode === 'lap' && M.lapper === me)) { me.press(k); return; }
+    if (M.mode === 'play') { me.press(k); return; }
+    if (M.mode === 'title') { if (k === 'up') { M.mode = 'name'; M.t = 0; M.nameBuf = savedName(); M.nameErr = 0; } return; }
+    if (M.mode === 'connecting' || M.mode === 'lobby' || M.mode === 'again') { if (k === 'down') gone(''); return; }
+    if (M.mode === 'gone') { M.mode = 'title'; M.t = 0; return; }
+    if (M.mode === 'over' && M.t > 1) {
+      if (k === 'down') { if (M.online) gone(''); else { M.mode = 'title'; M.t = 0; } }
+      else if (k === 'up') { if (M.online) { send({ t: 'again' }); M.mode = 'again'; M.t = 0; } else newMatch(); }
+    }
+  });
+  var STEP = 1 / 240, acc = 0, last = 0;
+  function frame(ts) {
+    var dt = last ? Math.min(0.1, (ts - last) / 1000) : 0; last = ts;
+    acc += dt;
+    while (acc >= STEP) { update(STEP); acc -= STEP; }
+    render();
+    requestAnimationFrame(frame);
+  }
+  me.reset(1); them.reset(1);
+  requestAnimationFrame(frame);
+  // for testing
+  window.B1V1 = { M: M, me: me, them: them, update: update, newMatch: newMatch, goOnline: goOnline };
+})();
