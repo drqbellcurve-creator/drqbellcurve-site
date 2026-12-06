@@ -506,8 +506,8 @@ html { overflow-y: scroll; }
 .zipann .zipimg { background: var(--sticker); padding: 4px 6px; margin-left: 0; position: relative; }
 .zipann .zipimg .zy { display: none; }
 .zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--red); }
-.zipann .zipimg:hover .zr, .zipann .zipimg:focus-visible .zr { display: none; }
-.zipann .zipimg:hover .zy, .zipann .zipimg:focus-visible .zy { display: block; }
+.b1v1ann .zipimg:hover .zr, .b1v1ann .zipimg:focus-visible .zr { display: none; }
+.b1v1ann .zipimg:hover .zy, .b1v1ann .zipimg:focus-visible .zy { display: block; }
 @media (max-width: 760px) { .outside.hometitle { border-width: 3px; } }
 /* Home ZIP logo: plain (no highlight); on hover the red logo on a yellow highlight */
 .zipann .zipimg { background: transparent; }
@@ -555,7 +555,7 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 /* Home's announcement logos: red; Buddha 1v1's turns yellow on hover (ZIP has only its red one, so it stays red) */
 .zipann .zipimg .zr { display: block; }
 .zipann .zipimg .zy { display: none; }
-.zipann .zipimg:hover .zr, .zipann .zipimg:focus-visible .zr { display: none; }
-.zipann .zipimg:hover .zy, .zipann .zipimg:focus-visible .zy { display: block; }
+.b1v1ann .zipimg:hover .zr, .b1v1ann .zipimg:focus-visible .zr { display: none; }
+.b1v1ann .zipimg:hover .zy, .b1v1ann .zipimg:focus-visible .zy { display: block; }
 /* ...and ZIP's hover highlight there is yellow (it was blue); Buddha 1v1 keeps the blue one */
 .zipann:not(.b1v1ann) .zipimg:hover, .zipann:not(.b1v1ann) .zipimg:focus-visible { background: var(--sticker); }
