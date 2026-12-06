@@ -542,3 +542,11 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 @media (max-width: 760px) { .entry.crewbox .text .sign .sign2 { display: block; } }
 /* the Archive on phones: the same margins inside its box as the Crew pages (Tiberius) */
 @media (max-width: 760px) { .entry.archivebox { padding: 14px 16px 16px; } .entry .text.archive { font-size: 17px; line-height: 1.36; } }
+/* Home's announcement of Buddha 1v1: its yellow logo (a fifth bigger than ZIP's, as in the menu) with the BETA
+   sticker on its corner; js/lobby.js puts the red "!" on it while someone waits in the lobby */
+.zipann .zipimg img.b1v1ann-logo { width: 207px; }
+.b1v1ann .b1v1beta { left: -10px; top: -2px; }
+/* the announcement's two games side by side, spaced evenly, their captions lined up along the bottom */
+.anngames { display: flex; justify-content: space-evenly; align-items: flex-end; flex-wrap: wrap; gap: 10px; text-align: center; }
+.anngames .zipann { margin: 6px 0 0; }
+.anngames .zipann .zipimg { margin-left: 0; }

@@ -15,7 +15,7 @@
   // put the "!" on (or take it off) the menu's link on the page as it is now
   function mark() {
     // (the link with the logo: on the 1v1 page itself it points back to the Vault, so it's found by its picture)
-    [].forEach.call(document.querySelectorAll('.side nav img.zy[src*="buddha1v1index"]'), function (img) {
+    [].forEach.call(document.querySelectorAll('.side nav img.zy[src*="buddha1v1index"], .b1v1ann img[src*="buddha1v1index"]'), function (img) {
       var a = img.parentNode;
       var b = a.querySelector('.b1v1-bang');
       a.classList.add('b1v1-link');
