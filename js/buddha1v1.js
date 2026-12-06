@@ -564,7 +564,7 @@
   var LB = { el: document.getElementById('b1v1-boards'), key: '', mine: null };
   function lbBox() {
     var c = LB.el; if (!c || !c.getContext) return;
-    var LW = 1045, LH = 500, dpr = window.devicePixelRatio || 1, cw = c.clientWidth || LW;
+    var LW = 1045, LH = 700, dpr = window.devicePixelRatio || 1, cw = c.clientWidth || LW;
     // at the screen's own resolution (sharp), not ZIP's chunky pixels
     var bw = Math.max(1, Math.round(cw * dpr)), bh = Math.max(1, Math.round(cw * LH / LW * dpr));
     var bf = lbBox.buf || (lbBox.buf = document.createElement('canvas')); bf.width = bw; bf.height = bh;
@@ -587,10 +587,21 @@
       }
     }
     board(70, 410, 'ALL-TIME TOP 10', (d && d.all) || [], 10);
-    board(LW - 70 - 410, 410, "TODAY'S TOP 5", (d && d.today) || [], 5);
-    if (!d) t(scores.err ? 'Leaderboard offline' : 'Loading…', LW - 110 - 170, 350, 18, 'center');
+    // today's matches (newest first, up to 10): the winner above, the loser below, each with the games they won
+    (function (x, w) {
+      var ms = (d && d.today) || [];
+      t("TODAY'S MATCHES", x + w / 2, 132, 22, 'center');
+      if (d && !ms.length) t('No matches yet today', x + w / 2, 186, 19, 'center');
+      for (var i = 0; i < Math.min(10, ms.length); i++) {
+        var m = ms[i], y = 176 + i * 48;
+        t(String(m.ww), x + 34, y, 20, 'right'); t(m.w, x + 48, y, 20);
+        t(String(m.lw), x + 34, y + 22, 17, 'right', 'rgba(255, 229, 41, .62)'); t(m.l, x + 48, y + 22, 17, 'left', 'rgba(255, 229, 41, .62)');
+        if (i < Math.min(10, ms.length) - 1) { b.fillStyle = 'rgba(242, 32, 15, .55)'; b.fillRect(x, y + 32, w, 1.5); }
+      }
+    })(LW - 70 - 410, 410);
+    if (!d) t(scores.err ? 'Leaderboard offline' : 'Loading…', LW / 2, 400, 18, 'center');
     // where the scores come from
-    t('Scores come from the victory lap: whoever wins a match plays on for their final round', LW / 2, 468, 19, 'center');
+    t('Scores come from the victory lap: whoever wins a match plays on for their final round', LW / 2, LH - 28, 19, 'center');
     var W2 = Math.round(cw * dpr), H2 = Math.round(cw * LH / LW * dpr);
     if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
     var o = c.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(bf, 0, 0, bw, bh, 0, 0, W2, H2);
