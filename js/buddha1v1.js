@@ -561,7 +561,7 @@
   }
   // The page's leaderboard box under the game (#b1v1-boards), laid out as ZIP's,
   // with a note on where its scores come from. Fetched as the page opens and every 30 seconds.
-  var LB = { el: document.getElementById('b1v1-boards'), key: '', mine: null, scroll: 0, maxScroll: 0, mv: null, thumb: null };
+  var LB = { el: document.getElementById('b1v1-boards'), key: '', mine: null, scroll: 0, target: 0, maxScroll: 0, mv: null, thumb: null };
   function lbBox() {
     var c = LB.el; if (!c || !c.getContext) return;
     var LW = 1045, LH = 520, dpr = window.devicePixelRatio || 1, cw = c.clientWidth || LW;
@@ -595,7 +595,7 @@
       t("TODAY'S MATCHES", x + w / 2, 132, 22, 'center');
       if (d && !ms.length) t('No matches yet today', x + w / 2, 186, 19, 'center');
       var total = ms.length * MV.row + 6, max = Math.max(0, total - MV.h);
-      LB.maxScroll = max; LB.scroll = Math.max(0, Math.min(LB.scroll, max));
+      LB.maxScroll = max; LB.scroll = Math.max(0, Math.min(LB.scroll, max)); LB.target = Math.max(0, Math.min(LB.target, max));
       b.save(); b.beginPath(); b.rect(x - 12, MV.y, w + 12, MV.h); b.clip();
       for (var i = 0; i < ms.length; i++) {
         var m = ms[i], y = MV.y + 26 + i * MV.row - LB.scroll;
@@ -625,12 +625,14 @@
     // itself, on a touch screen)
     var lbPt = function (e) { var r = LB.el.getBoundingClientRect(), k = 1045 / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, k: k }; };
     var inList = function (p) { var m = LB.mv; return m && p.x >= m.x - 12 && p.x <= m.x + m.w + 4 && p.y >= m.y && p.y <= m.y + m.h; };
-    var scrollTo = function (v) { LB.scroll = Math.max(0, Math.min(LB.maxScroll, v)); };
+    // (dragging moves it straight there; the wheel sets where it's heading, and it glides there a little each frame)
+    var scrollTo = function (v) { LB.scroll = LB.target = Math.max(0, Math.min(LB.maxScroll, v)); };
     LB.el.addEventListener('wheel', function (e) {
       var p = lbPt(e);
       if (!inList(p) || !LB.maxScroll) return;
       e.preventDefault();
-      scrollTo(LB.scroll + (e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY) * p.k);
+      // about half the browser's usual step, eased in over several frames
+      LB.target = Math.max(0, Math.min(LB.maxScroll, LB.target + (e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY) * p.k * 0.45));
     }, { passive: false });
     var drag = null;
     LB.el.addEventListener('pointerdown', function (e) {
@@ -654,7 +656,9 @@
     LB.el.style.touchAction = 'pan-x';
     loadScores(); setInterval(function () { if (!document.hidden) loadScores(); }, 30000);
     (function lbLoop() {
-      var key = Math.floor(Date.now() / 450) % 2 + ':' + LB.el.clientWidth + ':' + (window.devicePixelRatio || 1) + ':' + JSON.stringify(scores.data) + ':' + scores.err + ':' + JSON.stringify(LB.mine) + ':' + Math.round(LB.scroll);
+      // the glide: a fifth of the way to where it's heading each frame
+      if (Math.abs(LB.target - LB.scroll) > 0.3) LB.scroll += (LB.target - LB.scroll) * 0.2; else LB.scroll = LB.target;
+      var key = Math.floor(Date.now() / 450) % 2 + ':' + LB.el.clientWidth + ':' + (window.devicePixelRatio || 1) + ':' + JSON.stringify(scores.data) + ':' + scores.err + ':' + JSON.stringify(LB.mine) + ':' + LB.scroll.toFixed(1);
       if (key !== LB.key) { LB.key = key; lbBox(); }
       requestAnimationFrame(lbLoop);
     })();
