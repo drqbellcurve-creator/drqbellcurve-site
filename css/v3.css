@@ -550,3 +550,5 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 .anngames { display: flex; justify-content: space-evenly; align-items: flex-end; flex-wrap: wrap; gap: 10px; text-align: center; }
 .anngames .zipann { margin: 6px 0 0; }
 .anngames .zipann .zipimg { margin-left: 0; }
+/* ...drawn chunky, in big square pixels like the ZIP game (a small copy blown up without smoothing) */
+.zipann .zipimg img.b1v1ann-logo { image-rendering: pixelated; image-rendering: crisp-edges; }
