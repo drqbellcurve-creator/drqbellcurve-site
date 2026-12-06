@@ -559,3 +559,9 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 .b1v1ann .zipimg:hover .zy, .b1v1ann .zipimg:focus-visible .zy { display: block; }
 /* ...and ZIP's hover highlight there is yellow (it was blue); Buddha 1v1 keeps the blue one */
 .zipann:not(.b1v1ann) .zipimg:hover, .zipann:not(.b1v1ann) .zipimg:focus-visible { background: var(--sticker); }
+/* ...its BETA sticker and the lobby's red "!" there: bigger, further over the logo, and chunky like it (small
+   pictures blown up without smoothing) */
+.b1v1ann .b1v1beta { width: 54px; height: 22px; padding: 0; font-size: 0; color: transparent; border-radius: 0; box-shadow: none;
+  background: url("../assets/b1v1-beta-pix.png?v=2") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; left: 0; top: 4px; }
+.b1v1ann .b1v1-bang { width: 28px; height: 28px; font-size: 0; color: transparent; box-shadow: none; border-radius: 0;
+  background: url("../assets/b1v1-bang-pix.png?v=2") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; top: -4px; right: 2px; }
