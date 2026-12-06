@@ -561,7 +561,7 @@
   }
   // The page's leaderboard box under the game (#b1v1-boards), laid out as ZIP's,
   // with a note on where its scores come from. Fetched as the page opens and every 30 seconds.
-  var LB = { el: document.getElementById('b1v1-boards'), key: '', mine: null };
+  var LB = { el: document.getElementById('b1v1-boards'), key: '', mine: null, scroll: 0, maxScroll: 0, mv: null, thumb: null };
   function lbBox() {
     var c = LB.el; if (!c || !c.getContext) return;
     var LW = 1045, LH = 700, dpr = window.devicePixelRatio || 1, cw = c.clientWidth || LW;
@@ -587,17 +587,31 @@
       }
     }
     board(70, 410, 'ALL-TIME TOP 10', (d && d.all) || [], 10);
-    // today's matches (newest first, up to 10): the winner above, the loser below, each with the games they won
+    // today's matches (all of them, newest first): the winner above, the loser below, each with the games they won.
+    // The list scrolls inside its own window (MV), with a thin yellow scroll bar beside it (see the wheel and drag
+    // handling under this function)
     (function (x, w) {
-      var ms = (d && d.today) || [];
+      var ms = (d && d.today) || [], MV = LB.mv = { x: x, y: 150, w: w, h: LH - 210, row: 48 };
       t("TODAY'S MATCHES", x + w / 2, 132, 22, 'center');
       if (d && !ms.length) t('No matches yet today', x + w / 2, 186, 19, 'center');
-      for (var i = 0; i < Math.min(10, ms.length); i++) {
-        var m = ms[i], y = 176 + i * 48;
+      var total = ms.length * MV.row + 6, max = Math.max(0, total - MV.h);
+      LB.maxScroll = max; LB.scroll = Math.max(0, Math.min(LB.scroll, max));
+      b.save(); b.beginPath(); b.rect(x - 12, MV.y, w + 12, MV.h); b.clip();
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i], y = MV.y + 26 + i * MV.row - LB.scroll;
+        if (y < MV.y - MV.row || y > MV.y + MV.h + MV.row) continue;
         t(String(m.ww), x + 34, y, 20, 'right'); t(m.w, x + 48, y, 20);
         t(String(m.lw), x + 34, y + 22, 17, 'right', 'rgba(255, 229, 41, .62)'); t(m.l, x + 48, y + 22, 17, 'left', 'rgba(255, 229, 41, .62)');
-        if (i < Math.min(10, ms.length) - 1) { b.fillStyle = 'rgba(242, 32, 15, .55)'; b.fillRect(x, y + 32, w, 1.5); }
+        if (i < ms.length - 1) { b.fillStyle = 'rgba(242, 32, 15, .55)'; b.fillRect(x, y + 32, w - 16, 1.5); }
       }
+      b.restore();
+      // the scroll bar: a faint yellow track, the yellow thumb on it (only when there's more than fits)
+      if (max > 0) {
+        var tx = x + w - 6, th = Math.max(30, MV.h * MV.h / total), ty = MV.y + (MV.h - th) * LB.scroll / max;
+        b.fillStyle = 'rgba(255, 229, 41, .22)'; b.fillRect(tx, MV.y, 6, MV.h);
+        b.fillStyle = COL.yellow; b.fillRect(tx, ty, 6, th);
+        LB.thumb = { y: ty, h: th, track: MV.h - th };
+      } else LB.thumb = null;
     })(LW - 70 - 410, 410);
     if (!d) t(scores.err ? 'Leaderboard offline' : 'Loading…', LW / 2, 400, 18, 'center');
     // where the scores come from
@@ -607,9 +621,40 @@
     var o = c.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(bf, 0, 0, bw, bh, 0, 0, W2, H2);
   }
   if (LB.el) {
+    // scrolling today's matches: the mouse wheel over the list, or dragging the scroll bar's thumb (or the list
+    // itself, on a touch screen)
+    var lbPt = function (e) { var r = LB.el.getBoundingClientRect(), k = 1045 / r.width; return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k, k: k }; };
+    var inList = function (p) { var m = LB.mv; return m && p.x >= m.x - 12 && p.x <= m.x + m.w + 4 && p.y >= m.y && p.y <= m.y + m.h; };
+    var scrollTo = function (v) { LB.scroll = Math.max(0, Math.min(LB.maxScroll, v)); };
+    LB.el.addEventListener('wheel', function (e) {
+      var p = lbPt(e);
+      if (!inList(p) || !LB.maxScroll) return;
+      e.preventDefault();
+      scrollTo(LB.scroll + (e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY) * p.k);
+    }, { passive: false });
+    var drag = null;
+    LB.el.addEventListener('pointerdown', function (e) {
+      var p = lbPt(e), m = LB.mv;
+      if (!inList(p) || !LB.maxScroll) return;
+      var onBar = p.x >= m.x + m.w - 14;
+      // on the bar: the thumb follows the pointer (a click on the track jumps there); on the list: it drags
+      if (onBar && LB.thumb && (p.y < LB.thumb.y || p.y > LB.thumb.y + LB.thumb.h)) scrollTo((p.y - m.y - LB.thumb.h / 2) / LB.thumb.track * LB.maxScroll);
+      drag = { bar: onBar, y: p.y, s: LB.scroll };
+      LB.el.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    LB.el.addEventListener('pointermove', function (e) {
+      var p = lbPt(e);
+      LB.el.style.cursor = drag ? 'grabbing' : inList(p) && LB.maxScroll ? (p.x >= LB.mv.x + LB.mv.w - 14 ? 'pointer' : 'grab') : '';
+      if (!drag) return;
+      if (drag.bar) scrollTo(drag.s + (p.y - drag.y) / (LB.thumb ? LB.thumb.track : 1) * LB.maxScroll);
+      else scrollTo(drag.s - (p.y - drag.y));
+    });
+    var endDrag = function () { drag = null; };
+    LB.el.addEventListener('pointerup', endDrag); LB.el.addEventListener('pointercancel', endDrag);
+    LB.el.style.touchAction = 'pan-x';
     loadScores(); setInterval(function () { if (!document.hidden) loadScores(); }, 30000);
     (function lbLoop() {
-      var key = Math.floor(Date.now() / 450) % 2 + ':' + LB.el.clientWidth + ':' + (window.devicePixelRatio || 1) + ':' + JSON.stringify(scores.data) + ':' + scores.err + ':' + JSON.stringify(LB.mine);
+      var key = Math.floor(Date.now() / 450) % 2 + ':' + LB.el.clientWidth + ':' + (window.devicePixelRatio || 1) + ':' + JSON.stringify(scores.data) + ':' + scores.err + ':' + JSON.stringify(LB.mine) + ':' + Math.round(LB.scroll);
       if (key !== LB.key) { LB.key = key; lbBox(); }
       requestAnimationFrame(lbLoop);
     })();
