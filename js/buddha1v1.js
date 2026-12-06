@@ -564,7 +564,7 @@
   var LB = { el: document.getElementById('b1v1-boards'), key: '', mine: null, scroll: 0, maxScroll: 0, mv: null, thumb: null };
   function lbBox() {
     var c = LB.el; if (!c || !c.getContext) return;
-    var LW = 1045, LH = 700, dpr = window.devicePixelRatio || 1, cw = c.clientWidth || LW;
+    var LW = 1045, LH = 520, dpr = window.devicePixelRatio || 1, cw = c.clientWidth || LW;
     // at the screen's own resolution (sharp), not ZIP's chunky pixels
     var bw = Math.max(1, Math.round(cw * dpr)), bh = Math.max(1, Math.round(cw * LH / LW * dpr));
     var bf = lbBox.buf || (lbBox.buf = document.createElement('canvas')); bf.width = bw; bf.height = bh;
