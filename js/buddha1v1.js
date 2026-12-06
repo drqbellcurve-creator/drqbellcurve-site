@@ -607,9 +607,9 @@
       b.restore();
       // the scroll bar: a faint yellow track, the yellow thumb on it (only when there's more than fits)
       if (max > 0) {
-        var tx = x + w - 6, th = Math.max(30, MV.h * MV.h / total), ty = MV.y + (MV.h - th) * LB.scroll / max;
-        b.fillStyle = 'rgba(255, 229, 41, .22)'; b.fillRect(tx, MV.y, 6, MV.h);
-        b.fillStyle = COL.yellow; b.fillRect(tx, ty, 6, th);
+        var tx = x + w - 4, th = Math.max(15, MV.h * MV.h / total / 2), ty = MV.y + (MV.h - th) * LB.scroll / max;
+        b.fillStyle = 'rgba(255, 229, 41, .22)'; b.fillRect(tx, MV.y, 4, MV.h);
+        b.fillStyle = COL.yellow; b.fillRect(tx, ty, 4, th);
         LB.thumb = { y: ty, h: th, track: MV.h - th };
       } else LB.thumb = null;
     })(LW - 70 - 410, 410);
