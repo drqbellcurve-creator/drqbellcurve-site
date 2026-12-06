@@ -572,3 +572,9 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 .b1v1wait a:hover, .b1v1wait a:focus-visible { text-decoration: underline; }
 .b1v1wait .bang { display: inline-block; width: 22px; height: 22px; vertical-align: -4px; margin: 0 8px;
   background: url("../assets/b1v1-bang-pix.png?v=4") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; animation: b1v1-bang 1s ease-in-out infinite alternate; }
+/* ...placed directly under the Buddha 1v1 logo (without moving the logos: the box just grows a line at the bottom
+   while it shows) */
+.b1v1ann { position: relative; }
+.b1v1ann .b1v1wait { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin: 4px 0 0; white-space: nowrap; font-size: 17px; line-height: 1.2; }
+.b1v1ann .b1v1wait[hidden] { display: none; }
+.anngames.b1v1-on { padding-bottom: 30px; }
