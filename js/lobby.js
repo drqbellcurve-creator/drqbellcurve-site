@@ -14,7 +14,7 @@
   document.head.appendChild(st);
   // put the "!" on (or take it off) the menu's link on the page as it is now
   function mark() {
-    // Home's announcement line under the Buddha 1v1 logo: "! Someone is waiting to 1v1 !" (a link to the game), only
+    // Home's announcement line under the Buddha 1v1 logo: "! Player has joined the lobby !" (a link to the game), only
     // while someone is waiting (the box grows a line for it: .anngames.b1v1-on)
     [].forEach.call(document.querySelectorAll('.b1v1wait'), function (p) {
       var a = p.querySelector('a'), row = p.closest && p.closest('.anngames');
@@ -22,7 +22,7 @@
       if (row) row.classList.toggle('b1v1-on', waiting);
       if (!waiting || !a || a.firstChild) return;
       var b1 = document.createElement('span'); b1.className = 'bang'; a.appendChild(b1);
-      a.appendChild(document.createTextNode('Someone is waiting to 1v1'));
+      a.appendChild(document.createTextNode('Player has joined the lobby'));
       var b2 = document.createElement('span'); b2.className = 'bang'; a.appendChild(b2);
     });
     // (the link with the logo: on the 1v1 page itself it points back to the Vault, so it's found by its picture)
