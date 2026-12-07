@@ -86,3 +86,9 @@ html.m .m-scaler { position: relative; margin: 0 auto; }
 html.m .m-isle.m-tf { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; }
 /* the front page's About box: its text sits 5px higher than the default (the box keeps its size) */
 html.m [id="Welcome.head.173472888726"] { padding-top: 7px !important; padding-bottom: 17px !important; }
+/* Buddha's Revenge 1v1's phone card (js/buddha1v1-phone.js) uses ZIP's (above); its recent matches: the winner's line,
+   then the loser's, smaller and dimmer, each with the games won; the victory lap note small at the end */
+html.m .b1m-matches li { display: block; }
+html.m .b1m-w, html.m .b1m-l { display: flex; gap: 8px; }
+html.m .b1m-l { font-size: 14px; color: rgba(255, 229, 41, .62); }
+html.m .b1m-lap { font-size: 13px; line-height: 1.35; margin: 10px 8px 0; color: rgba(255, 229, 41, .62); }

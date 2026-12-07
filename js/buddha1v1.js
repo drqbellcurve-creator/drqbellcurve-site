@@ -9,6 +9,8 @@
    Needs: <canvas id="b1v1"> and js/zip-trick.js loaded first. */
 (function () {
   'use strict';
+  // phones get the score card instead (js/buddha1v1-phone.js)
+  if (document.documentElement.classList.contains('m')) return;
   var TK = window.ZIP_TRICK, cv = document.getElementById('b1v1');
   if (!TK || !cv || !cv.getContext) return;
 
@@ -587,13 +589,13 @@
       }
     }
     board(70, 410, 'ALL-TIME TOP 10', (d && d.all) || [], 10);
-    // today's matches (all of them, newest first): the winner above, the loser below, each with the games they won.
+    // the recent matches (the last 20, newest first): the winner above, the loser below, each with the games they won.
     // The list scrolls inside its own window (MV), with a thin yellow scroll bar beside it (see the wheel and drag
     // handling under this function)
     (function (x, w) {
-      var ms = (d && d.today) || [], MV = LB.mv = { x: x, y: 150, w: w, h: LH - 210, row: 48 };
-      t("TODAY'S MATCHES", x + w / 2, 132, 22, 'center');
-      if (d && !ms.length) t('No matches yet today', x + w / 2, 186, 19, 'center');
+      var ms = (d && (d.recent || d.today)) || [], MV = LB.mv = { x: x, y: 150, w: w, h: LH - 210, row: 48 };
+      t('RECENT MATCHES', x + w / 2, 132, 22, 'center');
+      if (d && !ms.length) t('No matches yet', x + w / 2, 186, 19, 'center');
       var total = ms.length * MV.row + 6, max = Math.max(0, total - MV.h);
       LB.maxScroll = max; LB.scroll = Math.max(0, Math.min(LB.scroll, max)); LB.target = Math.max(0, Math.min(LB.target, max));
       b.save(); b.beginPath(); b.rect(x - 12, MV.y, w + 12, MV.h); b.clip();
