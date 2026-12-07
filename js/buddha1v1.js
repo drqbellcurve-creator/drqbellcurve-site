@@ -562,18 +562,18 @@
         var ch = nm.charAt(i);
         if (ch && ch !== ' ') { ctx.font = 'bold 28px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = COL.yellow; ctx.fillText(ch, sx, ny); }
       }
-      t(M.nameErr === 2 ? 'Please pick a different username' : M.nameErr ? 'Type a name first' : 'Enter to join the lobby   ·   Esc to go back', ny + 42, 18, M.nameErr ? COL.red : null);
+      t(M.nameErr === 2 ? 'Please pick a different username' : M.nameErr ? 'Type a name first' : (M.after && M.after.how === 'post' ? 'Enter to start your challenge' : M.after && M.after.how === 'take' ? 'Enter to take the challenge' : 'Enter to join the lobby') + '   ·   ← to go back', ny + 42, 18, M.nameErr ? COL.red : null);
     } else if (M.mode === 'connecting') {
       shade(); t('Connecting' + dots, mid, 32);
     } else if (M.mode === 'lobby') {
       shade();
       t('Waiting for an opponent' + dots, mid - 10, 34);
       t('The match starts as soon as someone else comes to play', mid + 24, 19);
-      if (blink) t('Press ↓ to stop waiting', mid + 62, 22);
+      if (blink) t('Press ← to stop waiting', mid + 62, 22);
     } else if (M.mode === 'matched') {
       shade(); t(me.name + '  vs  ' + them.name, mid, 44); t('Game 1 is coming up', mid + 38, 22);
     } else if (M.mode === 'again') {
-      shade(); t('Waiting for ' + them.name + dots, mid, 32); t('They need to press ↑ too   ·   ↓ to leave', mid + 34, 19);
+      shade(); t('Waiting for ' + them.name + dots, mid, 32); t('They need to press ↑ too   ·   ← to leave', mid + 34, 19);
     } else if (M.mode === 'gone') {
       shade(); t(M.note, mid, 28);
     } else if (M.mode === 'count') {
@@ -613,7 +613,7 @@
           drawBoardList(scores.data && scores.data.all, CW / 2, y0 + 140, 5, lp.counted ? lp.name : '', lp.score);
         }
       }
-      if (M.t > 1 && blink) t('Press ↑ or ↓ to go back', TOP + PH - 22, 22);
+      if (M.t > 1 && blink) t('Press ← to go back', TOP + PH - 22, 22);
     } else if (M.mode === 'chals') {
       // the challenges waiting to be taken: pick one with up / down, take it with right (left to go back)
       shade();
@@ -642,7 +642,7 @@
         t(lr.counted ? (lr.rank <= 10 ? '#' + lr.rank + ' on the leaderboard!' : 'On the leaderboard at #' + lr.rank) : 'It didn’t count for the leaderboard', top0 + 110, 18, lr.counted ? null : COL.red);
         drawBoardList(scores.data && scores.data.all, CW / 2, top0 + 146, 5, lr.counted ? lr.name : '', lr.score);
       }
-      if (M.t > 1 && blink) t('Press ↑ for a rematch   ·   ↓ to leave', TOP + PH - 22, 22);
+      if (M.t > 1 && blink) t('Press ↑ for a rematch   ·   ← to leave', TOP + PH - 22, 22);
     }
   }
   /* -- the high scores (the server's GET /scores: { all: top 10, today: top 5 }) -- */
@@ -842,7 +842,7 @@
       if (!n) { M.nameErr = 1; return; }
       myName = n; try { localStorage.setItem('b1v1Name', n); } catch (x) {}
       goOnline(M.after && M.after.how, M.after && M.after.id);
-    } else if (e.key === 'Escape') { M.mode = 'title'; M.t = 0; }
+    } else if (e.key === 'Escape' || e.key === 'ArrowLeft') { M.mode = 'title'; M.t = 0; }   // (left: back, as in every menu here)
     else if (e.key === 'Backspace') M.nameBuf = M.nameBuf.slice(0, -1);
     else if (e.key.length === 1 && NAME_CH.test(e.key) && M.nameBuf.length < NAME_MAX) { M.nameBuf += e.key; M.nameErr = 0; }
     else return false;
@@ -869,11 +869,11 @@
       else if (k === 'right' && L[M.sel || 0]) askName('take', L[M.sel || 0].id);
       return;
     }
-    if (M.mode === 'over' && M.solo && M.t > 1) { if (k === 'up' || k === 'down') gone(''); return; }
-    if (M.mode === 'connecting' || M.mode === 'lobby' || M.mode === 'again') { if (k === 'down') gone(''); return; }
+    if (M.mode === 'over' && M.solo && M.t > 1) { if (k === 'left') gone(''); return; }
+    if (M.mode === 'connecting' || M.mode === 'lobby' || M.mode === 'again') { if (k === 'left') gone(''); return; }
     if (M.mode === 'gone') { M.mode = 'title'; M.t = 0; return; }
     if (M.mode === 'over' && M.t > 1) {
-      if (k === 'down') { if (M.online) gone(''); else { M.mode = 'title'; M.t = 0; } }
+      if (k === 'left') { if (M.online) gone(''); else { M.mode = 'title'; M.t = 0; } }
       else if (k === 'up') { if (M.online) { send({ t: 'again' }); M.mode = 'again'; M.t = 0; } else newMatch(); }
     }
   });
