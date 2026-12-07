@@ -816,8 +816,13 @@
     ctx.fillStyle = COL.blue; ctx.fillRect(0, 0, CW, CH);   // the whole box each time (nothing left over from the screen before)
     strip();
     ctx.imageSmoothingEnabled = false;
-    // (a challenge: this player's board alone, in the middle)
-    (M.solo && M.mode !== 'title' && M.mode !== 'name' ? [[me, (CW - PW) / 2]] : [[me, 0], [them, PW + GAP]]).forEach(function (s) {
+    // (a challenge: this player's board alone, in the middle, and wider than a half: the closing rings round the
+    // discs at the sides of the path have room, instead of being cut off)
+    if (M.solo && M.mode !== 'title' && M.mode !== 'name') {
+      var ex = BR.ring + 24, sx = Math.max(0, CROP.x - ex), sw = Math.min(W, CROP.x + CROP.w + ex) - sx, dw = sw * SC;
+      drawBoard(me);
+      ctx.drawImage(me.buf, sx / PIX, CROP.y / PIX, sw / PIX, CROP.h / PIX, (CW - dw) / 2, TOP, dw, PH);
+    } else [[me, 0], [them, PW + GAP]].forEach(function (s) {
       drawBoard(s[0]);
       ctx.drawImage(s[0].buf, CROP.x / PIX, CROP.y / PIX, CROP.w / PIX, CROP.h / PIX, s[1], TOP, PW, PH);
     });
