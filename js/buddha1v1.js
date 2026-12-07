@@ -533,7 +533,7 @@
       t(lobby.chals ? 'Press → to take a challenge  (' + lobby.chals + ' waiting)' : 'No challenges to take right now', mid + 122, 19, lobby.chals ? null : 'rgba(255, 229, 41, .55)');
       var mc = lobby.mine;
       if (mc) {
-        var res = mc.result, ml = mc.status === 'open' ? 'Your challenge is waiting to be taken'
+        var res = mc.result, ml = mc.waiting >= 2 ? 'Your ' + mc.waiting + ' challenges are waiting to be taken' : mc.status === 'open' ? 'Your challenge is waiting to be taken'
           : mc.status === 'taken' ? mc.taker + ' is playing your challenge'
           : !res ? '' : res.winner === 'taker' ? mc.taker + ' beat your challenge ' + res.wins[0] + '–' + res.wins[1]
           : res.winner === 'poster' ? mc.taker + ' took your challenge: you won ' + res.wins[1] + '–' + res.wins[0]
