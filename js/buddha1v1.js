@@ -628,9 +628,7 @@
         var c = L[ci], cy = TOP + 112 + (ci - first) * 34, on2 = ci === M.sel;
         if (on2) { ctx.fillStyle = COL.red; ctx.fillRect(CW / 2 - 330, cy - 23, 660, 32); }
         ctx.font = 'bold 20px ' + FONT; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = COL.yellow;
-        ctx.textAlign = 'left'; ctx.fillText(c.name, CW / 2 - 316, cy);
-        ctx.font = 'bold 15px ' + FONT; ctx.textAlign = 'right';
-        ctx.fillText((c.scores || []).map(function (s) { return 'R' + s[0] + ' ' + fmt(s[1]); }).join('   '), CW / 2 + 316, cy);
+        ctx.textAlign = 'center'; ctx.fillText(c.name, CW / 2, cy);   // (just the name: their scores show once it's taken)
       }
       t('↑ ↓ choose   ·   → take it   ·   ← back', TOP + PH - 22, 18);
     } else if (M.mode === 'over') {
