@@ -580,9 +580,8 @@
       var n = Math.ceil(3 - M.t / 0.7);
       t(n > 0 ? String(n) : 'GO!', mid, 90);
       t(M.solo ? 'Game ' + M.game + ' of ' + (M.of || 3) : 'Game ' + M.game, mid + 46, 24);
-      // a challenge: the score to beat (and the last game counts for the leaderboard if the challenge is won)
+      // a challenge: the score to beat in this game (the winner's best game counts for the leaderboard)
       if (M.solo === 'take' && M.target) t('To beat: Round ' + M.target[0] + '  ·  ' + fmt(M.target[1]), mid + 72, 18);
-      if (M.solo && M.game === (M.of || 3)) t('Final game: your victory lap round', mid + (M.solo === 'take' ? 94 : 72), 15);
     } else if (M.mode === 'between' && M.t > 0.6) {
       t(M.msg, mid, 40, M.solo === 'post' || M.msg.indexOf('YOU') === 0 || M.msg.indexOf('A DRAW') === 0 ? COL.yellow : COL.red);
       if (M.msg2) t(M.msg2, mid + 34, 20);
@@ -593,7 +592,7 @@
       ctx.font = 'bold 26px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = blink ? COL.yellow : COL.red; ctx.fillText(lt, lx, ly);
       ctx.font = 'bold 15px ' + FONT; ctx.fillStyle = COL.yellow; ctx.fillText('Every point counts for the leaderboard', lx, ly + 22);
     } else if (M.mode === 'over' && M.solo && M.sdone) {
-      // a challenge's end: posted (your three scores), or taken (who won, and the winner's victory lap round)
+      // a challenge's end: posted (your three scores), or taken (who won, and the winner's best game, which counts)
       shade();
       var sd = M.sdone, y0 = TOP + 50;
       if (sd.kind === 'post') {
@@ -609,7 +608,7 @@
         t(sd.wins[0] + ' – ' + sd.wins[1], y0 + 40, 30);
         var lp = sd.lap;
         if (lp) {
-          t((w === 'you' ? 'Your' : lp.name + '’s') + ' victory lap round: ' + fmt(lp.score) + ' points  ·  round ' + lp.round, y0 + 80, 20);
+          t((w === 'you' ? 'Your' : lp.name + '’s') + ' best game: ' + fmt(lp.score) + ' points  ·  round ' + lp.round, y0 + 80, 20);
           t(lp.counted ? (lp.rank <= 10 ? '#' + lp.rank + ' on the leaderboard!' : 'On the leaderboard at #' + lp.rank) : 'It didn’t count for the leaderboard', y0 + 106, 17, lp.counted ? null : COL.red);
           drawBoardList(scores.data && scores.data.all, CW / 2, y0 + 140, 5, lp.counted ? lp.name : '', lp.score);
         }
