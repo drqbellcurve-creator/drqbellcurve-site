@@ -332,6 +332,17 @@
     get('/mine?cid=' + encodeURIComponent(clientId())).then(function (j) { lobby.mine = j && j.mine; }).catch(function () {});
   }
   setTimeout(askLobby, 300); setInterval(askLobby, 5000);
+  // a waiting Best of 3's poster, by its id (for "Beat Tyler's Best of 3")
+  function chalName(id) { var L = lobby.list || []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i].name; return ''; }
+  // the results of your Best of 3s already shown here (their ids, kept in this browser): each is shown once
+  function seenIds() { try { return JSON.parse(localStorage.getItem('b1v1Seen') || '[]'); } catch (e) { return []; } }
+  function news() {
+    var d = lobby.mine && lobby.mine.done, s = seenIds();
+    if (!d) return null;
+    for (var i = d.length - 1; i >= 0; i--) if (s.indexOf(d[i].id) < 0) return d[i];   // the oldest one not yet shown first
+    return null;
+  }
+  function seeNews() { var n = news(); if (!n) return; var s = seenIds(); s.push(n.id); try { localStorage.setItem('b1v1Seen', JSON.stringify(s.slice(-40))); } catch (e) {} }
   var DELAY = 0.35;   // seconds the other player's board runs behind them, so their presses are in before it gets there
   // the name the other player sees: the one saved in ZIP's leaderboard, if any
   var myName = (function () { try { var n = (localStorage.getItem('zipName') || '').trim(); return /^[A-Za-z0-9 ._!?-]{1,12}$/.test(n) ? n : ''; } catch (e) { return ''; } })() || 'PLAYER';
@@ -389,7 +400,7 @@
     if (m.t === 'game' && m.solo) {
       if (m.n === 1) { me.wins = 0; them.wins = 0; }
       M.target = m.target || null; M.of = m.of || 3; M.sdone = null;
-      if (M.solo === 'post') them.name = 'CHALLENGE';
+      if (M.solo === 'post') them.name = 'BEST OF 3';
       startGame(m.n, m.seed >>> 0);
       // the right-hand side of the strip: the score to beat in this game (or nothing, posting)
       them.round = M.target ? M.target[0] : 0; them.pts = M.target ? M.target[1] : 0;
@@ -491,12 +502,13 @@
     if (ready(titleImg)) { var th = 40, tw = th * titleImg.naturalWidth / titleImg.naturalHeight; ctx.drawImage(titleImg, CW / 2 - tw / 2, 8, tw, th); }
     else t("BUDDHA'S REVENGE 1v1", CW / 2, 34, 28);
     var solo = M.solo && M.mode !== 'title' && M.mode !== 'name';
-    t(solo ? (M.game ? 'Challenge  ·  game ' + M.game + ' of ' + (M.of || 3) : 'Challenge') : M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 62, 17);
+    var bo3 = M.solo === 'take' && M.chal ? M.chal.name + '’s Best of 3' : 'Your Best of 3';
+    t(solo ? (M.game ? bo3 + '  ·  game ' + M.game + ' of ' + (M.of || 3) : bo3) : M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 62, 17);
     // each side, out at its edge: the name with the games won (filled dots), and the round and points now. In a
     // challenge the right side is the poster's: their score to beat in this game (or, posting, just which game)
     [[me, 22, 'left', 1], [them, CW - 22, 'right', -1]].forEach(function (s) {
       var b = s[0], x = s[1], al = s[2], dir = s[3];
-      if (solo && b === them && M.solo === 'post') { t('POSTING', x, 34, 24, COL.yellow, al); t('Your 3 scores are the challenge', x, 64, 15, COL.yellow, al); return; }
+      if (solo && b === them && M.solo === 'post') { t('POSTING', x, 34, 24, COL.yellow, al); t('Your 3 scores are the Best of 3', x, 64, 15, COL.yellow, al); return; }
       t(b.name, x, 34, 24, COL.yellow, al);
       ctx.font = 'bold 24px ' + FONT; var nw = ctx.measureText(b.name).width;
       if (!(solo && M.solo === 'post'))
@@ -524,25 +536,29 @@
       shade();
       if (ready(titleImg)) { var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth; ctx.drawImage(titleImg, CW / 2 - tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2); }
       else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
-      t('Press each arrow as its ring closes. The same discs for both of you:', mid - 14, 19);
-      t('the higher round wins each game. First to 3 wins the match.', mid + 10, 19);
-      t('Win the match and your victory lap round counts toward the leaderboard.', mid + 34, 19);
-      if (blink) t('Press ↑ to play someone online', mid + 70, 26);
-      // challenges: post one, take one (how many are waiting), and what happened to yours
-      t('Press ↓ to post a challenge', mid + 98, 19);
-      t(lobby.chals ? 'Press → to take a challenge  (' + lobby.chals + ' waiting)' : 'No challenges to take right now', mid + 122, 19, lobby.chals ? null : 'rgba(255, 229, 41, .55)');
+      t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19);
+      // the three ways to play, each with a line saying what it is: live, leave a Best of 3, beat one (how many wait)
+      var dim = 'rgba(255, 229, 41, .62)';
+      if (blink) t('Press ↑ to play someone online', mid + 24, 24);
+      t('Battle someone live', mid + 44, 15, dim);
+      t('Press ↓ to leave a Best of 3', mid + 74, 20);
+      t('Set 3 scores for anyone to beat', mid + 93, 15, dim);
+      t(lobby.chals ? 'Press → to beat a Best of 3   ·   ' + lobby.chals + (lobby.chals === 1 ? ' Best of 3 waiting' : ' Best of 3s waiting') : 'No Best of 3s waiting right now',
+        mid + 123, 20, lobby.chals ? null : 'rgba(255, 229, 41, .55)');
+      t('Take on someone’s 3 scores', mid + 142, 15, dim);
+      // what's happening to yours: how many wait, someone playing one now, or the latest result
       var mc = lobby.mine;
       if (mc) {
-        var res = mc.result, ml = mc.waiting >= 2 ? 'Your ' + mc.waiting + ' challenges are waiting to be taken' : mc.status === 'open' ? 'Your challenge is waiting to be taken'
-          : mc.status === 'taken' ? mc.taker + ' is playing your challenge'
-          : !res ? '' : res.winner === 'taker' ? mc.taker + ' beat your challenge ' + res.wins[0] + '–' + res.wins[1]
-          : res.winner === 'poster' ? mc.taker + ' took your challenge: you won ' + res.wins[1] + '–' + res.wins[0]
-          : mc.taker + ' drew your challenge';
-        if (ml) t(ml, mid + 146, 17, 'rgba(255, 229, 41, .8)');
+        var res = mc.result, ml = mc.playing ? mc.playing + ' is playing your Best of 3 now'
+          : mc.waiting ? (mc.waiting >= 2 ? 'Your ' + mc.waiting + ' Best of 3s are waiting to be beaten' : 'Your Best of 3 is waiting to be beaten')
+          : !res ? '' : res.winner === 'taker' ? mc.taker + ' beat your Best of 3, ' + res.wins[0] + '–' + res.wins[1]
+          : res.winner === 'poster' ? mc.taker + ' couldn’t beat your Best of 3: you won ' + res.wins[1] + '–' + res.wins[0]
+          : mc.taker + ' drew your Best of 3';
+        if (ml) t(ml, mid + 168, 16, 'rgba(255, 229, 41, .8)');
       }
       // someone already waiting in the lobby: their name, between red "!"s like the menu's
       if (lobby.name) {
-        var line = lobby.name + ' is waiting', y = mid + 176;
+        var line = lobby.name + ' is waiting', y = mid + 198;
         t(line, y, 22);
         ctx.font = 'bold 22px ' + FONT; var lw = ctx.measureText(line).width;
         [-1, 1].forEach(function (s) {
@@ -551,10 +567,30 @@
           ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText('!', bx, by + 6);
         });
       }
+      // someone has played one of your Best of 3s since you were last here: the result, once, over the title
+      var nw = M.mode === 'title' && news();
+      if (nw) {
+        var rr = nw.result || {}, tk = nw.taker || 'Someone', wn = rr.wins || [0, 0], won = rr.winner === 'poster', lost = rr.winner === 'taker';
+        var games = (nw.scores || []).length, bh2 = 150 + games * 26 + (won && rr.lap ? 26 : 0), by2 = TOP + (PH - bh2) / 2;
+        ctx.fillStyle = COL.blue; ctx.fillRect(CW / 2 - 330, by2, 660, bh2);
+        ctx.strokeStyle = won ? COL.yellow : COL.red; ctx.lineWidth = 4; ctx.strokeRect(CW / 2 - 330, by2, 660, bh2);
+        t('YOUR BEST OF 3 WAS PLAYED', by2 + 32, 16, 'rgba(255, 229, 41, .8)');
+        t(lost ? tk + ' beat it' : won ? 'You won! ' + tk + ' couldn’t beat it' : tk + ' drew with it', by2 + 66, 30, lost ? COL.red : COL.yellow);
+        t('You ' + wn[1] + ' – ' + wn[0] + ' ' + tk, by2 + 98, 22);
+        var sc = function (s) { return s ? 'Round ' + s[0] + ' · ' + fmt(s[1]) : '—'; };
+        for (var gi = 0; gi < games; gi++)
+          t('Game ' + (gi + 1) + ':   you ' + sc(nw.scores[gi]) + '   ·   ' + tk + ' ' + (rr.mine ? sc(rr.mine[gi]) : '?'), by2 + 128 + gi * 26, 17);
+        if (won && rr.lap) t(rr.lap.counted ? 'Your best game went on the leaderboard: ' + fmt(rr.lap.score) + ' points' : 'Your best game didn’t make the leaderboard', by2 + 128 + games * 26, 16);
+        if (blink) t('Press any arrow key to carry on', by2 + bh2 - 14, 16);
+      }
     } else if (M.mode === 'name') {
       // as ZIP's leaderboard name entry: twelve slots, the next one's line blinking red
       shade();
       t('Type your username:', mid - 30, 26);
+      // what's coming, under the slots
+      var how = M.after && M.after.how, tn = how === 'take' && chalName(M.after.id);
+      t(how === 'post' ? 'Play 3 games: your 3 scores wait for anyone to beat' : how === 'take' ? 'Play their 3 games with the same discs: beat more of their scores to win'
+        : 'Win the match and your victory lap round counts toward the leaderboard', mid + 102, 16, 'rgba(255, 229, 41, .8)');
       var cw = 28, x0 = CW / 2 - NAME_MAX * cw / 2, ny = mid + 22, on = Math.floor(Date.now() / 300) % 2, nm = M.nameBuf || '';
       for (var i = 0; i < NAME_MAX; i++) {
         var sx = x0 + i * cw + cw / 2, cur = i === Math.min(nm.length, NAME_MAX - 1);
@@ -562,7 +598,7 @@
         var ch = nm.charAt(i);
         if (ch && ch !== ' ') { ctx.font = 'bold 28px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = COL.yellow; ctx.fillText(ch, sx, ny); }
       }
-      t(M.nameErr === 2 ? 'Please pick a different username' : M.nameErr ? 'Type a name first' : (M.after && M.after.how === 'post' ? 'Enter to start your challenge' : M.after && M.after.how === 'take' ? 'Enter to take the challenge' : 'Enter to join the lobby') + '   ·   ← to go back', ny + 42, 18, M.nameErr ? COL.red : null);
+      t(M.nameErr === 2 ? 'Please pick a different username' : M.nameErr ? 'Type a name first' : (M.after && M.after.how === 'post' ? 'Enter to start your Best of 3' : M.after && M.after.how === 'take' ? 'Enter to beat ' + (tn ? tn + '’s' : 'their') + ' Best of 3' : 'Enter to join the lobby') + '   ·   ← to go back', ny + 42, 18, M.nameErr ? COL.red : null);
     } else if (M.mode === 'connecting') {
       shade(); t('Connecting' + dots, mid, 32);
     } else if (M.mode === 'lobby') {
@@ -570,6 +606,7 @@
       t('Waiting for an opponent' + dots, mid - 10, 34);
       t('The match starts as soon as someone else comes to play', mid + 24, 19);
       if (blink) t('Press ← to stop waiting', mid + 62, 22);
+      t('No one online? Press ↓ to leave a Best of 3 instead', mid + 104, 19, 'rgba(255, 229, 41, .8)');
     } else if (M.mode === 'matched') {
       shade(); t(me.name + '  vs  ' + them.name, mid, 44); t('Game 1 is coming up', mid + 38, 22);
     } else if (M.mode === 'again') {
@@ -597,14 +634,14 @@
       var sd = M.sdone, y0 = TOP + 50;
       if (sd.kind === 'post') {
         if (sd.ok) {
-          t('CHALLENGE POSTED!', y0, 40);
+          t('YOUR BEST OF 3 IS UP!', y0, 40);
           t('Your scores: ' + sd.scores.map(function (s) { return 'Round ' + s[0] + ' · ' + fmt(s[1]); }).join('   /   '), y0 + 42, 19);
-          t('It waits in the lobby until someone takes it.', y0 + 76, 19);
+          t('It waits for anyone to beat it.', y0 + 76, 19);
           t('You’ll see how it went here, next time you come.', y0 + 100, 19);
         } else { t('THAT RUN DIDN’T COUNT', y0, 34, COL.red); t('Something about it wasn’t possible. Try posting again.', y0 + 40, 19); }
       } else {
         var w = sd.winner;
-        t(w === 'you' ? 'YOU BEAT THE CHALLENGE!' : w === 'them' ? M.chal.name + '’S CHALLENGE HOLDS' : 'A DRAW', y0, 38, w === 'you' ? COL.yellow : w === 'them' ? COL.red : COL.yellow);
+        t(w === 'you' ? 'YOU BEAT ' + M.chal.name.toUpperCase() + '’S BEST OF 3!' : w === 'them' ? M.chal.name.toUpperCase() + '’S BEST OF 3 HOLDS' : 'A DRAW', y0, 38, w === 'you' ? COL.yellow : w === 'them' ? COL.red : COL.yellow);
         t(sd.wins[0] + ' – ' + sd.wins[1], y0 + 40, 30);
         var lp = sd.lap;
         if (lp) {
@@ -617,17 +654,17 @@
     } else if (M.mode === 'chals') {
       // the challenges waiting to be taken: pick one with up / down, take it with right (left to go back)
       shade();
-      t('TAKE A CHALLENGE', TOP + 46, 32);
+      t('BEAT A BEST OF 3', TOP + 46, 32);
       t('Play their 3 games with the same discs: beat more of their scores to win.', TOP + 72, 16);
       var L = lobby.list || [];
-      if (!L.length) t('No challenges waiting right now', mid + 20, 20);
+      if (!L.length) t('No Best of 3s waiting right now', mid + 20, 20);
       M.sel = Math.max(0, Math.min(M.sel || 0, L.length - 1));
       var first = Math.max(0, Math.min(M.sel - 3, L.length - 7));
       for (var ci = first; ci < Math.min(L.length, first + 7); ci++) {
         var c = L[ci], cy = TOP + 112 + (ci - first) * 34, on2 = ci === M.sel;
         if (on2) { ctx.fillStyle = COL.red; ctx.fillRect(CW / 2 - 330, cy - 23, 660, 32); }
         ctx.font = 'bold 20px ' + FONT; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = COL.yellow;
-        ctx.textAlign = 'center'; ctx.fillText(c.name, CW / 2, cy);   // (just the name: their scores show once it's taken)
+        ctx.textAlign = 'center'; ctx.fillText('Beat ' + c.name + '’s Best of 3', CW / 2, cy);   // (just the name: their scores show once it's taken)
       }
       t('↑ ↓ choose   ·   → or Enter to take it   ·   ← back', TOP + PH - 22, 18);
     } else if (M.mode === 'over') {
@@ -860,6 +897,7 @@
     // the title: up to play someone now, down to post a challenge, right to see the ones waiting (each asks for the
     // username first)
     var askName = function (how, id) { M.after = { how: how, id: id }; M.mode = 'name'; M.t = 0; M.nameBuf = savedName(); M.nameErr = 0; };
+    if (M.mode === 'title' && news()) { seeNews(); return; }   // (a Best of 3 result showing: any arrow puts it away)
     if (M.mode === 'title') { if (k === 'up') askName('live'); else if (k === 'down') askName('post'); else if (k === 'right') { M.mode = 'chals'; M.t = 0; M.sel = 0; askLobby(); } return; }
     if (M.mode === 'chals') {
       var L = lobby.list || [];
@@ -870,6 +908,7 @@
       return;
     }
     if (M.mode === 'over' && M.solo && M.t > 1) { if (k === 'left') gone(''); return; }
+    if (M.mode === 'lobby' && k === 'down') { leave(); goOnline('post'); return; }   // (no one online: leave a Best of 3 instead)
     if (M.mode === 'connecting' || M.mode === 'lobby' || M.mode === 'again') { if (k === 'left') gone(''); return; }
     if (M.mode === 'gone') { M.mode = 'title'; M.t = 0; return; }
     if (M.mode === 'over' && M.t > 1) {

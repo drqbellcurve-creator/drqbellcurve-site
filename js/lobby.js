@@ -38,7 +38,7 @@
       if (!say && b) b.remove();
       if (say && b) { b.textContent = say; b.classList.toggle('b1v1-count', !waiting); }
       if (waiting) a.title = name + ' is waiting for an opponent in Buddha’s Revenge 1v1';
-      else if (say) a.title = chals + (chals === 1 ? ' challenge' : ' challenges') + ' waiting to be taken in Buddha’s Revenge 1v1';
+      else if (say) a.title = chals + (chals === 1 ? ' Best of 3' : ' Best of 3s') + ' waiting to be beaten in Buddha’s Revenge 1v1';
       else a.removeAttribute('title');
     });
   }
