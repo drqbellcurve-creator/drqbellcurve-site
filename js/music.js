@@ -29,7 +29,7 @@ function player(songs) {
   var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, src: '', t: 0, back: [], rep: false, vol: 0.8 };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in st) if (k in saved) st[k] = saved[k]; } catch (e) {}
   if (st.src) { st.i = -1; for (var si = 0; si < songs.length; si++) if (songs[si].src === st.src) st.i = si; }
-  if (!(st.i >= 0 && st.i < songs.length)) { st.i = songs.length ? 0 : -1; st.t = 0; }
+  if (!(st.i >= 0 && st.i < songs.length)) { st.i = songs.length - 1;   // (a first visit starts on the bottom song of the list) st.t = 0; }
   if (!Array.isArray(st.back)) st.back = [];
   st.back = st.back.filter(function (b) { return b >= 0 && b < songs.length; });
   function save() { if (songs[st.i]) st.src = songs[st.i].src; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
