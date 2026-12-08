@@ -629,7 +629,7 @@
         ctx.font = 'bold 20px ' + FONT; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = COL.yellow;
         ctx.textAlign = 'center'; ctx.fillText(c.name, CW / 2, cy);   // (just the name: their scores show once it's taken)
       }
-      t('↑ ↓ choose   ·   → take it   ·   ← back', TOP + PH - 22, 18);
+      t('↑ ↓ choose   ·   → or Enter to take it   ·   ← back', TOP + PH - 22, 18);
     } else if (M.mode === 'over') {
       shade();
       var top0 = TOP + 50;
@@ -851,7 +851,7 @@
   window.addEventListener('keydown', function (e) {
     if (M.mode === 'name') { if (nameKey(e)) e.preventDefault(); return; }
     if (e.key === 'Escape' && bigNow) { setBigPref(false); bigNow = null; return; }
-    var k = MAP[e.key];
+    var k = MAP[e.key] || (e.key === 'Enter' && M.mode === 'chals' ? 'right' : null);   // (enter takes a challenge too)
     if (!k) return;
     e.preventDefault();
     if (e.repeat) return;
