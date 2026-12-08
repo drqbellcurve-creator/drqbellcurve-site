@@ -2,7 +2,7 @@
    the index header (on the entrance pages, above the right end of the welcome GIF's frame); the player, a small
    square, unfolds to the right from the end of that line, its top edge on the line, out beside the column.
    It holds the DJ (assets/dj.gif, still while paused), the song's name, a seek bar, and previous / play-pause /
-   next / repeat, and a slim volume line on the right. Songs always play in random order.
+   next / repeat, and a slim volume line on the right. Songs play in the order of the list.
    The songs are the files in the music/ folder (the builder, redesign-build-v3.ps1, lists them in js/playlist.js
    as window.DRQ_SONGS = [{ title, src }]), plus any uploaded on the private Music page. The site is separate
    pages, so the player remembers the song, the place in it, and whether it was open and playing, and picks up
@@ -29,7 +29,7 @@ function player(songs) {
   var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, src: '', t: 0, back: [], rep: false, vol: 0.8 };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in st) if (k in saved) st[k] = saved[k]; } catch (e) {}
   if (st.src) { st.i = -1; for (var si = 0; si < songs.length; si++) if (songs[si].src === st.src) st.i = si; }
-  if (!(st.i >= 0 && st.i < songs.length)) { st.i = songs.length ? Math.floor(Math.random() * songs.length) : -1; st.t = 0; }
+  if (!(st.i >= 0 && st.i < songs.length)) { st.i = songs.length ? 0 : -1; st.t = 0; }
   if (!Array.isArray(st.back)) st.back = [];
   st.back = st.back.filter(function (b) { return b >= 0 && b < songs.length; });
   function save() { if (songs[st.i]) st.src = songs[st.i].src; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
@@ -132,17 +132,15 @@ function player(songs) {
     function go() { document.removeEventListener('pointerdown', go, true); document.removeEventListener('keydown', go, true); if (st.playing && audio.paused) audio.play().catch(function () {}); }
     document.addEventListener('pointerdown', go, true); document.addEventListener('keydown', go, true);
   }
-  // always random: a different song from the one playing; Previous goes back through the ones already played
+  // in list order: Next goes to the following song (after the last, back to the first); Previous restarts the song
+  // once it's past 3 seconds, otherwise goes to the one before it in the list
   function next() {
     if (!songs.length) return;
-    var r = st.i;
-    if (songs.length > 1) do { r = Math.floor(Math.random() * songs.length); } while (r === st.i);
-    st.back.push(st.i); if (st.back.length > 30) st.back.shift();
-    load(r, 0); play();
+    load(st.i + 1, 0); play();
   }
   function prev() {
-    if (audio.currentTime > 3 || !st.back.length) { audio.currentTime = 0; return; }
-    load(st.back.pop(), 0); play();
+    if (audio.currentTime > 3 || songs.length < 2) { audio.currentTime = 0; return; }
+    load(st.i - 1, 0); play();
   }
   function setPlayBtn(on) { playB.innerHTML = on ? I_PAUSE : I_PLAY; playB.title = on ? 'Pause' : 'Play'; playB.setAttribute('aria-label', playB.title); }
 
@@ -154,7 +152,7 @@ function player(songs) {
     if (audio.duration) { var pc = st.t / audio.duration * 100; fill.style.width = pc + '%'; seek.setAttribute('aria-valuenow', Math.round(pc)); }
     if (Date.now() - lastSave > 1000) { lastSave = Date.now(); save(); }
   });
-  // the end of a song: the same one again while Repeat is on, otherwise another at random
+  // the end of a song: the same one again while Repeat is on, otherwise the next one in the list
   audio.addEventListener('ended', function () { if (st.rep) { audio.currentTime = 0; play(); } else next(); });
   var repB = $('.mu-rep');
   function setRep() { repB.classList.toggle('on', st.rep); repB.setAttribute('aria-pressed', st.rep); repB.title = st.rep ? 'Repeat this song: on' : 'Repeat this song'; }
