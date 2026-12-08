@@ -545,10 +545,7 @@
       shade();
       if (ready(titleImg)) { var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth; ctx.drawImage(titleImg, CW / 2 - tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2); }
       else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
-      // (red, with a white outline round every letter so it reads clearly over the boards)
-      ctx.font = 'bold 19px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5; ctx.strokeText('Press each arrow as its ring closes. The higher round wins each game.', CW / 2, mid - 14);
-      t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19, COL.red);
+      t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19);
       // the three ways to play, each with a line saying what it is: live, leave a Best of 3, beat one (how many wait)
       var dim = 'rgba(255, 229, 41, .62)';
       if (blink) t('Press ↑ to play someone online', mid + 20, 24);
