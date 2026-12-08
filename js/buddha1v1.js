@@ -545,6 +545,9 @@
       shade();
       if (ready(titleImg)) { var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth; ctx.drawImage(titleImg, CW / 2 - tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2); }
       else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
+      // (red, with a white outline round every letter so it reads clearly over the boards)
+      ctx.font = 'bold 19px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5; ctx.strokeText('Press each arrow as its ring closes. The higher round wins each game.', CW / 2, mid - 14);
       t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19, COL.red);
       // the three ways to play, each with a line saying what it is: live, leave a Best of 3, beat one (how many wait)
       var dim = 'rgba(255, 229, 41, .62)';
@@ -553,7 +556,21 @@
       t('Press ↓ to leave a Best of 3', mid + 64, 20);
       t('Set 3 scores for anyone to beat', mid + 81, 15, dim);
       t('Press → to beat a Best of 3', mid + 107, 20);
-      t('Take on someone’s 3 scores   ·   ' + (lobby.chals ? lobby.chals + (lobby.chals === 1 ? ' Best of 3 waiting' : ' Best of 3s waiting') : 'none waiting right now'), mid + 124, 15, dim);
+      // the number waiting: the menu's red badge (white number, 9+ at most), then "Best of 3s waiting"
+      (function () {
+        var y = mid + 124, n = lobby.chals, a = 'Take on someone’s 3 scores   ·   ', b = n ? (n === 1 ? ' Best of 3 waiting' : ' Best of 3s waiting') : 'none waiting right now';
+        if (!n) { t(a + b, y, 15, dim); return; }
+        var num = n > 9 ? '9+' : String(n);
+        ctx.font = 'bold 15px ' + FONT; var wa = ctx.measureText(a).width, wb = ctx.measureText(b).width;
+        ctx.font = 'bold 13px ' + FONT; var bw = Math.max(19, ctx.measureText(num).width + 10), bh = 19;
+        var x0 = CW / 2 - (wa + bw + wb) / 2;
+        ctx.textAlign = 'left'; ctx.font = 'bold 15px ' + FONT; ctx.fillStyle = dim; ctx.fillText(a, x0, y); ctx.fillText(b, x0 + wa + bw, y);
+        var bx = x0 + wa, by = y - 14;
+        ctx.fillStyle = COL.red; ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, bh / 2); else ctx.rect(bx, by, bw, bh);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px ' + FONT; ctx.textAlign = 'center'; ctx.fillText(num, bx + bw / 2, by + 14);
+      })();
       t('Press ← to practise', mid + 150, 20);
       t('Play on your own: the score isn’t kept', mid + 167, 15, dim);
       // what's happening to yours: how many wait, someone playing one now, or the latest result
