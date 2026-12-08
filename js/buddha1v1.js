@@ -533,7 +533,7 @@
       ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = color || COL.yellow; ctx.fillText(str, CW / 2, y);
     }
-    var blink = Math.floor(Date.now() / 450) % 2, mid = TOP + PH * 0.42;
+    var blink = Math.floor(Date.now() / 450) % 2, mid = TOP + PH * (M.mode === 'title' ? 0.37 : 0.42);
     // a backing for the messages over the middle (so the line between the boards doesn't run through them)
     function back(h, more) { var bw = M.solo ? 600 : 400, bh = h + 60 + (more || 0); ctx.fillStyle = COL.blue; ctx.fillRect(CW / 2 - bw / 2, mid - h, bw, bh); ctx.strokeStyle = COL.red; ctx.lineWidth = 3; ctx.strokeRect(CW / 2 - bw / 2, mid - h, bw, bh); }
     if (M.mode === 'count') back(100, M.solo ? 46 : 0);
@@ -543,7 +543,14 @@
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
     if (M.mode === 'title') {
       shade();
-      if (ready(titleImg)) { var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth; ctx.drawImage(titleImg, CW / 2 - tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2); }
+      // him on each side of the menu: red on the left, yellow on the right
+      (function () {
+        var side = CW / 2 - 185, h = Math.min(260, side * 1.4), w = h * 896 / 1200, y = mid + 240 - h;
+        if (side < 100) return;
+        if (ready(pic)) ctx.drawImage(pic, side / 2 - w / 2, y, w, h);
+        if (ready(yellowPic)) ctx.drawImage(yellowPic, CW - side / 2 - w / 2, y, w, h);
+      })();
+      if (ready(titleImg)) { var tw2 = Math.min(CW * 0.64, 512), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth; ctx.drawImage(titleImg, CW / 2 - tw2 / 2, mid - 50 - th2 * 0.8, tw2, th2); }
       else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
       t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19);
       // the three ways to play, each with a line saying what it is: live, leave a Best of 3, beat one (how many wait)
