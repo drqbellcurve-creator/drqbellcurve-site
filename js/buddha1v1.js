@@ -536,16 +536,15 @@
       shade();
       if (ready(titleImg)) { var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth; ctx.drawImage(titleImg, CW / 2 - tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2); }
       else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
-      t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19);
+      t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19, COL.red);
       // the three ways to play, each with a line saying what it is: live, leave a Best of 3, beat one (how many wait)
       var dim = 'rgba(255, 229, 41, .62)';
       if (blink) t('Press ↑ to play someone online', mid + 24, 24);
       t('Battle someone live', mid + 44, 15, dim);
       t('Press ↓ to leave a Best of 3', mid + 74, 20);
       t('Set 3 scores for anyone to beat', mid + 93, 15, dim);
-      t(lobby.chals ? 'Press → to beat a Best of 3   ·   ' + lobby.chals + (lobby.chals === 1 ? ' Best of 3 waiting' : ' Best of 3s waiting') : 'No Best of 3s waiting right now',
-        mid + 123, 20, lobby.chals ? null : 'rgba(255, 229, 41, .55)');
-      t('Take on someone’s 3 scores', mid + 142, 15, dim);
+      t('Press → to beat a Best of 3', mid + 123, 20);
+      t('Take on someone’s 3 scores   ·   ' + (lobby.chals ? lobby.chals + (lobby.chals === 1 ? ' Best of 3 waiting' : ' Best of 3s waiting') : 'none waiting right now'), mid + 142, 15, dim);
       // what's happening to yours: how many wait, someone playing one now, or the latest result
       var mc = lobby.mine;
       if (mc) {
