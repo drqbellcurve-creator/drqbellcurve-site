@@ -543,6 +543,8 @@
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
     if (M.mode === 'title') {
       shade();
+      if (ready(titleImg)) { var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth; ctx.drawImage(titleImg, CW / 2 - tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2); }
+      else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
       t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19);
       // the three ways to play, each with a line saying what it is: live, leave a Best of 3, beat one (how many wait)
       var dim = 'rgba(255, 229, 41, .62)';
