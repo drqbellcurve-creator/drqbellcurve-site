@@ -224,6 +224,7 @@
   /* ---------- pictures ---------- */
   function loadImg(src) { var i = new Image(); i.src = src; return i; }
   function ready(i) { return i.complete && i.naturalWidth > 0; }
+  var titlePix = null;   // (the home screen title, pixelated: made once)
   var pic = loadImg('assets/zip-character-cutout.png'), yellowPic = loadImg('assets/buddha-yellow-cutout.png'), titleImg = loadImg('assets/buddhasrevenge1v1.png'),
     redYoyo = loadImg('assets/zip-yoyo.png'), yellowYoyo = loadImg('assets/zip-yoyo-yellow.png'), hitmanYoyo = loadImg('assets/hitman.png');
   // the player's own yoyo: the Hitman if they've unlocked it in ZIP and chosen it there
@@ -543,16 +544,17 @@
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
     if (M.mode === 'title') {
       shade();
-      // the title spins round a vertical line through its middle: one full turn (eased, about 2.4 seconds), then it
-      // rests facing front for a few seconds, and again
+      // the title, in chunky pixels like an old arcade game's: drawn small once (TITLE_PX times smaller), then blown up
+      // without smoothing
       if (ready(titleImg)) {
-        var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth;
-        var SPIN = 2.4, REST = 4, ph = (Date.now() / 1000) % (SPIN + REST), sp = Math.min(1, ph / SPIN);
-        var ang = (sp < 0.5 ? 2 * sp * sp : 1 - 2 * (1 - sp) * (1 - sp)) * Math.PI * 2, sx = Math.cos(ang);
-        ctx.save(); ctx.translate(CW / 2, 0); ctx.scale(Math.abs(sx) < 0.02 ? 0.02 * (sx < 0 ? -1 : 1) : sx, 1);
-        if (sx < 0) ctx.globalAlpha = 0.85;   // (its back, a touch dimmer)
-        ctx.drawImage(titleImg, -tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2);
-        ctx.restore();
+        var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth, TITLE_PX = 4.5;
+        if (!titlePix) {
+          titlePix = document.createElement('canvas'); titlePix.width = Math.round(tw2 / TITLE_PX); titlePix.height = Math.round(th2 / TITLE_PX);
+          var pg = titlePix.getContext('2d'); pg.imageSmoothingEnabled = true; pg.imageSmoothingQuality = 'high'; pg.drawImage(titleImg, 0, 0, titlePix.width, titlePix.height);
+        }
+        var sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(titlePix, CW / 2 - tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2);
+        ctx.imageSmoothingEnabled = sm;
       }
       else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
       t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19);
