@@ -771,13 +771,13 @@
     }
   }
   // page's column on the title screen (the page's css: .b1v1-big, body.b1v1-on)
-  // That's the player's choice (remembered): the corner button turns it off and on (Esc turns it off). Only on the
+  // That's the player's choice (remembered): the corner button turns it off and on on any screen (Esc or a click off it turns it off); clicked on, the menus go full-window too. Only on the
   // site's page (the practice page doesn't have the css).
-  var wrap = cv.parentNode, bigNow = null, sitePage = !!document.querySelector('.b1v1-m');
+  var wrap = cv.parentNode, bigNow = null, sitePage = !!document.querySelector('.b1v1-m'), bigMenus = false;   // (bigMenus: the button was clicked on this visit, so the menus go full-window too)
   var bigPref = (function () { try { return localStorage.getItem('b1v1Big') !== '0'; } catch (e) { return true; } })();
-  function setBigPref(v) { bigPref = v; try { localStorage.setItem('b1v1Big', v ? '1' : '0'); } catch (e) {} }
+  function setBigPref(v) { bigPref = v; bigMenus = v; try { localStorage.setItem('b1v1Big', v ? '1' : '0'); } catch (e) {} }
   function setBig() {
-    var on = sitePage && bigPref && M.mode !== 'title' && M.mode !== 'name' && M.mode !== 'chals';
+    var on = sitePage && bigPref && (bigMenus || (M.mode !== 'title' && M.mode !== 'name' && M.mode !== 'chals'));
     if (on === bigNow) return;
     bigNow = on; wrap.classList.toggle('b1v1-big', on); document.body.classList.toggle('b1v1-on', on);
     // as big as it really is (or the window allows), not stretched
@@ -789,7 +789,7 @@
   function drawSizeBtn() {
     if (!sitePage) return;
     var b = sizeBtn(), c = 9;
-    ctx.globalAlpha = bigPref ? 1 : 0.55; ctx.strokeStyle = COL.yellow; ctx.lineWidth = 3; ctx.lineCap = 'square';
+    ctx.globalAlpha = bigNow ? 1 : 0.55; ctx.strokeStyle = COL.yellow; ctx.lineWidth = 3; ctx.lineCap = 'square';
     ctx.beginPath();
     ctx.moveTo(b.x, b.y + c); ctx.lineTo(b.x, b.y); ctx.lineTo(b.x + c, b.y);
     ctx.moveTo(b.x + b.w - c, b.y); ctx.lineTo(b.x + b.w, b.y); ctx.lineTo(b.x + b.w, b.y + c);
@@ -802,13 +802,13 @@
     var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * CW / r.width, y = (e.clientY - r.top) * CH / r.height, b = sizeBtn();
     return x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6;
   }
-  cv.addEventListener('click', function (e) { if (overSizeBtn(e)) { setBigPref(!bigPref); bigNow = null; } });
+  cv.addEventListener('click', function (e) { if (overSizeBtn(e)) { setBigPref(!bigNow); bigNow = null; } });   // (works on every screen, menus included)
   // a click on the see-through blue around the full-window game (anywhere off the game box) turns it off, as Esc does
   document.addEventListener('click', function (e) { if (bigNow && !wrap.contains(e.target)) { e.preventDefault(); setBigPref(false); bigNow = null; } }, true);
   cv.addEventListener('mousemove', function (e) {
     var over = overSizeBtn(e);
     cv.style.cursor = over ? 'pointer' : '';
-    cv.title = over ? (bigPref ? 'Full-window play is on: click to play in the page' : 'Full-window play is off: click to turn it on') : '';
+    cv.title = over ? (bigNow ? 'Full-window play is on: click to play in the page' : 'Full-window play is off: click to turn it on') : '';
   });
   function render() {
     setBig();
