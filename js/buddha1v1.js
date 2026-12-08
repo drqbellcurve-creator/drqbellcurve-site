@@ -224,7 +224,6 @@
   /* ---------- pictures ---------- */
   function loadImg(src) { var i = new Image(); i.src = src; return i; }
   function ready(i) { return i.complete && i.naturalWidth > 0; }
-  var titlePix = null;   // (the home screen title, pixelated: made once)
   var pic = loadImg('assets/zip-character-cutout.png'), yellowPic = loadImg('assets/buddha-yellow-cutout.png'), titleImg = loadImg('assets/buddhasrevenge1v1.png'),
     redYoyo = loadImg('assets/zip-yoyo.png'), yellowYoyo = loadImg('assets/zip-yoyo-yellow.png'), hitmanYoyo = loadImg('assets/hitman.png');
   // the player's own yoyo: the Hitman if they've unlocked it in ZIP and chosen it there
@@ -544,19 +543,6 @@
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
     if (M.mode === 'title') {
       shade();
-      // the title, in chunky pixels like an old arcade game's: drawn small once (TITLE_PX times smaller), then blown up
-      // without smoothing
-      if (ready(titleImg)) {
-        var tw2 = Math.min(CW * 0.8, 640), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth, TITLE_PX = 4.5;
-        if (!titlePix) {
-          titlePix = document.createElement('canvas'); titlePix.width = Math.round(tw2 / TITLE_PX); titlePix.height = Math.round(th2 / TITLE_PX);
-          var pg = titlePix.getContext('2d'); pg.imageSmoothingEnabled = true; pg.imageSmoothingQuality = 'high'; pg.drawImage(titleImg, 0, 0, titlePix.width, titlePix.height);
-        }
-        var sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(titlePix, CW / 2 - tw2 / 2, mid - 58 - th2 * 0.8, tw2, th2);
-        ctx.imageSmoothingEnabled = sm;
-      }
-      else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
       t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19);
       // the three ways to play, each with a line saying what it is: live, leave a Best of 3, beat one (how many wait)
       var dim = 'rgba(255, 229, 41, .62)';
