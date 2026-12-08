@@ -228,6 +228,27 @@
     redYoyo = loadImg('assets/zip-yoyo.png'), yellowYoyo = loadImg('assets/zip-yoyo-yellow.png'), hitmanYoyo = loadImg('assets/hitman.png');
   // the player's own yoyo: the Hitman if they've unlocked it in ZIP and chosen it there
   var mineHitman = (function () { try { return localStorage.getItem('zipHitman') === '1' && localStorage.getItem('zipYoyo') === 'hitman'; } catch (e) { return false; } })();
+  // the start screen's picture: him (red) holding his yoyo still in the 1.5 mount, drawn once at full resolution and cut
+  // to just him, his strings and the yoyo
+  var heroCv = null;
+  function hero() {
+    if (heroCv) return heroCv;
+    if (!ready(pic) || !ready(redYoyo)) return null;
+    var tt = TK_M15 + 0.001, si = TK.stepAt(tt), st = TK.STEPS[si], u = clamp((tt - TK.starts[si]) / st.dur, 0, 1), Y = TK.posAt(tt);
+    var lines = st.str(u, Y).map(function (L) { return L.map(tkPt); }), yo = tkPt(Y);
+    var yw = SPRITE.w * PIC.s * ZOOM, yh = SPRITE.h * PIC.s * ZOOM;
+    var a = zoomPt({ x: PIC.x + 92 * PIC.s, y: PIC.y + 32 * PIC.s }, ZOOM), b = zoomPt({ x: PIC.x + 836 * PIC.s, y: PIC.y + 1166 * PIC.s }, ZOOM);
+    var x0 = Math.min(a.x, yo.x - yw / 2), x1 = Math.max(b.x, yo.x + yw / 2), y0 = Math.min(a.y, yo.y - yh / 2), y1 = Math.max(b.y, yo.y + yh / 2);
+    lines.forEach(function (L) { L.forEach(function (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }); });
+    x0 -= 4; y0 -= 4; x1 += 4; y1 += 4;
+    var c = document.createElement('canvas'); c.width = Math.ceil(x1 - x0); c.height = Math.ceil(y1 - y0);
+    var g = c.getContext('2d'); g.translate(-x0, -y0);
+    var tl = zoomPt({ x: PIC.x, y: PIC.y }, ZOOM); g.drawImage(pic, tl.x, tl.y, PIC.w * PIC.s * ZOOM, PIC.h * PIC.s * ZOOM);
+    g.strokeStyle = COL.string; g.lineWidth = 2 * ZOOM; g.lineJoin = 'round'; g.lineCap = 'round';
+    lines.forEach(function (L) { g.beginPath(); L.forEach(function (q, j) { if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.stroke(); });
+    g.drawImage(redYoyo, yo.x - yw / 2, yo.y - yh / 2, yw, yh);
+    return (heroCv = c);
+  }
 
   /* ---------- drawing a board (into its own chunky buffer, in ZIP's world coordinates) ---------- */
   var ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
@@ -543,61 +564,68 @@
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
     if (M.mode === 'title') {
       shade();
-      // him on each side of the menu: red on the left, yellow on the right
-      (function () {
-        var side = CW / 2 - 185, h = Math.min(260, side * 1.4), w = h * 896 / 1200, y = mid + 240 - h;
-        if (side < 100) return;
-        if (ready(pic)) ctx.drawImage(pic, side / 2 - w / 2, y, w, h);
-        if (ready(yellowPic)) ctx.drawImage(yellowPic, CW - side / 2 - w / 2, y, w, h);
-      })();
-      if (ready(titleImg)) { var tw2 = Math.min(CW * 0.64, 512), th2 = tw2 * titleImg.naturalHeight / titleImg.naturalWidth; ctx.drawImage(titleImg, CW / 2 - tw2 / 2, mid - 50 - th2 * 0.8, tw2, th2); }
-      else t("BUDDHA'S REVENGE 1v1", mid - 58, 48);
-      t('Press each arrow as its ring closes. The higher round wins each game.', mid - 14, 19);
-      // the three ways to play, each with a line saying what it is: live, leave a Best of 3, beat one (how many wait)
-      var dim = 'rgba(255, 229, 41, .62)';
-      if (blink) t('Press ↑ to play someone online', mid + 20, 24);
-      t('Battle someone live', mid + 38, 15, dim);
-      t('Press ↓ to leave a Best of 3', mid + 64, 20);
-      t('Set 3 scores for anyone to beat', mid + 81, 15, dim);
-      t('Press → to beat a Best of 3', mid + 107, 20);
-      // the number waiting: the menu's red badge (white number, 9+ at most), then "games waiting"
-      (function () {
-        var y = mid + 124, n = lobby.chals, a = 'Take on someone’s 3 scores   ·   ', b = n ? (n === 1 ? ' game waiting' : ' games waiting') : 'none waiting right now';
-        if (!n) { t(a + b, y, 15, dim); return; }
-        var num = n > 9 ? '9+' : String(n);
-        ctx.font = 'bold 15px ' + FONT; var wa = ctx.measureText(a).width, wb = ctx.measureText(b).width;
-        ctx.font = 'bold 13px ' + FONT; var bw = Math.max(19, ctx.measureText(num).width + 10), bh = 19;
-        var x0 = CW / 2 - (wa + bw + wb) / 2;
-        ctx.textAlign = 'left'; ctx.font = 'bold 15px ' + FONT; ctx.fillStyle = dim; ctx.fillText(a, x0, y); ctx.fillText(b, x0 + wa + bw, y);
-        var bx = x0 + wa, by = y - 14;
-        ctx.fillStyle = COL.red; ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, bh / 2); else ctx.rect(bx, by, bw, bh);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 13px ' + FONT; ctx.textAlign = 'center'; ctx.fillText(num, bx + bw / 2, by + 14);
-      })();
-      t('Press ← to practise', mid + 150, 20);
-      t('Play on your own: the score isn’t kept', mid + 167, 15, dim);
+      // the title, the line under it, then him and the menu side by side as one block, centred under them: the menu's
+      // lines all start on one left edge
+      var tw2 = Math.min(CW * 0.6, 480), th2 = ready(titleImg) ? tw2 * titleImg.naturalHeight / titleImg.naturalWidth : 50, ty = TOP + 16;
+      if (ready(titleImg)) ctx.drawImage(titleImg, CW / 2 - tw2 / 2, ty, tw2, th2);
+      else t("BUDDHA'S REVENGE 1v1", ty + 44, 44);
+      var introY = ty + th2 + 22;
+      t('Press each arrow as its ring closes. The higher round wins each game.', introY, 19);
+      var dim = 'rgba(255, 229, 41, .62)', n = lobby.chals, num = n > 9 ? '9+' : String(n);
+      var badgeA = 'Take on someone’s 3 scores   ·   ', badgeB = n ? (n === 1 ? ' game waiting' : ' games waiting') : 'none waiting right now';
       // what's happening to yours: how many wait, someone playing one now, or the latest result
-      var mc = lobby.mine;
+      var mc = lobby.mine, ml = '';
       if (mc) {
-        var res = mc.result, ml = mc.playing ? mc.playing + ' is playing your Best of 3 now'
+        var res = mc.result;
+        ml = mc.playing ? mc.playing + ' is playing your Best of 3 now'
           : mc.waiting ? (mc.waiting >= 2 ? 'Your ' + mc.waiting + ' Best of 3s are waiting to be beaten' : 'Your Best of 3 is waiting to be beaten')
           : !res ? '' : res.winner === 'taker' ? mc.taker + ' beat your Best of 3, ' + res.wins[0] + '–' + res.wins[1]
           : res.winner === 'poster' ? mc.taker + ' couldn’t beat your Best of 3: you won ' + res.wins[1] + '–' + res.wins[0]
           : mc.taker + ' drew your Best of 3';
-        if (ml) t(ml, mid + 194, 16, 'rgba(255, 229, 41, .8)');
       }
-      // someone already waiting in the lobby: their name, between red "!"s like the menu's
-      if (lobby.name) {
-        var line = lobby.name + ' is waiting', y = mid + 220;
-        t(line, y, 22);
-        ctx.font = 'bold 22px ' + FONT; var lw = ctx.measureText(line).width;
-        [-1, 1].forEach(function (s) {
-          var bx = CW / 2 + s * (lw / 2 + 20), by = y - 8;
-          ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.fillStyle = COL.red; ctx.fill();
-          ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText('!', bx, by + 6);
-        });
+      // the menu's rows: [text, size, colour, gap above]
+      var rows = [
+        ['Press ↑ to play someone online', 21, null, 0, 'up'], ['Battle someone live', 15, dim, 19],
+        ['Press ↓ to leave a Best of 3', 21, null, 30], ['Set 3 scores for anyone to beat', 15, dim, 19],
+        ['Press → to beat a Best of 3', 21, null, 30], ['', 15, dim, 19, 'badge'],
+        ['Press ← to practise', 21, null, 30], ['Play on your own: the score isn’t kept', 15, dim, 19]
+      ];
+      if (ml) rows.push([ml, 15, 'rgba(255, 229, 41, .85)', 36]);
+      if (lobby.name) rows.push([lobby.name + ' is waiting', 19, null, ml ? 26 : 36, 'wait']);
+      var bw = 0, bh = 0, r, wd;
+      function rowW(r) {
+        if (r[4] === 'badge') { ctx.font = 'bold 15px ' + FONT; var w = ctx.measureText(badgeA).width + ctx.measureText(badgeB).width; if (n) { ctx.font = 'bold 13px ' + FONT; w += Math.max(19, ctx.measureText(num).width + 10); } return w; }
+        ctx.font = 'bold ' + r[1] + 'px ' + FONT; return ctx.measureText(r[0]).width + (r[4] === 'wait' ? 30 : 0);
       }
+      for (var ri = 0; ri < rows.length; ri++) { bw = Math.max(bw, rowW(rows[ri])); bh += rows[ri][3]; }
+      bh += 21 + 6;   // the first row's height, and the last's descenders
+      var hc = hero(), top2 = introY + 26, room = TOP + PH - 14 - top2;
+      var hh = Math.min(room, Math.max(bh + 40, 230)), hw = hc ? hh * hc.width / hc.height : 0, gap = hc ? 34 : 0;
+      var ux = CW / 2 - (hw + gap + bw) / 2, bx = ux + hw + gap;
+      if (hc) ctx.drawImage(hc, ux, top2 + (room - hh) / 2, hw, hh);
+      var yy = top2 + (room - bh) / 2 + 21;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      for (ri = 0; ri < rows.length; ri++) {
+        r = rows[ri]; if (ri) yy += r[3];
+        ctx.font = 'bold ' + r[1] + 'px ' + FONT; ctx.fillStyle = r[2] || COL.yellow; ctx.textAlign = 'left';
+        if (r[4] === 'up') { if (blink) ctx.fillText(r[0], bx, yy); }
+        else if (r[4] === 'badge') {
+          var wa = ctx.measureText(badgeA).width; ctx.fillText(badgeA, bx, yy);
+          if (!n) { ctx.fillText(badgeB, bx + wa, yy); continue; }
+          ctx.font = 'bold 13px ' + FONT; var bdw = Math.max(19, ctx.measureText(num).width + 10), bdh = 19, bdx = bx + wa, bdy = yy - 14;
+          ctx.fillStyle = COL.red; ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(bdx, bdy, bdw, bdh, bdh / 2); else ctx.rect(bdx, bdy, bdw, bdh);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(num, bdx + bdw / 2, bdy + 14);
+          ctx.textAlign = 'left'; ctx.font = 'bold 15px ' + FONT; ctx.fillStyle = dim; ctx.fillText(badgeB, bdx + bdw, yy);
+        } else if (r[4] === 'wait') {
+          // someone already waiting in the lobby: a red "!" like the menu's, then their name
+          ctx.beginPath(); ctx.arc(bx + 11, yy - 7, 11, 0, Math.PI * 2); ctx.fillStyle = COL.red; ctx.fill();
+          ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText('!', bx + 11, yy - 1);
+          ctx.font = 'bold ' + r[1] + 'px ' + FONT; ctx.textAlign = 'left'; ctx.fillStyle = COL.yellow; ctx.fillText(r[0], bx + 30, yy);
+        } else ctx.fillText(r[0], bx, yy);
+      }
+      ctx.textAlign = 'center';
       // someone has played one of your Best of 3s since you were last here: the result, once, over the title
       var nw = M.mode === 'title' && news();
       if (nw) {
