@@ -489,6 +489,8 @@
         if (w === 'draw') M.game--; else w.wins++;
         showResult(w);
       }
+    } else if (M.mode === 'between' && M.solo === 'practice') {
+      // practice: its result box stays up, with go again / go back, until a key is pressed
     } else if (M.mode === 'between' && M.t > 2.6 && M.solo) {
       // a challenge: the server starts each game; once it says it's all done, the end screen
       if (M.sdone) { M.mode = 'over'; M.t = 0; var won = M.sdone.kind === 'post' ? M.sdone.ok : M.sdone.winner === 'you'; if (won) SFX.win(5); else SFX.end(); }
@@ -535,6 +537,7 @@
     // a backing for the messages over the middle (so the line between the boards doesn't run through them)
     function back(h, more) { var bw = M.solo ? 600 : 400, bh = h + 60 + (more || 0); ctx.fillStyle = COL.blue; ctx.fillRect(CW / 2 - bw / 2, mid - h, bw, bh); ctx.strokeStyle = COL.red; ctx.lineWidth = 3; ctx.strokeRect(CW / 2 - bw / 2, mid - h, bw, bh); }
     if (M.mode === 'count') back(100, M.solo ? 46 : 0);
+    else if (M.mode === 'between' && M.solo === 'practice' && M.t > 0.3) back(70, 34);
     else if (M.mode === 'between' && M.t > 0.6) back(70);
     function shade() { ctx.fillStyle = 'rgba(0,10,168,.86)'; ctx.fillRect(0, TOP, CW, PH); }
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
@@ -626,6 +629,9 @@
       t(M.solo === 'practice' ? 'Practice' : M.solo ? 'Game ' + M.game + ' of ' + (M.of || 3) : 'Game ' + M.game, mid + 46, 24);
       // a challenge: the score to beat in this game (the winner's best game counts for the leaderboard)
       if (M.solo === 'take' && M.target) t('To beat: Round ' + M.target[0] + '  ·  ' + fmt(M.target[1]), mid + 72, 18);
+    } else if (M.mode === 'between' && M.solo === 'practice' && M.t > 0.3) {
+      t(M.msg, mid, 40); t(M.msg2, mid + 34, 20);
+      t('Press ↑ to go again   ·   ← to go back', mid + 72, 19, blink ? COL.yellow : 'rgba(255, 229, 41, .7)');
     } else if (M.mode === 'between' && M.t > 0.6) {
       t(M.msg, mid, 40, M.solo === 'post' || M.solo === 'practice' || M.msg.indexOf('YOU') === 0 || M.msg.indexOf('A DRAW') === 0 ? COL.yellow : COL.red);
       if (M.msg2) t(M.msg2, mid + 34, 20);
@@ -639,13 +645,7 @@
       // a challenge's end: posted (your three scores), or taken (who won, and the winner's best game, which counts)
       shade();
       var sd = M.sdone, y0 = TOP + 50;
-      if (sd.kind === 'practice') {
-        // practice: how far you got, and nothing else (it isn't kept)
-        t('PRACTICE OVER', y0 + 40, 40);
-        t('Round ' + sd.round + '  ·  ' + fmt(sd.pts) + ' points', y0 + 86, 26);
-        t('Just practice: this score isn’t kept anywhere', y0 + 124, 18, 'rgba(255, 229, 41, .8)');
-        if (M.t > 1 && blink) t('Press ↑ to go again', y0 + 190, 24);
-      } else if (sd.kind === 'post') {
+      if (sd.kind === 'post') {
         if (sd.ok) {
           t('YOUR BEST OF 3 IS UP!', y0, 40);
           t('Your scores: ' + sd.scores.map(function (s) { return 'Round ' + s[0] + ' · ' + fmt(s[1]); }).join('   /   '), y0 + 42, 19);
@@ -905,6 +905,7 @@
     if (!k) return;
     e.preventDefault();
     if (e.repeat) return;
+    if (M.mode === 'between' && M.solo === 'practice') { if (M.t > 0.3) { if (k === 'up') practice(); else if (k === 'left') gone(''); } return; }
     if (M.mode === 'play' || (M.mode === 'lap' && M.lapper === me)) { me.press(k); return; }
     if (M.mode === 'play') { me.press(k); return; }
     // the title: up to play someone now, down to post a challenge, right to see the ones waiting (each asks for the
