@@ -563,9 +563,9 @@
       t('Press ↓ to leave a Best of 3', mid + 64, 20);
       t('Set 3 scores for anyone to beat', mid + 81, 15, dim);
       t('Press → to beat a Best of 3', mid + 107, 20);
-      // the number waiting: the menu's red badge (white number, 9+ at most), then "Best of 3s waiting"
+      // the number waiting: the menu's red badge (white number, 9+ at most), then "games waiting"
       (function () {
-        var y = mid + 124, n = lobby.chals, a = 'Take on someone’s 3 scores   ·   ', b = n ? (n === 1 ? ' Best of 3 waiting' : ' Best of 3s waiting') : 'none waiting right now';
+        var y = mid + 124, n = lobby.chals, a = 'Take on someone’s 3 scores   ·   ', b = n ? (n === 1 ? ' game waiting' : ' games waiting') : 'none waiting right now';
         if (!n) { t(a + b, y, 15, dim); return; }
         var num = n > 9 ? '9+' : String(n);
         ctx.font = 'bold 15px ' + FONT; var wa = ctx.measureText(a).width, wb = ctx.measureText(b).width;
