@@ -718,12 +718,13 @@
       shade();
       t('BEAT A BEST OF 3', TOP + 46, 32);
       t('Play their 3 games with the same discs: beat more of their scores to win.', TOP + 72, 16);
+      t('Top score of the match qualifies for the leaderboard', TOP + 95, 16, 'rgba(255, 229, 41, .8)');
       var L = lobby.list || [];
       if (!L.length) t('No Best of 3s waiting right now', mid + 20, 20);
       M.sel = Math.max(0, Math.min(M.sel || 0, L.length - 1));
       var first = Math.max(0, Math.min(M.sel - 3, L.length - 7));
       for (var ci = first; ci < Math.min(L.length, first + 7); ci++) {
-        var c = L[ci], cy = TOP + 112 + (ci - first) * 34, on2 = ci === M.sel;
+        var c = L[ci], cy = TOP + 136 + (ci - first) * 34, on2 = ci === M.sel;
         if (on2) { ctx.fillStyle = COL.red; ctx.fillRect(CW / 2 - 330, cy - 23, 660, 32); }
         ctx.font = 'bold 20px ' + FONT; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = COL.yellow;
         ctx.textAlign = 'center'; ctx.fillText('Beat ' + c.name + '’s Best of 3', CW / 2, cy);   // (just the name: their scores show once it's taken)
