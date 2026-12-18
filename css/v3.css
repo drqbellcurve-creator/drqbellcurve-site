@@ -9,6 +9,15 @@
   --sticker: rgb(255, 240, 31);
   --white: rgb(255, 255, 255);
 }
+/* wide-colour screens (MacBooks, iPhones, newer monitors) show rgb(0, 10, 168) deeper and darker than ordinary LCDs
+   do: give them a slightly lighter blue so the site looks about the same on both (the pictures with this blue in them
+   have "-p3" copies to match, shown through <picture>; the games read the same media query) */
+@media (color-gamut: p3) {
+  :root { --blue: rgb(20, 36, 186); }
+  .b1v1ann .b1v1beta { background-image: url("../assets/b1v1-beta-pix-p3.png?v=6"); }
+  .b1v1ann .b1v1-bang, .b1v1wait .bang { background-image: url("../assets/b1v1-bang-pix-p3.png?v=4"); }
+}
+picture.p3 { display: contents; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; background: var(--blue); }
 body { margin: 0; background: var(--blue); color: var(--white); font: 17px/1.65 "Times New Roman", Times, serif; }
@@ -234,7 +243,7 @@ html.m .entry.lbbox { display: none; }
 .entry .slashes { margin: 12px 0 0; font: bold 15px/1.45 Georgia, serif; white-space: normal; text-align: justify; text-align-last: justify; }
 
 /* ZIP's leaderboards: a screen like the game's */
-.lbscreen { line-height: 0; background: rgb(0, 10, 168); }
+.lbscreen { line-height: 0; background: var(--blue); }
 .lbscreen canvas { display: block; width: 100%; height: auto; }
 
 /* the menu's ZIP logo sits in the middle of its highlight, the same space above and below */

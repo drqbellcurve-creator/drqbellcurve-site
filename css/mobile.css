@@ -33,7 +33,7 @@ html.m .m-text, html.m .m-box { word-spacing: normal !important; }
 html.m .m-holder, html.m .m-box { width: auto !important; padding: 12px !important; }
 html.m .m-holder > .m-row:first-child { margin-top: 4px; }
 html.m .m-media { display: block; margin: 0 auto; max-width: 100%; }
-html.m .m-media > img, html.m .m-media > video, html.m .m-media > canvas {
+html.m .m-media > img, html.m .m-media > picture > img, html.m .m-media > video, html.m .m-media > canvas {
   display: block; width: 100% !important; height: 100% !important;
 }
 html.m .m-bar { width: auto !important; height: 5px !important; margin: 4px -12px !important; }

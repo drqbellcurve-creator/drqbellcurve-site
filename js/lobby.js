@@ -9,7 +9,7 @@
   var st = document.createElement('style');
   st.textContent = '.side nav a.b1v1-link{position:relative}' +
     '.b1v1-bang{position:absolute;top:-7px;right:-12px;width:17px;height:17px;border-radius:50%;background:rgb(242,32,15);color:#fff;' +
-    'font:bold 13px/17px Georgia,serif;text-align:center;box-shadow:0 0 0 2px rgb(0,10,168);pointer-events:none;animation:b1v1-bang 1s ease-in-out infinite alternate}' +
+    'font:bold 13px/17px Georgia,serif;text-align:center;box-shadow:0 0 0 2px var(--blue,rgb(0,10,168));pointer-events:none;animation:b1v1-bang 1s ease-in-out infinite alternate}' +
     '@keyframes b1v1-bang{from{transform:scale(1)}to{transform:scale(1.18)}}' +
     // the number of challenges waiting: the same red badge, still (only the live "!" pulses)
     '.b1v1-bang.b1v1-count{animation:none;width:auto;min-width:17px;padding:0 3px;box-sizing:border-box;border-radius:9px}';

@@ -16,7 +16,7 @@
 
   /* ---------- the world (as in ZIP: the same picture, sizes and trick view) ---------- */
   var W = 1045, H = 640, PIX = 2 / 1.2;
-  var COL = { blue: 'rgb(0, 10, 168)', yellow: 'rgb(255, 229, 41)', string: 'rgb(228, 228, 222)', red: 'rgb(242, 32, 15)' };
+  var COL = { blue: (window.matchMedia && matchMedia('(color-gamut: p3)').matches ? 'rgb(20, 36, 186)' : 'rgb(0, 10, 168)'), yellow: 'rgb(255, 229, 41)', string: 'rgb(228, 228, 222)', red: 'rgb(242, 32, 15)' };
   var FONT = 'Georgia, serif';
   var PIC = { x: 402, y: 320, s: 4 / 15, w: 896, h: 1200 };
   var SPRITE = { w: 178, h: 194 };
@@ -560,7 +560,7 @@
     if (M.mode === 'count') back(100, M.solo ? 46 : 0);
     else if (M.mode === 'between' && M.solo === 'practice' && M.t > 0.3) back(70, 34);
     else if (M.mode === 'between' && M.t > 0.6) back(70);
-    function shade() { ctx.fillStyle = 'rgba(0,10,168,.86)'; ctx.fillRect(0, TOP, CW, PH); }
+    function shade() { ctx.fillStyle = COL.blue.replace('rgb', 'rgba').replace(')', ', .86)'); ctx.fillRect(0, TOP, CW, PH); }
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
     if (M.mode === 'title') {
       shade();

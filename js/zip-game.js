@@ -9,7 +9,7 @@
 /* ---------- layout and tuning ---------- */
 var W = 1045, H = 640;          // the blue panel's inside, below the menu bars
 var PIX = 2 / 1.2;              // size of one game pixel, in page pixels (bigger = chunkier)
-var COL = { blue: 'rgb(0, 10, 168)', yellow: 'rgb(255, 229, 41)', string: 'rgb(228, 228, 222)' };
+var COL = { blue: (window.matchMedia && matchMedia('(color-gamut: p3)').matches ? 'rgb(20, 36, 186)' : 'rgb(0, 10, 168)'), yellow: 'rgb(255, 229, 41)', string: 'rgb(228, 228, 222)' };
 var FONT = 'Georgia, serif';
 // The character cut-out (drawn at 239 x 320, 4/15 of the original picture) stands at the bottom, in the middle.
 var PIC = { x: 402, y: 320, s: 4 / 15, w: 896, h: 1200 };
