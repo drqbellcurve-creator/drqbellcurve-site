@@ -76,6 +76,15 @@ var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: '
   Object.keys(UNLOCKS).forEach(function (n) { try { localStorage.setItem(UNLOCKS[n].key, '1'); } catch (e) {} });
   location.replace(location.pathname);
 })();
+// and zip.html?lockall=1 locks them all again, back to the red yoyo, as if playing for the first time (owner only too)
+(function () {
+  if (!/[?&]lockall=1/.test(location.search)) return;
+  var dev = false; try { dev = localStorage.getItem('zipDev') === '1' || location.protocol === 'file:'; } catch (e) {}
+  if (!dev) return;
+  Object.keys(UNLOCKS).forEach(function (n) { try { localStorage.removeItem(UNLOCKS[n].key); } catch (e) {} });
+  try { localStorage.setItem('zipYoyo', 'red'); } catch (e) {}
+  location.replace(location.pathname);
+})();
 function isUnlocked(n) { try { return window.localStorage.getItem(UNLOCKS[n].key) === '1'; } catch (e) { return false; } }
 var unlocked = {}; Object.keys(UNLOCKS).forEach(function (n) { unlocked[n] = isUnlocked(n); });
 function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1'); } catch (e) {} unlocked[n] = true; pickYoyo(n); }
