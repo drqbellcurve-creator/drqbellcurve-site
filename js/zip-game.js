@@ -97,8 +97,8 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
   peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
-var TEASE = { hitman: 'assets/blur-hitman.png?v=3', freehand: 'assets/blur-freehand.png?v=3', marmot: 'assets/blur-woolymarmot.png?v=3', peak: 'assets/blur-peak.png?v=3', grind: 'assets/blur-grindmachine2.png?v=3', renegade: 'assets/blur-renegade.png?v=3',
-  darkmagic: 'assets/blur-darkmagic.png?v=3', project: 'assets/blur-project.png?v=3', goodevil: 'assets/blur-goodandevil.png?v=3', genesis: 'assets/blur-genesis.png?v=3', y888: 'assets/blur-888.png?v=3' };
+var TEASE = { hitman: 'assets/blur-hitman.png?v=4', freehand: 'assets/blur-freehand.png?v=4', marmot: 'assets/blur-woolymarmot.png?v=4', peak: 'assets/blur-peak.png?v=4', grind: 'assets/blur-grindmachine2.png?v=4', renegade: 'assets/blur-renegade.png?v=4',
+  darkmagic: 'assets/blur-darkmagic.png?v=4', project: 'assets/blur-project.png?v=4', goodevil: 'assets/blur-goodandevil.png?v=4', genesis: 'assets/blur-genesis.png?v=4', y888: 'assets/blur-888.png?v=4' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
 function haveYoyo(n) { return n === 'red' || !!unlocked[n]; }
 // once one's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
