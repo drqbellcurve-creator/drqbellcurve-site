@@ -342,7 +342,37 @@ function keysFor() {
     .filter(function (k) { return k.t >= sw0 && k.t <= TOTAL; });
   return KEYS;
 }
+// move 1's string, smoothed (the user found it shaky there): its shots are blended with tangents that respect how far
+// apart in time they are (some are only 0.01 s apart, which made the plain blend overshoot and wobble), and each moment
+// is then averaged with the moments either side (SLACK_SMOOTH), easing off toward move 1's ends so they stay put
+var SLACK_SMOOTH = 0.05;
 function keyedSlack(tt) {
+  // (from leaving the trapeze, a shot, to a shot in move 2's dip, where the smoothing has eased off to nothing)
+  var a = starts[1], b = M1_SMOOTH_END();
+  if (!(tt > a && tt < b)) return keyedM1(tt);   // (move 2 too: time-aware tangents, so the speed carries on smoothly through the hand-over)
+  var sg = Math.min(SLACK_SMOOTH, (tt - a) / 2.5, (b - tt) / 2.5), acc = null, wt = 0;
+  for (var j = -6; j <= 6; j++) {
+    var x = j / 3, w = Math.exp(-x * x / 2), P = keyedM1(Math.max(a, Math.min(b, tt + x * sg)));
+    if (!acc) acc = P.map(function () { return { x: 0, y: 0 }; });
+    for (var k = 0; k < P.length; k++) { acc[k].x += w * P[k].x; acc[k].y += w * P[k].y; }
+    wt += w;
+  }
+  return acc.map(function (p) { return { x: p.x / wt, y: p.y / wt }; });
+}
+// the shots blended with time-aware tangents (non-uniform Catmull-Rom, as a cubic Hermite through them)
+// (on through the dip: to move 2's second shot, so the quick change into its first one is eased too)
+function M1_SMOOTH_END() { var K2 = keysFor(), n = 0; for (var i = 0; i < K2.length; i++) if (K2[i].t >= starts[4] && ++n === 2) return K2[i].t; return starts[4]; }
+function keyedM1(tt) {
+  var K2 = keysFor(), i = 0;
+  while (i < K2.length - 2 && tt > K2[i + 1].t) i++;
+  var A = K2[i], B = K2[i + 1], P0 = K2[Math.max(0, i - 1)], P3 = K2[Math.min(K2.length - 1, i + 2)];
+  var h = (B.t - A.t) || 1e-6, u = Math.max(0, Math.min(1, (tt - A.t) / h));
+  var h00 = 2 * u * u * u - 3 * u * u + 1, h10 = u * u * u - 2 * u * u + u, h01 = -2 * u * u * u + 3 * u * u, h11 = u * u * u - u * u;
+  function tan(prev, cur, next) { var d = (next.t - prev.t) || 1e-6; return function (j, c) { return (next.pts[j][c] - prev.pts[j][c]) / d; }; }
+  var mA = tan(P0, A, B), mB = tan(A, B, P3);
+  return A.pts.map(function (p, j) { return { x: h00 * p.x + h10 * h * mA(j, 'x') + h01 * B.pts[j].x + h11 * h * mB(j, 'x'), y: h00 * p.y + h10 * h * mA(j, 'y') + h01 * B.pts[j].y + h11 * h * mB(j, 'y') }; });
+}
+function keyedRaw(tt) {
   var K2 = keysFor(), i = 0;
   while (i < K2.length - 2 && tt > K2[i + 1].t) i++;
   // a smooth blend through the shapes (Catmull-Rom, point by point), so it doesn't hitch at each one
