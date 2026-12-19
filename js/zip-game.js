@@ -1860,7 +1860,7 @@ function setBig(on) {
 // back up as it closes; otherwise its top is level with the game's.
 var COLL_BTN = { x: W - 22 - 92, y: H - 58, w: 92, h: 46 }, coll = null;
 // the box's layout, in page pixels: where the places start, each row's height, a place's size (its height follows)
-var COLL_TOP = 26, COLL_ROW = 46, COLL_BOX = 30;
+var COLL_TOP = 26, COLL_ROW = 40, COLL_BOX = 30;   // (no names under them now: the rows sit closer)
 var COLL_FOOT = 30;   // the foot of the box, for what unlocks the yoyo under the pointer
 function collHeight() { return COLL_TOP + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + COLL_FOOT + 2 + 4; }   // (and its frame)
 // the butterfly yoyo side on: two halves flaring out from a thin axle
@@ -1934,6 +1934,16 @@ function collPlace() {
   coll.el.style.top = Math.round(top) + 'px';
   coll.el.style.height = collHeight() + 'px';
 }
+// a place's hollow yellow corners
+function collCorners(x, cx, cy, box) {
+  var hb = box / 2 - 2, a = 7;
+  x.strokeStyle = COL.yellow; x.lineWidth = 2; x.lineCap = 'square'; x.beginPath();
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
+    var px = cx + d[0] * hb, py = cy + d[1] * hb;
+    x.moveTo(px - d[0] * a, py); x.lineTo(px, py); x.lineTo(px, py - d[1] * a);
+  });
+  x.stroke();
+}
 // the box's picture, at the game's resolution (as many of its pixels to a page pixel as the game has)
 function collRefresh() {
   if (!coll || !coll.open) return;
@@ -1952,31 +1962,21 @@ function collRefresh() {
     var n = COLLECTION[i], cx = colW * (i % cols + 0.5), cy = top + rowH * Math.floor(i / cols) + box / 2 + 2;
     if (n && haveYoyo(n)) {
       var img = yoyoImgOf(n);
-      if (ready(img)) { var s2 = box / Math.max(img.naturalWidth, img.naturalHeight), w2 = img.naturalWidth * s2, h2 = img.naturalHeight * s2; x.drawImage(img, cx - w2 / 2, cy - h2 / 2, w2, h2); }
-      // the name under it, always on one line: smaller lettering if it needs it
-      var fs = 9; x.font = 'bold ' + fs + 'px ' + FONT;
-      while (fs > 5 && x.measureText(yoyoName(n)).width > colW - 3) { fs -= 0.5; x.font = 'bold ' + fs + 'px ' + FONT; }
-      t(yoyoName(n), cx, cy + box / 2 + 10, fs, '#ffffff');
+      if (ready(img)) { var s2 = (box - 6) / Math.max(img.naturalWidth, img.naturalHeight), w2 = img.naturalWidth * s2, h2 = img.naturalHeight * s2; x.drawImage(img, cx - w2 / 2, cy - h2 / 2, w2, h2); }
+      // with the pointer on it: its corners, and its name at the foot
+      if (i === coll.hover) { collCorners(x, cx, cy, box); note = yoyoName(n); }
     } else {
       // a blur of what's to come, behind the question mark
       var ti = n && teaseImg[n];
       if (ti && ready(ti)) { var s3 = (box - 2) / Math.max(ti.naturalWidth, ti.naturalHeight); x.globalAlpha = 0.85; x.drawImage(ti, cx - ti.naturalWidth * s3 / 2, cy - ti.naturalHeight * s3 / 2, ti.naturalWidth * s3, ti.naturalHeight * s3); x.globalAlpha = 1; }
       // hollow: just the corners, in yellow, and a question mark (a blur's corners only while the pointer's on it)
       var teased = !!(ti && ready(ti)), hov = i === coll.hover;
-      if (!teased || hov) {
-        var hb = box / 2 - 2, a = 7;
-        x.strokeStyle = COL.yellow; x.lineWidth = 2; x.lineCap = 'square'; x.beginPath();
-        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
-          var px = cx + d[0] * hb, py = cy + d[1] * hb;
-          x.moveTo(px - d[0] * a, py); x.lineTo(px, py); x.lineTo(px, py - d[1] * a);
-        });
-        x.stroke();
-      }
+      if (!teased || hov) collCorners(x, cx, cy, box);
       t('?', cx, cy + 7, 18);
       if (teased && hov && TEASE_HOW[n]) note = TEASE_HOW[n];
     }
   }
-  // what unlocks the blur under the pointer, at the foot: one line if it fits, else two, smaller if need be
+  // at the foot: the name of the yoyo under the pointer, or what unlocks the blur under it: one line if it fits, else two, smaller if need be
   if (note) {
     var fy = ch - COLL_FOOT + 4, fsz = 10, lines = [note];
     x.font = 'bold ' + fsz + 'px ' + FONT;
@@ -1984,7 +1984,7 @@ function collRefresh() {
       var wds = note.split(' '), half = Math.ceil(wds.length / 2); lines = [wds.slice(0, half).join(' '), wds.slice(half).join(' ')];
       while (fsz > 6 && Math.max(x.measureText(lines[0]).width, x.measureText(lines[1]).width) > cw - 8) { fsz -= 0.5; x.font = 'bold ' + fsz + 'px ' + FONT; }
     }
-    lines.forEach(function (L, j) { t(L, cw / 2, fy + (lines.length === 1 ? 12 : 9) + j * 12, fsz, '#ffffff'); });
+    lines.forEach(function (L, j) { t(L, cw / 2, fy + (lines.length === 1 ? 12 : 9) + j * 12, fsz); });   // (yellow, like all its lettering)
   }
   var dpr = window.devicePixelRatio || 1, W2 = Math.round(cw * dpr), H2 = Math.round(ch * dpr);
   if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
