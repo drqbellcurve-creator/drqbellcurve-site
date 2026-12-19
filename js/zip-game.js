@@ -893,8 +893,8 @@ function escStop() {
   } else {
     // the second bar, in the Green Triangle mount
     c.wraps2 = w; countQuad('escolar', w);
-    // one perfect trick, then one bad one, in the same mini game: Good and Evil
-    if (c.wraps === 5 && w < ESC.goEiffel) toUnlock('goodevil');
+    // one perfect trick, then one bad one (a snag: below double, the user), in the same mini game: Good and Evil
+    if (c.wraps === 5 && !w) toUnlock('goodevil');
     c.go = w >= ESC.goEiffel ? 'eiffel' : 'stay';
     floatText(w >= ESC.goEiffel ? EIFFEL_NAMES[w] : w ? 'NOT ENOUGH' : 'TOO LOW', BAR.cx, BAR.y - 26);
     if (c.go === 'eiffel') SFX.loop();
@@ -1061,7 +1061,7 @@ function yuStop() {
   SFX.press();
   countQuad('yuuki', w);
   if (w === 5) c.perfect = true;
-  else if (w < need && c.perfect) toUnlock('goodevil');   // a perfect bar before, and now a bad one: Good and Evil
+  else if (!w && c.perfect) toUnlock('goodevil');   // a perfect bar before, and now a snag (below double, not just short of the bar's need): Good and Evil
   if (c.barN === 1) {
     c.wraps = w;
     if (w < need) { escMiss(); return; }
