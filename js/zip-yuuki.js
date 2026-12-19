@@ -137,12 +137,12 @@ var CATCH = 0.86;         // where the yoyo is (as a fraction of its flight) whe
 var LOOPOVER = 0.49;     // from there: the yoyo settles into the double or nothing while the loop swings on over the
                           // top and down onto W (was 0.65: the user wanted it taut sooner)
 var PACE = 1.2;           // the whole trick plays 20% faster than the times here (shot times stay as they are)
-var M1_FAST = 1.15 * 1.2; // move 1 plays a further 15% faster, and then 20% faster again (the user, 2026-12-18)
+var M1_FAST = 1.15;       // move 1 plays a further 15% faster (the 20% more on top came off again: the user wanted it slower)
 var P2_FAST = 1.05;       // move 2 plays 5% faster
 var M1_END_FAST = 1.25;   // and the last 15% of its motion (the pull taut into the double or nothing) 25% faster again
 // how fast the trick plays at a moment (times the times here), with short smooth changes so the yoyo doesn't jerk
 function rateAt(tt) {
-  var m1end = starts[4], tail = m1end - 0.15 * (m1end - starts[1]), w = 0.04;
+  var m1end = starts[4], tail = m1end - 0.15 * (m1end - starts[1]), w = 0.3;   // (w: long, gentle changes of speed)
   function sm(x, a) { return ease((x - a + w / 2) / w); }   // 0 before a, 1 after, over w
   var r = P2_FAST + (M1_FAST - P2_FAST) * (1 - sm(tt, m1end));
   r *= 1 + (M1_END_FAST - 1) * sm(tt, tail) * (1 - sm(tt, m1end));
@@ -234,6 +234,7 @@ function build() {
   // (later reps' dips can be a touch shorter: map their times by where each rep starts)
   REP_STARTS = []; STEPS.forEach(function (s, i) { if (s.kind === 'dip') REP_STARTS.push(starts[i]); });
   KEYS = null;
+  buildM1();
 }
 // after the swing: on along its path from CATCH into the double or nothing, at the speed it had, slowing to rest
 function settle(u) {
@@ -252,7 +253,30 @@ function loopAt(U) { var v = Math.min(1, U / CATCH); return PATH.loop.atDist(PAT
 
 function stepAt(tt) { var i = 0; while (i < STEPS.length - 1 && tt >= starts[i + 1]) i++; return i; }
 function uIn(tt) { var i = stepAt(tt); return Math.max(0, Math.min(1, (tt - starts[i]) / STEPS[i].dur)); }
-function posAt(tt) { var i = stepAt(tt); return STEPS[i].yo(uIn(tt)); }
+function posAt(tt) { if (M1 && tt > starts[1] && tt < starts[4]) return m1At(tt); var i = stepAt(tt); return STEPS[i].yo(uIn(tt)); }
+// move 1, smoothed: how far along its path the yoyo is at each moment, as the steps have it, but averaged over a
+// moment either side (M1_SMOOTH), so its speed changes gently (where the swing hands over to the settle it slowed all
+// at once). The ends stay put: it still leaves the trapeze from rest and reaches the mount on time.
+var M1 = null, M1_SMOOTH = 0.09;
+function rawDist(tt) {
+  var i = stepAt(tt), st = STEPS[i], u = uIn(tt), L = PATH.yoyo.length;
+  if (st.kind === 'swing') return L * timeWarp(st.u[0] + (st.u[1] - st.u[0]) * u);
+  if (st.kind === 'loop') { var v0 = LOOPOVER / (SWING_T * (1 - CATCH)), h = (1 - KEEP) * (1 - Math.pow(1 - u, Math.max(1, v0))) + KEEP * u, tw0 = timeWarp(CATCH); return L * (tw0 + (1 - tw0) * Math.max(0, Math.min(1, h))); }
+  return tt <= starts[1] ? 0 : L;
+}
+function buildM1() {
+  M1 = null;
+  var a = starts[1], b = starts[4], N = 400, T = [], D = [], L = PATH.yoyo.length, vEnd = (rawDist(b) - rawDist(b - 0.002)) / 0.002;
+  function raw(t) { return t < a ? 0 : t > b ? L + vEnd * (t - b) : rawDist(t); }
+  for (var k = 0; k <= N; k++) {
+    var t = a + (b - a) * k / N, sg = Math.min(M1_SMOOTH, (t - a) / 2.5, (b - t) / 2.5), sum = 0, wt = 0;
+    if (sg < 1e-4) { T.push(t); D.push(raw(t)); continue; }
+    for (var j = -20; j <= 20; j++) { var x = j / 8, w = Math.exp(-x * x / 2); sum += w * raw(t + x * sg); wt += w; }
+    T.push(t); D.push(sum / wt);
+  }
+  M1 = { a: a, b: b, N: N, D: D };
+}
+function m1At(tt) { var f = (tt - M1.a) / (M1.b - M1.a) * M1.N, i = Math.max(0, Math.min(M1.N - 1, Math.floor(f))), w = f - i; return PATH.yoyo.atDist(Math.max(0, Math.min(PATH.yoyo.length, M1.D[i] + (M1.D[i + 1] - M1.D[i]) * w))); }
 
 // ---- the strings: a list of points (straight lines), or {sp: points} (a smooth curve through them) ----
 function strings(tt) {
