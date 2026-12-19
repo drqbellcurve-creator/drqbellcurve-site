@@ -137,13 +137,14 @@ var CATCH = 0.86;         // where the yoyo is (as a fraction of its flight) whe
 var LOOPOVER = 0.49;     // from there: the yoyo settles into the double or nothing while the loop swings on over the
                           // top and down onto W (was 0.65: the user wanted it taut sooner)
 var PACE = 1.2;           // the whole trick plays 20% faster than the times here (shot times stay as they are)
-var M1_FAST = 1.15;       // move 1 plays a further 15% faster
+var M1_FAST = 1.15 * 1.2; // move 1 plays a further 15% faster, and then 20% faster again (the user, 2026-12-18)
+var P2_FAST = 1.05;       // move 2 plays 5% faster
 var M1_END_FAST = 1.25;   // and the last 15% of its motion (the pull taut into the double or nothing) 25% faster again
 // how fast the trick plays at a moment (times the times here), with short smooth changes so the yoyo doesn't jerk
 function rateAt(tt) {
   var m1end = starts[4], tail = m1end - 0.15 * (m1end - starts[1]), w = 0.04;
   function sm(x, a) { return ease((x - a + w / 2) / w); }   // 0 before a, 1 after, over w
-  var r = 1 + (M1_FAST - 1) * (1 - sm(tt, m1end));
+  var r = P2_FAST + (M1_FAST - P2_FAST) * (1 - sm(tt, m1end));
   r *= 1 + (M1_END_FAST - 1) * sm(tt, tail) * (1 - sm(tt, m1end));
   return PACE * r;
 }
@@ -353,7 +354,7 @@ window.ZIP_YUUKI = {
   dipEnd: P2_START + DIP_T,             // the end of a rep's dip
   dipT: DIP_T, dip2T: DIP2_T,
   rate: rateAt,                         // lab time per second at a moment (move 2 plays at PACE)
-  pace: PACE,
+  pace: PACE * P2_FAST,               // move 2's speed (lab time per second)
   at: at
 };
 })();
