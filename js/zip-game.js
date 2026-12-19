@@ -62,7 +62,11 @@ function isUnlocked(n) { try { return window.localStorage.getItem(UNLOCKS[n].key
 var unlocked = { hitman: isUnlocked('hitman'), freehand: isUnlocked('freehand'), marmot: isUnlocked('marmot') };
 function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1'); } catch (e) {} unlocked[n] = true; pickYoyo(n); }
 // the YQYQ collection: every yoyo there is to have, in order (the rest of its 15 places are still to come)
-var COLLECTION = ['red', 'hitman', 'freehand', 'marmot'], COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
+// (null: a place still to be filled; peak, grind and renegade are still to come, shown only as blurs)
+var COLLECTION = ['red', 'hitman', 'freehand', 'marmot', null, 'peak', null, null, 'grind', null, null, null, 'renegade', null, null];
+var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
+// a very blurry glimpse behind the question mark, for these while they're locked
+var TEASE = { marmot: 'assets/blur-woolymarmot.png', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
 function haveYoyo(n) { return n === 'red' || !!unlocked[n]; }
 // once one's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
@@ -1287,8 +1291,9 @@ function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png'), yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
+Object.keys(TEASE).forEach(function (n) { teaseImg[n] = loadImg(TEASE[n]); });
 
 function resize() {
   var pc = document.getElementById('page-center');
@@ -1844,6 +1849,9 @@ function setBig(on) {
 // is chosen on the start screen. With the music player out it sits just below it, sliding down as the player opens and
 // back up as it closes; otherwise its top is level with the game's.
 var COLL_BTN = { x: W - 22 - 92, y: H - 58, w: 92, h: 46 }, coll = null;
+// the box's layout, in page pixels: where the places start, each row's height, a place's size (its height follows)
+var COLL_TOP = 26, COLL_ROW = 46, COLL_BOX = 30;
+function collHeight() { return COLL_TOP + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + 2 + 4; }   // (and its frame)
 // the butterfly yoyo side on: two halves flaring out from a thin axle
 function butterfly(x, y, r, col) {
   g.fillStyle = col; g.beginPath();
@@ -1878,7 +1886,10 @@ function collBuild() {
       '.zip-coll{position:absolute;left:calc(100% + 12px);top:0;z-index:29;width:160px;box-sizing:border-box;background:var(--blue);border:2px solid var(--red);' +
         'clip-path:inset(0 100% 0 0);visibility:hidden;transition:clip-path .3s ease,top .3s ease,visibility 0s linear .3s}' +
       '.zip-coll.open{clip-path:inset(0 0 0 0);visibility:visible;transition:clip-path .3s ease,top .3s ease}' +
-      '.zip-coll canvas{display:block;width:100%;height:100%;image-rendering:pixelated}';
+      '.zip-coll canvas{display:block;width:100%;height:100%;image-rendering:pixelated}' +
+      // while the collection is out, the music player unrolls downward from its top edge and rolls back up (instead
+      // of from the side), and the box slides down and up with it
+      'html.zip-coll-out .mu-panel{clip-path:inset(0 0 100% 0)}html.zip-coll-out .mu-panel.open{clip-path:inset(0 0 0 0)}';
     document.head.appendChild(css);
   }
   if (getComputedStyle(art).position === 'static') art.style.position = 'relative';
@@ -1902,7 +1913,7 @@ function collPlace() {
     if (mu.classList.contains('open')) top = Math.max(0, (mr.bottom - ar.top) * k + 12 - art.clientTop);
   }
   coll.el.style.top = Math.round(top) + 'px';
-  coll.el.style.height = art.offsetHeight + 'px';   // about as tall as the game
+  coll.el.style.height = collHeight() + 'px';
 }
 // the box's picture, at the game's resolution (as many of its pixels to a page pixel as the game has)
 function collRefresh() {
@@ -1917,18 +1928,20 @@ function collRefresh() {
   x.fillStyle = COL.blue; x.fillRect(0, 0, cw, ch);
   function t(str, tx, ty, size, color) { x.font = 'bold ' + size + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = color || COL.yellow; x.fillText(str, tx, ty); }
   t('YQYQ COLLECTION', cw / 2, 17, 12);
-  var cols = 3, colW = cw / cols, top = 28, rowH = (ch - top - 4) / Math.ceil(COLL_SLOTS / cols), box = Math.min(34, colW - 14);
+  var cols = 3, colW = cw / cols, top = COLL_TOP, rowH = COLL_ROW, box = COLL_BOX;
   for (var i = 0; i < COLL_SLOTS; i++) {
     var n = COLLECTION[i], cx = colW * (i % cols + 0.5), cy = top + rowH * Math.floor(i / cols) + box / 2 + 2;
     if (n && haveYoyo(n)) {
       var img = yoyoImgOf(n);
       if (ready(img)) { var s2 = box / Math.max(img.naturalWidth, img.naturalHeight), w2 = img.naturalWidth * s2, h2 = img.naturalHeight * s2; x.drawImage(img, cx - w2 / 2, cy - h2 / 2, w2, h2); }
-      // the name under it, on two lines if it's too wide for one
-      x.font = 'bold 9px ' + FONT;
-      var words = yoyoName(n).split(' '), lines = [words.shift()];
-      words.forEach(function (wd) { var tryL = lines[lines.length - 1] + ' ' + wd; if (x.measureText(tryL).width <= colW - 4) lines[lines.length - 1] = tryL; else lines.push(wd); });
-      lines.forEach(function (L, j) { t(L, cx, cy + box / 2 + 11 + j * 10, 9, '#ffffff'); });
+      // the name under it, always on one line: smaller lettering if it needs it
+      var fs = 9; x.font = 'bold ' + fs + 'px ' + FONT;
+      while (fs > 5 && x.measureText(yoyoName(n)).width > colW - 3) { fs -= 0.5; x.font = 'bold ' + fs + 'px ' + FONT; }
+      t(yoyoName(n), cx, cy + box / 2 + 10, fs, '#ffffff');
     } else {
+      // a blur of what's to come, behind the question mark
+      var ti = n && teaseImg[n];
+      if (ti && ready(ti)) { var s3 = (box - 2) / Math.max(ti.naturalWidth, ti.naturalHeight); x.globalAlpha = 0.85; x.drawImage(ti, cx - ti.naturalWidth * s3 / 2, cy - ti.naturalHeight * s3 / 2, ti.naturalWidth * s3, ti.naturalHeight * s3); x.globalAlpha = 1; }
       // hollow: just the corners, in yellow, and a question mark
       var hb = box / 2 - 2, a = 7;
       x.strokeStyle = COL.yellow; x.lineWidth = 2; x.lineCap = 'square'; x.beginPath();
@@ -1949,6 +1962,7 @@ function collOpen(on) {
   if (!collBuild()) return;
   coll.open = on; collPlace();
   coll.el.classList.toggle('open', on);
+  document.documentElement.classList.toggle('zip-coll-out', on);
   collRefresh();
 }
 window.addEventListener('resize', function () { if (big) { setBig(false); setBig(true); } });
