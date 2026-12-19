@@ -1991,8 +1991,17 @@ function collBuild() {
     if (collPickable(i)) { pickYoyo(COLLECTION[i]); SFX.wake(); SFX.press(); }
   });
   coll.cv.addEventListener('mouseleave', function () { if (coll.hover !== -1) { coll.hover = -1; collRefresh(); } });
-  var mu = document.getElementById('mu-panel');
-  if (mu && window.MutationObserver) new MutationObserver(collPlace).observe(mu, { attributes: true, attributeFilter: ['class'] });
+  // follow the music player up and down; it may not be built yet (the panel now opens as the page loads), so wait for it
+  var follow = function () {
+    var mu = document.getElementById('mu-panel');
+    if (!mu) return false;
+    new MutationObserver(collPlace).observe(mu, { attributes: true, attributeFilter: ['class'] });
+    collPlace(); return true;
+  };
+  if (window.MutationObserver && !follow()) {
+    var wait = new MutationObserver(function () { if (follow()) wait.disconnect(); });
+    wait.observe(document.documentElement, { childList: true, subtree: true });
+  }
   window.addEventListener('resize', function () { collPlace(); collRefresh(); });
   return coll;
 }
