@@ -55,17 +55,17 @@ var JENS = { pts: 3000, w: 54, h: 72, r: 29, chance: 0.12 };
 var BEST_KEY = 'zipShotBest';
 // Yoyos to unlock; once one is, it's his yoyo from then on, and the browser remembers it (like the best score):
 // the Hitman (hitman.png), for reaching round 5 of Buddha's Revenge (HITMAN.round); the Freehand 1 (freehand1.png), for
-// a quintuple on both of Escolar's bars
-var HITMAN = { round: 5 };
-var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' } };
+// a quintuple on both of Escolar's bars; the Wooly Marmot (woolymarmot.png), for three Jens quintuples in one game
+var HITMAN = { round: 5 }, MARMOT = { quins: 3 };
+var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' }, marmot: { key: 'zipMarmot', name: 'WOOLY MARMOT' } };
 function isUnlocked(n) { try { return window.localStorage.getItem(UNLOCKS[n].key) === '1'; } catch (e) { return false; } }
-var unlocked = { hitman: isUnlocked('hitman'), freehand: isUnlocked('freehand') };
+var unlocked = { hitman: isUnlocked('hitman'), freehand: isUnlocked('freehand'), marmot: isUnlocked('marmot') };
 function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1'); } catch (e) {} unlocked[n] = true; pickYoyo(n); }
 // once one's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
 var YOYO_KEY = 'zipYoyo';
-function yoyoList() { return ['red'].concat(['hitman', 'freehand'].filter(function (n) { return unlocked[n]; })); }
+function yoyoList() { return ['red'].concat(['hitman', 'freehand', 'marmot'].filter(function (n) { return unlocked[n]; })); }
 function anyUnlocked() { return yoyoList().length > 1; }
-var yoyoPick = (function () { try { var v = window.localStorage.getItem(YOYO_KEY); return v === 'hitman' || v === 'freehand' ? v : 'red'; } catch (e) { return 'red'; } })();
+var yoyoPick = (function () { try { var v = window.localStorage.getItem(YOYO_KEY); return UNLOCKS[v] ? v : 'red'; } catch (e) { return 'red'; } })();
 function pickYoyo(name) { yoyoPick = name; try { window.localStorage.setItem(YOYO_KEY, name); } catch (e) {} }
 function yoyoNow() { return unlocked[yoyoPick] ? yoyoPick : 'red'; }
 // The public leaderboard (a Cloudflare Worker, see zip-leaderboard/worker.js). Empty = no leaderboard.
@@ -684,6 +684,8 @@ function finishTrick() {
     var bonus = JENS.pts * (c.wraps - 1);
     s.score += bonus;
     c.title = TRICK_NAMES[c.wraps];
+    // three Jens quintuples in one game: the Wooly Marmot (announced once the combo's over)
+    if (c.wraps === 5) { s.jensQuins = (s.jensQuins || 0) + 1; if (s.jensQuins >= MARMOT.quins && !unlocked.marmot) c.unlocks = 'marmot'; }
     c.sub = '+' + fmt(bonus) + '   ·   Jens worth ' + fmt(JENS.pts * c.wraps);
     var extra = TRICK_TIME[c.wraps] || 0;
     if (extra) { s.time += extra; c.sub += '   ·   +' + extra + ' sec'; }
@@ -723,6 +725,7 @@ function updateCombo(dt) {
     s.zoom = COMBO.zoom - (COMBO.zoom - 1) * k;
     s.yo = lerpPt(c.from, REST, k);
     if (c.t >= COMBO.shrink) {
+      if (c.unlocks) { unlockYoyo(c.unlocks); s.unlock = { t: 0, name: c.unlocks }; SFX.win(5); }
       s.zoom = 1; s.combo = null; s.yoState = 'rest'; s.yo = { x: REST.x, y: REST.y };
       s.hitShots++; s.spawnT = 0.5;
       if (keys.up) s.needRelease = true;
@@ -1280,7 +1283,7 @@ function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png'), yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 
 function resize() {
@@ -1452,7 +1455,7 @@ function drawTarget(t) {
 }
 
 // a yoyo's picture
-function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : yoyoImg; }
+function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : n === 'marmot' ? marmotYoyo : yoyoImg; }
 // his yoyo: the red one he starts with, or one he's unlocked (drawn in the same space, keeping its shape)
 function drawYoyo() {
   var img = yoyoImgOf(yoyoNow());
