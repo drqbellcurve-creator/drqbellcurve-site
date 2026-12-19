@@ -275,6 +275,11 @@ var ESCOLAR = { pts: JENS.pts, w: 48, h: 72, r: 29, crop: { x: 92, y: 24, w: 161
 // w / h: its size on screen (the picture cropped to the yoyo: crop)
 var GOLD = { pts: 1000, r: 30, chance: 0.05, w: 62, h: 70, crop: { x: 44, y: 22, w: 461, h: 521 } };
 var TK = window.ZIP_TRICK || null;
+// Yuuki (js/zip-yuuki.js): as rare as Jens and Escolar (they share his turn, a third each) and worth the same; catching
+// him starts Yuuki Slack. w / h: his face's size (assets/yuuki.png, cropped to the face: crop; he only turns up once
+// it has loaded)
+var YK = window.ZIP_YUUKI || null;
+var YUUKI = { pts: JENS.pts, w: 50, h: 72, crop: { x: 73, y: 10, w: 164, h: 235 } };
 // lift: how far the zoomed-in view rises (none: he's the same size and in the same place as in the Jens combo)
 // result: seconds the title stays up before he zooms back out (it stays on through the zoom out too, fading at its end)
 var TRICK = { lift: 0, grow: COMBO.grow, shrink: COMBO.shrink, result: 1.0 };
@@ -519,7 +524,10 @@ function recall() { if (s.yoState === 'out') s.yoState = 'back'; }
 
 /* ---------- targets ---------- */
 function progress() { return clamp(1 - s.time / ROUND, 0, 1); }
-function anySpecial() { return s.targets.some(function (x) { return !x.dead && (x.kind === 'jens' || x.kind === 'escolar' || x.kind === 'gold'); }); }
+function anySpecial() { return s.targets.some(function (x) { return !x.dead && (x.kind === 'jens' || x.kind === 'escolar' || x.kind === 'yuuki' || x.kind === 'gold'); }); }
+// the faces that share Jens's turn: Jens, and Escolar and Yuuki where their games are here (Yuuki once his picture is)
+function faceKinds() { var k = ['jens']; if (TK) k.push('escolar'); if (YK && yuukiImg && ready(yuukiImg)) k.push('yuuki'); return k; }
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 // Jens, Escolar or the Hitman yoyo, coming in from one side and weaving across the top of the sky
 function special(kind) {
   var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
@@ -536,7 +544,7 @@ function spawn() {
   var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
   var already = anySpecial();
   if (!already && TK && Math.random() < GOLD.chance) { special('gold'); return; }   // the Hitman yoyo: rarest
-  if (!already && Math.random() < JENS.chance) { special(TK && Math.random() < 0.5 ? 'escolar' : 'jens'); return; }   // Jens or Escolar, half each
+  if (!already && Math.random() < JENS.chance) { special(pick(faceKinds())); return; }   // Jens, Escolar or Yuuki, a share each
   if (Math.random() < 0.3) {
     // primordial rising from below, beside him rather than through him
     var bx = rand(50, W - 50);
@@ -553,7 +561,7 @@ function spawn() {
 function moveTarget(t, dt) {
   t.age += dt;
   t.x += t.vx * dt;
-  if (t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'gold') t.y = t.y0 + Math.sin(t.age * t.fr + t.ph) * t.amp;
+  if (t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'yuuki' || t.kind === 'gold') t.y = t.y0 + Math.sin(t.age * t.fr + t.ph) * t.amp;
   else { t.y += t.vy * dt; t.y += Math.sin(t.age * 1.8 + t.ph) * 14 * dt; }
 }
 function offscreen(t) { return t.x < -140 || t.x > W + 140 || t.y < -110; }
@@ -565,7 +573,7 @@ function hit(t) {
   t.dead = true; s.shotHits++; s.hits++;
   // primordials in the same zip: 100, then 400, 800, 1,600 ... (the 2nd is x4, and each one after doubles)
   // Jens and Escolar keep their own multiplier; the Hitman yoyo has none
-  var m = s.shotHits, face = t.kind === 'jens' || t.kind === 'escolar';
+  var m = s.shotHits, face = t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'yuuki';
   var mult = face ? m : t.kind === 'gold' ? 1 : (m > 1 ? Math.pow(2, m) : 1);
   var pts = face ? JENS.pts * mult : t.kind === 'gold' ? GOLD.pts : PRIM.pts * mult;
   s.score += pts;
@@ -578,10 +586,11 @@ function hit(t) {
   // a TRIPLE ZIP (or more) of primordials brings out Jens, Escolar or the Hitman yoyo (one at random), if none is
   // on the way already
   if (m === 3 && t.kind === 'prim' && !s.combo && !s.trick && s.mode === 'play' && !anySpecial())
-    special(TK ? ['jens', 'escolar', 'gold'][Math.floor(Math.random() * 3)] : 'jens');
+    special(pick(TK ? faceKinds().concat(['gold']) : faceKinds()));
   if (s.combo || s.trick) return;
   if (t.kind === 'jens') startCombo();
   else if (t.kind === 'escolar') startTrick('escolar');
+  else if (t.kind === 'yuuki') startTrick('yuuki');
   else if (t.kind === 'gold') startTrick('buddha');
 }
 
@@ -721,7 +730,7 @@ var EIFFEL_NAMES = { 3: 'DOUBLE!', 4: 'TRIPLE!', 5: 'QUADRUPLE!' };
 var ESC_TIME = { 2: 2, 3: 3, 4: 4, 5: 5 };
 // practice: a page that sets window.ZIP_TRICK_ONLY to 'escolar' or 'buddha' (zip-lab/minigame.html, zip-lab/buddha.html)
 // plays only that mini game, again and again
-var PRACTICE = TK && (window.ZIP_TRICK_ONLY === 'escolar' || window.ZIP_TRICK_ONLY === 'buddha') ? window.ZIP_TRICK_ONLY : '';
+var PRACTICE = (TK && (window.ZIP_TRICK_ONLY === 'escolar' || window.ZIP_TRICK_ONLY === 'buddha')) || (YK && window.ZIP_TRICK_ONLY === 'yuuki') ? window.ZIP_TRICK_ONLY : '';
 // the stretches of the tricks' own time: the breakaway into the 1.5 mount, the rest of Buddha's Revenge (back into 1.5),
 // Green Triangle, Eiffel Tower
 var TK_M15 = 0;
@@ -744,7 +753,7 @@ var BR = { early: 0.4, perfect: 0.5, gap: 0.38, disc: 24, ring: 64 };   // perfe
 function startTrick(type) {
   for (var i = 0; i < s.targets.length; i++) { var o = s.targets[i]; if (!o.dead) { o.dead = true; puff(o); } }
   s.banner = null;
-  s.trick = { type: type, phase: 'run', seg: type === 'escolar' ? 'trapeze' : 'hold', t: 0, grow: 0, from: { x: s.yo.x, y: s.yo.y }, lt: LEAVE,
+  s.trick = { type: type, phase: 'run', seg: type === 'escolar' || type === 'yuuki' ? 'trapeze' : 'hold', t: 0, grow: 0, from: { x: s.yo.x, y: s.yo.y }, lt: LEAVE,
     tt: 0, bar: false, bt: 0, level: 0, stopped: -1, st: 0, wraps: -1, title: '', sub: '', ann: null, pts: 0, round: 1 };
   if (type === 'buddha') { s.trick.hits = bHits(1); s.trick.hit = 0; s.trick.next = bHits(2, s.trick.hits, 1); }
   s.yoState = 'combo';
@@ -950,6 +959,85 @@ function updateEscolar(dt) {
   }
 }
 
+/* -- Yuuki Slack -- */
+// Bars, one after another. The first, while he holds the trapeze, throws the trick: double or better plays move 1 and
+// one rep of move 2 (below double: the Jens miss, NOTHING). Every rep of move 2 lands back in the mount it starts from,
+// so it can go again: while a rep plays, the next bar comes up, and stopping it high enough plays one more. Each bar
+// needs more than the last: the second triple, the third quadruple, the fourth and every one after quintuple. Each rep
+// pays as the Jens trick of its bar's level, when it lands; the time comes once, from the best bar.
+var YU_COL = 'rgb(40, 214, 60)', YU_BAR_X = W - 95;   // its bar's middle: further right than the other bars, clear of the yoyo's laps (which reach x 830)
+function yuNeed(n) { return Math.min(5, n + 1); }      // the least level bar n must reach
+var YU_NEED_AT = { 2: COMBO.double, 3: COMBO.triple, 4: COMBO.quad, 5: COMBO.quint };   // that level's mark, from the bar's top
+function yuStop() {
+  var c = s.trick, w = escLevel(c.level), need = yuNeed(c.barN);
+  c.stopped = Math.max(0, c.level); c.st = 0; c.bar = false;
+  SFX.press();
+  if (c.barN === 1) {
+    c.wraps = w;
+    if (w < need) { escMiss(); return; }
+    c.levels = [w]; c.seg = 'm1'; c.tt = YK.m1a; c.pts = 0; SFX.loop();
+  } else {
+    c.next = w >= need ? w : 0;
+    floatText(w >= need ? ESC_NAMES[w] : w ? 'NOT ENOUGH' : 'TOO LOW', YU_BAR_X, BAR.y - 40);
+  }
+}
+// the next bar, for the rep after this one
+function yuBar() { var c = s.trick; c.barN++; c.next = -1; escBarUp(); }
+function yuWorth(bonus) { return 'Yuuki worth ' + fmt(YUUKI.pts + bonus); }
+// a rep lands: it pays; then on into the next, or the end
+function yuLand(over) {
+  var c = s.trick, w = c.levels[c.rep - 1], p = YUUKI.pts * (w - 1);
+  c.pts += p; s.score += p; floatText('+' + fmt(p), s.yo.x, s.yo.y - 30);
+  SFX.land(); SFX.win(w);
+  if (c.bar) { c.level = -1; yuStop(); }   // its bar wasn't stopped in time
+  if (c.next > 0) {
+    c.levels.push(c.next); c.rep++; c.later = true; c.tt = YK.p2a + over;
+    pop('REP ' + c.rep, ESC_NAMES[w] + '  +' + fmt(p), YU_COL, 1.1);
+    yuBar(); SFX.loop();
+    return;
+  }
+  var best = Math.max.apply(null, c.levels), extra = ESC_TIME[best] || 0;
+  if (extra && !PRACTICE) s.time += extra;
+  c.tt = YK.p2b;
+  trickEnd('YUUKI SLACK!', c.rep + (c.rep === 1 ? ' rep' : ' reps') + '   ·   +' + fmt(c.pts) + '   ·   ' + yuWorth(c.pts) + (extra ? '   ·   +' + extra + ' sec' : ''), YU_COL);
+}
+function updateYuuki(dt) {
+  var c = s.trick;
+  // the first bar comes up as in the Jens combo, while he holds the trapeze
+  if (!c.bar && c.wraps < 0 && c.t >= COMBO.grow) { c.barN = 0; yuBar(); }
+  if (c.bar) {
+    c.bt += dt;
+    var q = (c.bt / COMBO.barPeriod) % 1;
+    c.level = q < 0.5 ? q * 2 : 2 - q * 2;          // up, then back down
+    if (c.bt >= COMBO.barTimeout) { c.level = -1; yuStop(); if (c.phase !== 'run') return; }
+  }
+  if (c.seg === 'miss') {
+    c.mt += dt;
+    s.yo = trickPos(c.miss, Math.min(c.mt, c.miss.dur)).p;
+    if (c.mt >= c.miss.dur) { SFX.land(); SFX.nothing(); trickEnd('NOTHING', 'Yuuki stays at ' + fmt(YUUKI.pts), COL.yellow); c.missed = true; }
+    return;
+  }
+  if (c.seg === 'm1') {
+    // move 1, from the trapeze into the mount, straight on into the first rep (and up comes the second bar)
+    c.tt += dt * YK.rate(c.tt);
+    if (c.tt >= YK.m1b) { c.seg = 'rep'; c.rep = 1; c.later = false; c.tt = YK.p2a + (c.tt - YK.m1b); yuBar(); }
+  } else if (c.seg === 'rep') {
+    // a later rep's dip is a touch quicker (it comes into it faster)
+    var r = YK.pace * (c.later && c.tt < YK.dipEnd ? YK.dipT / YK.dip2T : 1);
+    c.tt += dt * r;
+    if (c.tt >= YK.p2b) { yuLand(c.tt - YK.p2b); if (c.phase !== 'run') { s.yo = tkPt(YK.DON); return; } }
+  } else return;
+  var Y = YK.at(c.tt, c.later).yo;
+  s.yo = tkPt(Y);
+  // a whoosh as the yoyo sweeps through the bottom of a swing, never two closer than ESC.whooshGap seconds
+  if (c.whY !== undefined) {
+    var down = Y.y > c.whY + 0.5;
+    if (c.whDown && !down && Y.y < c.whY - 0.5 && c.t - (c.whT || -9) >= ESC.whooshGap) { SFX.loop(); c.whT = c.t; }
+    if (Math.abs(Y.y - c.whY) > 0.5) c.whDown = down;
+  }
+  c.whY = Y.y;
+}
+
 /* -- Buddha's Revenge -- */
 // a round's discs: at random moments of the trick (different every round), at least BR.gap seconds apart, clear of
 // its start and its landing; each on the yoyo's path where the yoyo will be then, its arrow the way the yoyo is going
@@ -1029,6 +1117,7 @@ function trickKey(k, down) {
   var c = s.trick;
   if (!down || c.phase !== 'run') return;
   if (c.type === 'escolar') { if (k === 'up' && c.bar) escStop(); }
+  else if (c.type === 'yuuki') { if (k === 'up' && c.bar) yuStop(); }
   else bKey(k);
 }
 function updateTrick(dt) {
@@ -1045,7 +1134,7 @@ function updateTrick(dt) {
   // Buddha's Revenge: from the first frame the string's straight out, 45 degrees up to the left, the yoyo as high as
   // the top of his head (where the trick starts)
   if (c.phase === 'run' && c.seg === 'hold') s.yo = tkPt(TK.posAt(0));
-  if (c.phase === 'run') { if (c.type === 'escolar') updateEscolar(dt); else updateBuddha(dt); }
+  if (c.phase === 'run') { if (c.type === 'escolar') updateEscolar(dt); else if (c.type === 'yuuki') updateYuuki(dt); else updateBuddha(dt); }
   else if (c.phase === 'snag') {
     // the snagged yoyo drops away (in Buddha's Revenge it lands just below his feet, still in view)
     var fy = c.from.y + 1400 * c.t * c.t, land = c.type === 'buddha' ? H - 34 : 1e9;
@@ -1076,7 +1165,7 @@ function puff(t) {
   }
 }
 function burst(t) {
-  var cols = t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'gold' ? [COL.yellow, '#ffffff', 'rgb(242, 32, 15)'] : ['#ffffff', 'rgb(205, 232, 245)', 'rgb(160, 200, 235)'];
+  var cols = t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'yuuki' || t.kind === 'gold' ? [COL.yellow, '#ffffff', 'rgb(242, 32, 15)'] : ['#ffffff', 'rgb(205, 232, 245)', 'rgb(160, 200, 235)'];
   for (var i = 0; i < 14; i++) {
     var a = rand(0, Math.PI * 2), v = rand(120, 360);
     s.parts.push({ x: t.x, y: t.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: rand(0.4, 0.8), t: 0, c: cols[i % cols.length], sz: rand(4, 9) });
@@ -1165,7 +1254,7 @@ function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png');
+  hitmanYoyo = loadImg('assets/hitman.png'), yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 
 function resize() {
@@ -1244,10 +1333,20 @@ function drawTrickStrings() {
   // holding the trapeze (as the Jens combo does): one string from the knot while the yoyo comes back to it, then the
   // trapeze's strings; one string again while it comes off onto the trick's path
   if (c.seg === 'trapeze') {
-    if (c.grow < TRICK.grow) { line(kn, s.yo); return; }
+    // (Yuuki Slack keeps the trapeze's strings to NI as he grows, the yoyo coming back into them)
+    if (c.grow < TRICK.grow) { if (c.type === 'yuuki') drawTrapezeTo(s.yo); else line(kn, s.yo); return; }
     REST_STRINGS.forEach(function (L) {
       g.beginPath();
       L.forEach(function (p, j) { var q = zoomPt(p, s.zoom); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+      g.stroke();
+    });
+    return;
+  }
+  // Yuuki Slack: its own strings (the slack as the user shaped it, and the yoyo's own string), from the trapeze on
+  if (c.type === 'yuuki') {
+    YK.at(c.tt, c.later).strs.forEach(function (L) {
+      g.beginPath();
+      L.forEach(function (p, j) { var q = tkPt(p); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
       g.stroke();
     });
     return;
@@ -1309,6 +1408,13 @@ function drawTarget(t) {
     var cr = ESCOLAR.crop;
     g.save(); g.translate(t.x, t.y); g.rotate(Math.sin(t.age * 6) * 0.18);
     g.drawImage(escolarImg, cr.x, cr.y, cr.w, cr.h, -ESCOLAR.w / 2, -ESCOLAR.h / 2, ESCOLAR.w, ESCOLAR.h);
+    g.restore();
+  } else if (t.kind === 'yuuki') {
+    // Yuuki's face, rocking like Jens's and Escolar's
+    if (!ready(yuukiImg)) return;
+    var yc = YUUKI.crop;
+    g.save(); g.translate(t.x, t.y); g.rotate(Math.sin(t.age * 6) * 0.18);
+    g.drawImage(yuukiImg, yc.x, yc.y, yc.w, yc.h, -YUUKI.w / 2, -YUUKI.h / 2, YUUKI.w, YUUKI.h);
     g.restore();
   } else if (t.kind === 'gold') {
     // the Hitman yoyo, rocking like Jens's and Escolar's faces
@@ -1398,7 +1504,7 @@ function barShape() {
   g.lineTo(BAR.cx + BAR.bottom / 2, b); g.lineTo(BAR.cx - BAR.bottom / 2, b); g.closePath();
 }
 // the power bar at a level (0 bottom to 1 top)
-function drawBar(level) {
+function drawBar(level, mark) {
   var lv = clamp(level, 0, 1), fy = BAR.y + BAR.h * (1 - lv);
   g.save(); barShape(); g.clip();
   var grad = g.createLinearGradient(0, BAR.y + BAR.h, 0, BAR.y);
@@ -1407,6 +1513,11 @@ function drawBar(level) {
   g.restore();
   barShape(); g.strokeStyle = COL.yellow; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke();
   text('POWER', BAR.cx, BAR.y + BAR.h + 30, 18, 'center');
+  // mark: how far down from the top still counts (Yuuki Slack's bars), a white line across with a notch beside it
+  if (mark !== undefined) {
+    var my = BAR.y + BAR.h * mark, half = (BAR.top + (BAR.bottom - BAR.top) * mark) / 2 + 10;
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; line({ x: BAR.cx - half, y: my }, { x: BAR.cx + half, y: my });
+  }
 }
 function drawCombo() {
   var c = s.combo;
@@ -1466,6 +1577,16 @@ function drawTrick() {
       drawBar(c.level);
       if (c.seg === 'trapeze') { tText('ESCOLAR COMBO!', cx, HEAD.y, HEAD.size); tText('Press ↑ as close to the top as you can', cx, HEAD.y2, HEAD.size2); }
     } else if (c.stopped >= 0 && c.st < 0.6) drawBar(c.stopped);
+  } else if (c.type === 'yuuki') {
+    // Yuuki Slack: the bar, marked where it has to reach, and what that is above it
+    // (further right than the other bars: the yoyo's laps round his pointing hand swing out to where they are)
+    var nd = yuNeed(c.barN || 1), bx = BAR.cx; BAR.cx = YU_BAR_X;
+    if (c.bar && c.phase === 'run') {
+      drawBar(c.level, YU_NEED_AT[nd]);
+      text(ESC_NAMES[nd].replace('!', '') + ' OR BETTER', BAR.cx, BAR.y - 14, 15, 'center', '#ffffff');
+      if (c.seg === 'trapeze') { tText('YUUKI SLACK!', cx, HEAD.y, HEAD.size); tText('Press ↑ above the line for every rep', cx, HEAD.y2, HEAD.size2); }
+    } else if (c.stopped >= 0 && c.st < 0.6) drawBar(c.stopped, YU_NEED_AT[nd]);
+    BAR.cx = bx;
   } else if (c.phase === 'run' && c.round === 1 && c.hit === 0 && !c.ann) {
     tText("BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size); tText('Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2);
   }
@@ -1506,8 +1627,8 @@ function drawOverlay() {
   var cx = W / 2, blink = Math.floor(Date.now() / 450) % 2;
   if (PRACTICE) {
     if (s.practiceWait) {
-      tText(PRACTICE === 'escolar' ? 'ESCOLAR COMBO!' : "BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size);
-      tText(s.score ? 'Last run: ' + fmt(s.score) : PRACTICE === 'escolar' ? 'Stop the bar as close to the top as you can' : 'Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2, '#ffffff');
+      tText(PRACTICE === 'escolar' ? 'ESCOLAR COMBO!' : PRACTICE === 'yuuki' ? 'YUUKI SLACK!' : "BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size);
+      tText(s.score ? 'Last run: ' + fmt(s.score) : PRACTICE === 'escolar' ? 'Stop the bar as close to the top as you can' : PRACTICE === 'yuuki' ? 'Stop each bar above its line for another rep' : 'Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2, '#ffffff');
       if (blink) tText('Press ↑ to play', cx, HEAD.y3 + 12, 28);
     }
     return;
@@ -1516,7 +1637,7 @@ function drawOverlay() {
     if (ready(logo)) g.drawImage(logo, cx - 193, 36, 386, 94);
     text('← → aim, then steer     ↑ zip the yoyo     ↓ pull it back', cx, 172, 24, 'center');
     text('60 seconds. Hit several in one zip to multiply.', cx, 202, 20, 'center');
-    text('Hit Jens, Escolar or the Hitman yoyo for trick bonuses.', cx, 226, 20, 'center');
+    text(YK ? 'Hit Jens, Escolar, Yuuki or the Hitman yoyo for trick bonuses.' : 'Hit Jens, Escolar or the Hitman yoyo for trick bonuses.', cx, 226, 20, 'center');
     if (blink) text('Press ↑ to start', cx, 262, 28, 'center');
     if (hitmanUnlocked) drawPicker(cx, 304);
   } else if (s.mode === 'over' && s.overT > 0.4) {
@@ -1711,6 +1832,8 @@ function frame(ts) {
 }
 newState('title');
 if (PRACTICE) { newState('play'); s.practiceWait = true; }
+// for testing (a page that sets window.ZIP_TEST): the game's state
+if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; } };
 boardsBox();
 lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
 setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
