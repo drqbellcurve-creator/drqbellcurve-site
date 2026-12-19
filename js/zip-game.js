@@ -97,8 +97,8 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
   peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
-var TEASE = { hitman: 'assets/blur-hitman.png?v=4', freehand: 'assets/blur-freehand.png?v=4', marmot: 'assets/blur-woolymarmot.png?v=4', peak: 'assets/blur-peak.png?v=4', grind: 'assets/blur-grindmachine2.png?v=4', renegade: 'assets/blur-renegade.png?v=4',
-  darkmagic: 'assets/blur-darkmagic.png?v=4', project: 'assets/blur-project.png?v=4', goodevil: 'assets/blur-goodandevil.png?v=4', genesis: 'assets/blur-genesis.png?v=4', y888: 'assets/blur-888.png?v=4' };
+var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=5', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
+  darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=5', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=5', y888: 'assets/blur-888.png?v=5' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
 function haveYoyo(n) { return n === 'red' || !!unlocked[n]; }
 // once one's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
@@ -1934,12 +1934,15 @@ function butterfly(x, y, r, col) {
   });
   g.fill();
 }
+var collHover = false;
 function drawCollBtn() {
   if (big) return;
-  var x = COLL_BTN.x, y = COLL_BTN.y, w = COLL_BTN.w, h = COLL_BTN.h, on = coll && coll.open;
-  if (on) { g.fillStyle = COL.yellow; g.fillRect(x, y, w, h); }
-  g.strokeStyle = COL.yellow; g.lineWidth = 3; g.strokeRect(x, y, w, h);
-  var fg = on ? 'rgb(242, 32, 15)' : COL.yellow;
+  var x = COLL_BTN.x, y = COLL_BTN.y, w = COLL_BTN.w, h = COLL_BTN.h, on = coll && coll.open, RED = 'rgb(242, 32, 15)';
+  // like the music note: red on yellow on hover and while open; yellow on red on hover while open
+  var bg = on && collHover ? RED : (on || collHover ? COL.yellow : null);
+  if (bg) { g.fillStyle = bg; g.fillRect(x, y, w, h); }
+  g.strokeStyle = bg || COL.yellow; g.lineWidth = 3; g.strokeRect(x, y, w, h);
+  var fg = on && collHover ? COL.yellow : (bg ? RED : COL.yellow);
   butterfly(x + 24, y + 16, 9, fg);
   text('YQYQ', x + 38, y + 22, 16, 'left', fg);
   text('COLLECTION', x + w / 2, y + 39, 12, 'center', fg);
@@ -2078,7 +2081,8 @@ cv.addEventListener('click', function (e) {
   else if (overSizeBtn(e)) { setBig(!big); SFX.wake(); SFX.press(); }
   else if (overCollBtn(e)) collOpen(!(coll && coll.open));   // (silent: the user wanted no sound for it)
 });
-cv.addEventListener('mousemove', function (e) { cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) || overCollBtn(e) ? 'pointer' : 'default'; });
+cv.addEventListener('mouseleave', function () { collHover = false; });
+cv.addEventListener('mousemove', function (e) { collHover = overCollBtn(e); cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) || overCollBtn(e) ? 'pointer' : 'default'; });
 var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };
 window.addEventListener('keydown', function (e) {
   if (!OPEN) return;
