@@ -1819,6 +1819,17 @@ window.addEventListener('keyup', function (e) {
   if (k === 'up') s.needRelease = false;
 });
 window.addEventListener('blur', function () { keys.left = keys.right = keys.up = keys.down = false; s.needRelease = false; });
+// leaving for another tab or window: the game waits (the browser stops its frames), but coming back costs a second
+var AWAY_COST = 1;
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { s.away = s.mode === 'play' && !PRACTICE; return; }
+  if (!s.away) return;
+  s.away = false;
+  if (s.mode !== 'play') return;
+  s.time = Math.max(0.001, s.time - AWAY_COST);   // (at zero the round ends on the next frame, as usual)
+  floatText('-' + AWAY_COST + ' sec', W / 2, 108);   // under the clock
+  SFX.tick();
+});
 
 var STEP = 1 / 240, acc = 0, last = 0;
 function frame(ts) {
