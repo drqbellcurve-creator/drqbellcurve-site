@@ -60,8 +60,8 @@ var BEST_KEY = 'zipShotBest';
 // DARK.round of Buddha's Revenge; Project (project-yoyo.png), for a PROJECT.zip-times ZIP (that many hits in one zip)
 // Genesis (genesis-yoyo.png), for reaching rep GENESIS.rep of Yuuki Slack; Grind Machine 2 (grindmachine2.png), for
 // scoring GRIND.score in one game; Good and Evil (goodandevil.png), for one bad trick and one perfect one in the same
-// mini game (a quintuple bar, then a bar that fails, in Escolar or Yuuki Slack); 888 07 (888-yoyo.png), for Y888.quads
-// quadruples (or better) each on Jens, Escolar and Yuuki Slack in one game
+// mini game (a quintuple bar, then a bar that fails, in Escolar or Yuuki Slack); 888 07 (888-yoyo.png), for an 8 on
+// three different characters in one game (see gotEight)
 var HITMAN = { round: 5 }, MARMOT = { quins: 3 }, PEAK = { score: 500000 }, DARK = { round: 10 }, PROJECT = { zip: 6 }, GENESIS = { rep: 4 };
 var GRIND = { score: 1000000 }, Y888 = { quads: 2 };
 var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' }, marmot: { key: 'zipMarmot', name: 'WOOLY MARMOT' },
@@ -78,7 +78,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { marmot: '3 Quintuple or nothing in one game', peak: 'Score 500,000 in one game', darkmagic: "Reach round 10 of Buddha's Revenge",
-  project: '6x ZIP: six hits in one zip', grind: 'Score 1,000,000 in one game', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', genesis: 'Reach rep 4 of Yuuki Slack', y888: '2 quads each on Jens, Escolar and Yuuki in one game' };
+  project: '6x ZIP: six hits in one zip', grind: 'Score 1,000,000 in one game', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', genesis: 'Reach rep 4 of Yuuki Slack', y888: 'Make an 8 on 3 different characters' };
 var TEASE = { marmot: 'assets/blur-woolymarmot.png?v=2', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png?v=2',
   darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png', goodevil: 'assets/blur-goodandevil.png', genesis: 'assets/blur-genesis.png', y888: 'assets/blur-888.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
@@ -639,11 +639,17 @@ function hit(t) {
 
 // a yoyo won: announced as soon as no trick is on (in the order they came)
 function toUnlock(n) { if (unlocked[n]) return; s.toUnlock = s.toUnlock || []; if (s.toUnlock.indexOf(n) < 0) s.toUnlock.push(n); }
-// 888 07: quadruples (or better) counted per mini game this game
+// 888 07: "an 8" on three different characters in one game. Two quadruples (or better) on Jens, Escolar or Yuuki
+// Slack make an 8 there (4 + 4); reaching round 8 of Buddha's Revenge is the Hitman's 8
 function countQuad(kind, w) {
   if (w < 4 || unlocked.y888) return;
-  s.quads = s.quads || { jens: 0, escolar: 0, yuuki: 0 }; s.quads[kind]++;
-  if (s.quads.jens >= Y888.quads && s.quads.escolar >= Y888.quads && s.quads.yuuki >= Y888.quads) toUnlock('y888');
+  s.quads = s.quads || {}; s.quads[kind] = (s.quads[kind] || 0) + 1;
+  if (s.quads[kind] >= Y888.quads) gotEight(kind);
+}
+function gotEight(kind) {
+  if (unlocked.y888) return;
+  s.eights = s.eights || {}; s.eights[kind] = true;
+  if (Object.keys(s.eights).length >= 3) toUnlock('y888');
 }
 /* ---------- Jens combo flow ---------- */
 function startCombo() {
@@ -1174,6 +1180,7 @@ function updateBuddha(dt) {
     c.round++;
     // (unlocks are announced, and his yoyo switched, when it's over)
     if (c.round >= HITMAN.round && !unlocked.hitman) c.unlocks = 'hitman';
+    if (c.round >= 8) gotEight('buddha');
     if (c.round >= DARK.round && !unlocked.darkmagic) { if (c.unlocks === 'hitman') unlockYoyo('hitman'); c.unlocks = 'darkmagic'; }
     pop('ROUND ' + c.round, "BUDDHA'S REVENGE  +" + fmt(R.bonus), COL.yellow, 1.2);
     SFX.land(); SFX.win(Math.min(5, 1 + c.round));
