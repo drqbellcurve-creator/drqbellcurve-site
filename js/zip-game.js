@@ -89,7 +89,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 var TEASE_HOW = { marmot: '3 Quintuple or nothing in one game', peak: 'Score 500,000 in one game', darkmagic: "Reach round 10 of Buddha's Revenge",
   project: '6x ZIP: six hits in one zip', grind: 'Score 1,000,000 in one game', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', genesis: 'Reach rep 4 of Yuuki Slack', y888: 'Three 8s, three faces' };
 var TEASE = { marmot: 'assets/blur-woolymarmot.png?v=2', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png?v=2',
-  darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png', goodevil: 'assets/blur-goodandevil.png', genesis: 'assets/blur-genesis.png', y888: 'assets/blur-888.png' };
+  darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png', goodevil: 'assets/blur-goodandevil.png?v=2', genesis: 'assets/blur-genesis.png', y888: 'assets/blur-888.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
 function haveYoyo(n) { return n === 'red' || !!unlocked[n]; }
 // once one's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
@@ -1343,7 +1343,7 @@ function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png'), genesisYoyo = loadImg('assets/genesis-yoyo.png'), grindYoyo = loadImg('assets/grindmachine2.png'), goodEvilYoyo = loadImg('assets/goodandevil.png'), y888Yoyo = loadImg('assets/888-yoyo.png'), renegadeYoyo = loadImg('assets/renegade-yoyo.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png'), genesisYoyo = loadImg('assets/genesis-yoyo.png'), grindYoyo = loadImg('assets/grindmachine2.png'), goodEvilYoyo = loadImg('assets/goodandevil.png?v=2'), y888Yoyo = loadImg('assets/888-yoyo.png'), renegadeYoyo = loadImg('assets/renegade-yoyo.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 Object.keys(TEASE).forEach(function (n) { teaseImg[n] = loadImg(TEASE[n]); });
 
@@ -1701,21 +1701,33 @@ function drawTrick() {
   }
 }
 // the yoyo picker on the start screen (once one is unlocked), in one row above his head: the red yoyo and the ones
-// unlocked, the chosen one boxed (two: either side of the words; three: the words above them)
+// unlocked, the chosen one boxed, "choose your yoyo" above. The row is never wider than the lines of words above it
+// (PICK_SPAN): with more yoyos than fit, it scrolls sideways (smoothly) to keep the chosen one in view as the arrows
+// move through them
+var PICK_SPAN = 560, pickScroll = null;
 function drawPicker(cx, y) {
-  var size = 40, list = yoyoList(), n = list.length, apart = n > 2 ? 110 : 150;
-  var span = n > 2 ? apart * (n - 1) / 2 : apart;
-  text('←', cx - span - 52, y + 8, 24, 'center'); text('→', cx + span + 52, y + 8, 24, 'center');
-  if (n > 2) text('choose your yoyo', cx, y - 24, 15, 'center'); else text('choose your yoyo', cx, y + 7, 20, 'center');
+  var size = 40, list = yoyoList(), n = list.length, apart = n > 2 ? 90 : 150, sel = Math.max(0, list.indexOf(yoyoNow()));
+  var fits = Math.floor(PICK_SPAN / apart) + 1, half = n > fits ? PICK_SPAN / 2 : (n > 2 ? apart * (n - 1) / 2 : apart);
+  // which place sits at the row's middle: the middle of them all if they fit, else following the chosen one
+  var want = n <= fits ? (n - 1) / 2 : Math.max((fits - 1) / 2, Math.min(n - 1 - (fits - 1) / 2, sel));
+  pickScroll = pickScroll === null ? want : pickScroll + (want - pickScroll) * 0.2;
+  if (Math.abs(want - pickScroll) < 0.002) pickScroll = want;
+  text('←', cx - half - 44, y + 8, 24, 'center'); text('→', cx + half + 44, y + 8, 24, 'center');
+  text('choose your yoyo', cx, y - 34, 16, 'center');
+  g.save(); g.beginPath(); g.rect(cx - half - size / 2 - 8, y - size, 2 * half + size + 16, 2 * size); g.clip();
   list.forEach(function (name, i) {
-    var img = yoyoImgOf(name), x = n > 2 ? cx + (i - (n - 1) / 2) * apart : cx + (i ? 1 : -1) * apart;
-    if (!ready(img)) return;
+    var img = yoyoImgOf(name), x = n > 2 ? cx + (i - pickScroll) * apart : cx + (i ? 1 : -1) * apart;
+    if (!ready(img) || Math.abs(x - cx) > half + size) return;
     var k = size / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
-    g.globalAlpha = name === yoyoPick ? 1 : 0.45;
+    // fading toward the row's ends when it scrolls
+    var edge = n > fits ? Math.max(0, Math.min(1, (half + size / 2 - Math.abs(x - cx)) / (size * 0.9))) : 1;
+    g.globalAlpha = (name === yoyoNow() ? 1 : 0.45) * edge;
     g.drawImage(img, x - w / 2, y - h / 2, w, h);
+    g.globalAlpha = edge;
+    if (name === yoyoNow()) { g.strokeStyle = COL.yellow; g.lineWidth = 3; g.strokeRect(x - size / 2 - 6, y - size / 2 - 6, size + 12, size + 12); }
     g.globalAlpha = 1;
-    if (name === yoyoPick) { g.strokeStyle = COL.yellow; g.lineWidth = 3; g.strokeRect(x - size / 2 - 6, y - size / 2 - 6, size + 12, size + 12); }
   });
+  g.restore();
 }
 function drawOverlay() {
   var cx = W / 2, blink = Math.floor(Date.now() / 450) % 2;
@@ -1729,11 +1741,11 @@ function drawOverlay() {
   }
   if (s.mode === 'title') {
     if (ready(logo)) g.drawImage(logo, cx - 193, 36, 386, 94);
-    text('← → aim, then steer     ↑ zip the yoyo     ↓ pull it back', cx, 172, 24, 'center');
-    text('60 seconds. Hit several in one zip to multiply.', cx, 202, 20, 'center');
-    text(YK ? 'Hit Jens, Escolar, Yuuki or the Hitman yoyo for trick bonuses.' : 'Hit Jens, Escolar or the Hitman yoyo for trick bonuses.', cx, 226, 20, 'center');
-    if (blink) text('Press ↑ to start', cx, 262, 28, 'center');
-    if (anyUnlocked()) drawPicker(cx, yoyoList().length > 2 ? 310 : 304);
+    text('← → aim, then steer     ↑ zip the yoyo     ↓ pull it back', cx, 160, 24, 'center');
+    text('60 seconds. Hit several in one zip to multiply.', cx, 188, 20, 'center');
+    text(YK ? 'Hit Jens, Escolar, Yuuki or the Hitman yoyo for trick bonuses.' : 'Hit Jens, Escolar or the Hitman yoyo for trick bonuses.', cx, 211, 20, 'center');
+    if (blink) text('Press ↑ to start', cx, 245, 28, 'center');
+    if (anyUnlocked()) drawPicker(cx, 304);
   } else if (s.mode === 'over' && s.overT > 0.4) {
     text('TIME!', cx, 92, 56, 'center');
     text('Score  ' + fmt(s.score), cx, 136, 28, 'center');
