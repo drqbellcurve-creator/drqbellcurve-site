@@ -67,14 +67,14 @@ var unlocked = {}; Object.keys(UNLOCKS).forEach(function (n) { unlocked[n] = isU
 function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1'); } catch (e) {} unlocked[n] = true; pickYoyo(n); }
 // the YQYQ collection: every yoyo there is to have, in order (the rest of its 15 places are still to come)
 // (null: a place still to be filled; peak, grind and renegade are still to come, shown only as blurs)
-var COLLECTION = ['red', 'hitman', 'freehand', 'marmot', 'genesis', 'peak', 'darkmagic', null, 'grind', 'goodevil', 'project', null, 'renegade', null, null];
+var COLLECTION = ['red', 'hitman', 'freehand', 'marmot', 'genesis', 'peak', 'darkmagic', 'y888', 'grind', 'goodevil', 'project', null, 'renegade', null, null];
 var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { marmot: '3 Quintuple or nothing in one game', peak: 'Score 500,000 in one game', darkmagic: "Reach round 10 of Buddha's Revenge",
-  project: '6x ZIP: six hits in one zip', grind: 'Coming soon', renegade: 'Coming soon', goodevil: 'Coming soon', genesis: 'Reach rep 4 of Yuuki Slack' };
+  project: '6x ZIP: six hits in one zip', grind: 'Coming soon', renegade: 'Coming soon', goodevil: 'Coming soon', genesis: 'Reach rep 4 of Yuuki Slack', y888: 'Coming soon' };
 var TEASE = { marmot: 'assets/blur-woolymarmot.png?v=2', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png?v=2',
-  darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png', goodevil: 'assets/blur-goodandevil.png', genesis: 'assets/blur-genesis.png' };
+  darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png', goodevil: 'assets/blur-goodandevil.png', genesis: 'assets/blur-genesis.png', y888: 'assets/blur-888.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
 function haveYoyo(n) { return n === 'red' || !!unlocked[n]; }
 // once one's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
