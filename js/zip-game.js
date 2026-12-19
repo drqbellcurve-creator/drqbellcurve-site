@@ -1860,7 +1860,7 @@ function setBig(on) {
 // back up as it closes; otherwise its top is level with the game's.
 var COLL_BTN = { x: W - 22 - 92, y: H - 58, w: 92, h: 46 }, coll = null;
 // the box's layout, in page pixels: where the places start, each row's height, a place's size (its height follows)
-var COLL_TOP = 24, COLL_ROW = 35, COLL_BOX = 30;   // (no names under them now: the rows sit closer)
+var COLL_TOP = 24, COLL_ROW = 38, COLL_BOX = 34;   // (no names under them now: the rows sit closer)
 var COLL_FOOT = 24;   // the foot of the box, for what unlocks the yoyo under the pointer
 function collHeight() { return COLL_TOP + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + COLL_FOOT + 2 + 4; }   // (and its frame)
 // the butterfly yoyo side on: two halves flaring out from a thin axle
@@ -1914,7 +1914,15 @@ function collBuild() {
     var col = Math.floor(px / (coll.cv.clientWidth / 3)), row = Math.floor((py - COLL_TOP) / COLL_ROW), i = row * 3 + col;
     return py >= COLL_TOP && row < Math.ceil(COLL_SLOTS / 3) && col >= 0 && col < 3 && i < COLL_SLOTS ? i : -1;
   }
-  coll.cv.addEventListener('mousemove', function (e) { var i = hoverAt(e); if (i !== coll.hover) { coll.hover = i; collRefresh(); } });
+  coll.cv.addEventListener('mousemove', function (e) {
+    var i = hoverAt(e); if (i !== coll.hover) { coll.hover = i; collRefresh(); }
+    coll.cv.style.cursor = collPickable(i) ? 'pointer' : 'default';
+  });
+  // between games (the start and end screens), clicking a yoyo you have makes it his
+  coll.cv.addEventListener('click', function (e) {
+    var i = hoverAt(e);
+    if (collPickable(i)) { pickYoyo(COLLECTION[i]); SFX.wake(); SFX.press(); }
+  });
   coll.cv.addEventListener('mouseleave', function () { if (coll.hover !== -1) { coll.hover = -1; collRefresh(); } });
   var mu = document.getElementById('mu-panel');
   if (mu && window.MutationObserver) new MutationObserver(collPlace).observe(mu, { attributes: true, attributeFilter: ['class'] });
@@ -1934,6 +1942,8 @@ function collPlace() {
   coll.el.style.top = Math.round(top) + 'px';
   coll.el.style.height = collHeight() + 'px';
 }
+// a place you can pick from: a yoyo you have, while no game (or trick) is going on
+function collPickable(i) { var n = COLLECTION[i]; return i >= 0 && !!n && haveYoyo(n) && s.mode !== 'play' && !s.trick && !s.combo; }
 // a place's hollow yellow corners
 function collCorners(x, cx, cy, box) {
   var hb = box / 2 - 2, a = 7;
@@ -1962,7 +1972,7 @@ function collRefresh() {
     var n = COLLECTION[i], cx = colW * (i % cols + 0.5), cy = top + rowH * Math.floor(i / cols) + box / 2 + 2;
     if (n && haveYoyo(n)) {
       var img = yoyoImgOf(n);
-      if (ready(img)) { var s2 = (box - 6) / Math.max(img.naturalWidth, img.naturalHeight), w2 = img.naturalWidth * s2, h2 = img.naturalHeight * s2; x.drawImage(img, cx - w2 / 2, cy - h2 / 2, w2, h2); }
+      if (ready(img)) { var s2 = (box - 2) / Math.max(img.naturalWidth, img.naturalHeight), w2 = img.naturalWidth * s2, h2 = img.naturalHeight * s2; x.drawImage(img, cx - w2 / 2, cy - h2 / 2, w2, h2); }
       // with the pointer on it: its corners, and its name at the foot
       if (i === coll.hover) { collCorners(x, cx, cy, box); note = yoyoName(n); }
     } else {
