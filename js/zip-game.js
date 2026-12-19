@@ -67,7 +67,9 @@ var GRIND = { score: 1000000 }, Y888 = { quads: 2 };
 var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' }, marmot: { key: 'zipMarmot', name: 'WOOLY MARMOT' },
   peak: { key: 'zipPeak', name: 'PEAK' }, darkmagic: { key: 'zipDarkMagic', name: 'DARK MAGIC' }, project: { key: 'zipProject', name: 'PROJECT' }, genesis: { key: 'zipGenesis', name: 'GENESIS' },
   grind: { key: 'zipGrind', name: 'GRIND MACHINE 2' }, goodevil: { key: 'zipGoodEvil', name: 'GOOD AND EVIL' }, y888: { key: 'zip888', name: '888 07' },
-  renegade: { key: 'zipRenegade', name: 'RENEGADE' } };   // (Renegade: nothing unlocks it in play yet, until Rancid Milk)
+  renegade: { key: 'zipRenegade', name: 'RENEGADE' },   // (Renegade: nothing unlocks it in play yet, until Rancid Milk)
+  // (these four: nothing unlocks them in play yet; the user will say what does)
+  addiction: { key: 'zipAddiction', name: 'ADDICTION' }, pyro: { key: 'zipPyro', name: 'PYRO' }, bumblebee: { key: 'zipBumbleBee', name: 'TURBO BUMBLE BEE' }, clashcube: { key: 'zipClashCube', name: '44CLASH CUBE' } };
 // the owner's browser only (see OPEN): zip.html?unlockall=1 unlocks every yoyo, to try them
 (function () {
   if (!/[?&]unlockall=1/.test(location.search)) return;
@@ -91,14 +93,15 @@ function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1');
 // the YQYQ collection: every yoyo there is to have, in order (the rest of its 15 places are still to come)
 // (null: a place still to be filled; peak, grind and renegade are still to come, shown only as blurs)
 // (the red ZIP he starts with isn't one: it's on the start screen only)
-var COLLECTION = ['hitman', 'freehand', null, 'marmot', 'genesis', 'peak', 'darkmagic', 'y888', 'grind', 'goodevil', 'project', null, 'renegade', null, null];
-var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
+var COLLECTION = ['hitman', 'freehand', null, 'marmot', 'genesis', 'peak', 'darkmagic', 'y888', 'grind', 'goodevil', 'project', 'addiction', 'renegade', 'pyro', 'bumblebee', 'clashcube', null, null];
+var COLL_SLOTS = 18, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
   peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
 var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=5', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
-  darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=5', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=5', y888: 'assets/blur-888.png?v=6' };
+  darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=5', y888: 'assets/blur-888.png?v=6',
+  addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
 function haveYoyo(n) { return n === 'red' || !!unlocked[n]; }
 // once one's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
@@ -1352,7 +1355,8 @@ function loadImg(src) { var i = new Image(); i.onload = function () { if (coll &
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png'), genesisYoyo = loadImg('assets/genesis-yoyo.png'), grindYoyo = loadImg('assets/grindmachine2.png'), goodEvilYoyo = loadImg('assets/goodandevil.png?v=2'), y888Yoyo = loadImg('assets/888-yoyo.png?v=2'), renegadeYoyo = loadImg('assets/renegade-yoyo.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png?v=2'), genesisYoyo = loadImg('assets/genesis-yoyo.png'), grindYoyo = loadImg('assets/grindmachine2.png'), goodEvilYoyo = loadImg('assets/goodandevil.png?v=2'), y888Yoyo = loadImg('assets/888-yoyo.png?v=2'), renegadeYoyo = loadImg('assets/renegade-yoyo.png'),
+  moreYoyo = { addiction: loadImg('assets/addiction-yoyo.png'), pyro: loadImg('assets/pyro-yoyo.png'), bumblebee: loadImg('assets/bumblebee-yoyo.png'), clashcube: loadImg('assets/clashcube-yoyo.png') }, teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 Object.keys(TEASE).forEach(function (n) { teaseImg[n] = loadImg(TEASE[n]); });
 
@@ -1525,7 +1529,7 @@ function drawTarget(t) {
 }
 
 // a yoyo's picture
-function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : n === 'marmot' ? marmotYoyo : n === 'peak' ? peakYoyo : n === 'darkmagic' ? darkYoyo : n === 'project' ? projectYoyo : n === 'genesis' ? genesisYoyo : n === 'grind' ? grindYoyo : n === 'goodevil' ? goodEvilYoyo : n === 'y888' ? y888Yoyo : n === 'renegade' ? renegadeYoyo : yoyoImg; }
+function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : n === 'marmot' ? marmotYoyo : n === 'peak' ? peakYoyo : n === 'darkmagic' ? darkYoyo : n === 'project' ? projectYoyo : n === 'genesis' ? genesisYoyo : n === 'grind' ? grindYoyo : n === 'goodevil' ? goodEvilYoyo : n === 'y888' ? y888Yoyo : n === 'renegade' ? renegadeYoyo : moreYoyo[n] || yoyoImg; }
 // his yoyo: the red one he starts with, or one he's unlocked (drawn in the same space, keeping its shape)
 function drawYoyo() {
   var img = yoyoImgOf(yoyoNow());
