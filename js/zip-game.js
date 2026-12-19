@@ -69,6 +69,9 @@ function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1');
 var COLLECTION = ['red', 'hitman', 'freehand', 'marmot', null, 'peak', 'darkmagic', null, 'grind', null, 'project', null, 'renegade', null, null];
 var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
+// what unlocks each of them, shown at the foot of the box while the pointer's on its blur
+var TEASE_HOW = { marmot: '3 Quintuple or nothing in one game', peak: 'Score 500,000 in one game', darkmagic: "Reach round 10 of Buddha's Revenge",
+  project: 'Coming soon', grind: 'Coming soon', renegade: 'Coming soon' };
 var TEASE = { marmot: 'assets/blur-woolymarmot.png', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png',
   darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
@@ -1858,7 +1861,8 @@ function setBig(on) {
 var COLL_BTN = { x: W - 22 - 92, y: H - 58, w: 92, h: 46 }, coll = null;
 // the box's layout, in page pixels: where the places start, each row's height, a place's size (its height follows)
 var COLL_TOP = 26, COLL_ROW = 46, COLL_BOX = 30;
-function collHeight() { return COLL_TOP + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + 2 + 4; }   // (and its frame)
+var COLL_FOOT = 30;   // the foot of the box, for what unlocks the yoyo under the pointer
+function collHeight() { return COLL_TOP + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + COLL_FOOT + 2 + 4; }   // (and its frame)
 // the butterfly yoyo side on: two halves flaring out from a thin axle
 function butterfly(x, y, r, col) {
   g.fillStyle = col; g.beginPath();
@@ -1903,7 +1907,15 @@ function collBuild() {
   var p = document.createElement('div'); p.className = 'zip-coll'; p.setAttribute('aria-label', 'YQYQ collection');
   p.innerHTML = '<canvas></canvas>';
   art.appendChild(p);
-  coll = { el: p, art: art, cv: p.firstChild, open: false };
+  coll = { el: p, art: art, cv: p.firstChild, open: false, hover: -1 };
+  // the pointer over a place: which one (by the box's own layout)
+  function hoverAt(e) {
+    var r = coll.cv.getBoundingClientRect(), k = coll.cv.clientWidth / (r.width || 1), px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k;
+    var col = Math.floor(px / (coll.cv.clientWidth / 3)), row = Math.floor((py - COLL_TOP) / COLL_ROW), i = row * 3 + col;
+    return py >= COLL_TOP && row < Math.ceil(COLL_SLOTS / 3) && col >= 0 && col < 3 && i < COLL_SLOTS ? i : -1;
+  }
+  coll.cv.addEventListener('mousemove', function (e) { var i = hoverAt(e); if (i !== coll.hover) { coll.hover = i; collRefresh(); } });
+  coll.cv.addEventListener('mouseleave', function () { if (coll.hover !== -1) { coll.hover = -1; collRefresh(); } });
   var mu = document.getElementById('mu-panel');
   if (mu && window.MutationObserver) new MutationObserver(collPlace).observe(mu, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', function () { collPlace(); collRefresh(); });
@@ -1935,7 +1947,7 @@ function collRefresh() {
   x.fillStyle = COL.blue; x.fillRect(0, 0, cw, ch);
   function t(str, tx, ty, size, color) { x.font = 'bold ' + size + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = color || COL.yellow; x.fillText(str, tx, ty); }
   t('YQYQ COLLECTION', cw / 2, 17, 12);
-  var cols = 3, colW = cw / cols, top = COLL_TOP, rowH = COLL_ROW, box = COLL_BOX;
+  var cols = 3, colW = cw / cols, top = COLL_TOP, rowH = COLL_ROW, box = COLL_BOX, note = '';
   for (var i = 0; i < COLL_SLOTS; i++) {
     var n = COLLECTION[i], cx = colW * (i % cols + 0.5), cy = top + rowH * Math.floor(i / cols) + box / 2 + 2;
     if (n && haveYoyo(n)) {
@@ -1949,16 +1961,30 @@ function collRefresh() {
       // a blur of what's to come, behind the question mark
       var ti = n && teaseImg[n];
       if (ti && ready(ti)) { var s3 = (box - 2) / Math.max(ti.naturalWidth, ti.naturalHeight); x.globalAlpha = 0.85; x.drawImage(ti, cx - ti.naturalWidth * s3 / 2, cy - ti.naturalHeight * s3 / 2, ti.naturalWidth * s3, ti.naturalHeight * s3); x.globalAlpha = 1; }
-      // hollow: just the corners, in yellow, and a question mark
-      var hb = box / 2 - 2, a = 7;
-      x.strokeStyle = COL.yellow; x.lineWidth = 2; x.lineCap = 'square'; x.beginPath();
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
-        var px = cx + d[0] * hb, py = cy + d[1] * hb;
-        x.moveTo(px - d[0] * a, py); x.lineTo(px, py); x.lineTo(px, py - d[1] * a);
-      });
-      x.stroke();
+      // hollow: just the corners, in yellow, and a question mark (a blur's corners only while the pointer's on it)
+      var teased = !!(ti && ready(ti)), hov = i === coll.hover;
+      if (!teased || hov) {
+        var hb = box / 2 - 2, a = 7;
+        x.strokeStyle = COL.yellow; x.lineWidth = 2; x.lineCap = 'square'; x.beginPath();
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
+          var px = cx + d[0] * hb, py = cy + d[1] * hb;
+          x.moveTo(px - d[0] * a, py); x.lineTo(px, py); x.lineTo(px, py - d[1] * a);
+        });
+        x.stroke();
+      }
       t('?', cx, cy + 7, 18);
+      if (teased && hov && TEASE_HOW[n]) note = TEASE_HOW[n];
     }
+  }
+  // what unlocks the blur under the pointer, at the foot: one line if it fits, else two, smaller if need be
+  if (note) {
+    var fy = ch - COLL_FOOT + 4, fsz = 10, lines = [note];
+    x.font = 'bold ' + fsz + 'px ' + FONT;
+    if (x.measureText(note).width > cw - 8) {
+      var wds = note.split(' '), half = Math.ceil(wds.length / 2); lines = [wds.slice(0, half).join(' '), wds.slice(half).join(' ')];
+      while (fsz > 6 && Math.max(x.measureText(lines[0]).width, x.measureText(lines[1]).width) > cw - 8) { fsz -= 0.5; x.font = 'bold ' + fsz + 'px ' + FONT; }
+    }
+    lines.forEach(function (L, j) { t(L, cw / 2, fy + (lines.length === 1 ? 12 : 9) + j * 12, fsz, '#ffffff'); });
   }
   var dpr = window.devicePixelRatio || 1, W2 = Math.round(cw * dpr), H2 = Math.round(ch * dpr);
   if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
