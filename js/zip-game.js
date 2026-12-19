@@ -1348,7 +1348,7 @@ var buf = document.createElement('canvas');
 buf.width = Math.ceil(W / PIX); buf.height = Math.ceil(H / PIX);
 var g = buf.getContext('2d');
 
-function loadImg(src) { var i = new Image(); i.src = src; return i; }
+function loadImg(src) { var i = new Image(); i.onload = function () { if (coll && coll.open) collRefresh(); }; i.src = src; return i; }   // (an open collection redraws as its pictures arrive)
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
@@ -1963,6 +1963,7 @@ function collBuild() {
       '.zip-coll{position:absolute;left:calc(100% + 12px);top:0;z-index:29;width:160px;box-sizing:border-box;background:var(--blue);border:2px solid var(--red);' +
         'clip-path:inset(0 100% 0 0);visibility:hidden;transition:clip-path .3s ease,top .3s ease,visibility 0s linear .3s}' +
       '.zip-coll.open{clip-path:inset(0 0 0 0);visibility:visible;transition:clip-path .3s ease,top .3s ease}' +
+      '.zip-coll.zq{transition:none}' +
       '.zip-coll canvas{display:block;width:100%;height:100%;image-rendering:pixelated}' +
       // while the collection is out, the music player unrolls downward from its top edge and rolls back up (instead
       // of from the side), and the box slides down and up with it
@@ -2079,8 +2080,18 @@ window.addEventListener('resize', function () { if (big) { setBig(false); setBig
 cv.addEventListener('click', function (e) {
   if (overSoundBtn(e)) { SFX.toggle(); SFX.wake(); SFX.press(); }
   else if (overSizeBtn(e)) { setBig(!big); SFX.wake(); SFX.press(); }
-  else if (overCollBtn(e)) collOpen(!(coll && coll.open));   // (silent: the user wanted no sound for it)
+  else if (overCollBtn(e)) {   // (silent: the user wanted no sound for it)
+    var on = !(coll && coll.open); collOpen(on);
+    try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e2) {}
+  }
 });
+// the collection starts open, and a refresh keeps it as it was left (open or closed); it's there already, without unrolling
+if (OPEN) (function () {
+  var keep; try { keep = localStorage.getItem('zipCollOpen'); } catch (e) {}
+  if (keep === '0' || !collBuild()) return;
+  coll.el.classList.add('zq'); collOpen(true);
+  setTimeout(function () { coll.el.classList.remove('zq'); }, 600);
+})();
 cv.addEventListener('mouseleave', function () { collHover = false; });
 cv.addEventListener('mousemove', function (e) { collHover = overCollBtn(e); cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) || overCollBtn(e) ? 'pointer' : 'default'; });
 var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };
