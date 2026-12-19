@@ -11,6 +11,19 @@ var W = 1045, H = 640;          // the blue panel's inside, below the menu bars
 var PIX = 2 / 1.2;              // size of one game pixel, in page pixels (bigger = chunkier)
 var COL = { blue: (window.matchMedia && matchMedia('(color-gamut: p3)').matches ? 'rgb(20, 36, 186)' : 'rgb(0, 10, 168)'), yellow: 'rgb(255, 229, 41)', string: 'rgb(228, 228, 222)' };
 var FONT = 'Georgia, serif';
+// CLOSED: while the game's being worked on, it only plays on the owner's own browser (marked once by opening
+// zip.html?dev=<their key>; only the key's SHA-256 is here); everyone else gets GAME IMPROVEMENTS IN PROGRESS on the
+// game and the leaderboard. Local copies (file://) and the practice pages always play. Set to false to reopen.
+var CLOSED = true, DEV_HASH = '6f6e8aca8068687025fe4afa747da21ee05352e69f22692783dcb16fe6064fb3', CLOSED_MSG = 'GAME IMPROVEMENTS IN PROGRESS';
+(function () {
+  var m = /[?&]dev=([^&]+)/.exec(location.search);
+  if (!m || !window.crypto || !crypto.subtle) return;
+  crypto.subtle.digest('SHA-256', new TextEncoder().encode(decodeURIComponent(m[1]))).then(function (d) {
+    var hex = Array.prototype.map.call(new Uint8Array(d), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    if (hex === DEV_HASH) { try { localStorage.setItem('zipDev', '1'); } catch (e) {} location.replace(location.pathname); }
+  });
+})();
+var OPEN = !CLOSED || location.protocol === 'file:' || !!window.ZIP_TRICK_ONLY || (function () { try { return localStorage.getItem('zipDev') === '1'; } catch (e) { return false; } })();
 // The character cut-out (drawn at 239 x 320, 4/15 of the original picture) stands at the bottom, in the middle.
 var PIC = { x: 402, y: 320, s: 4 / 15, w: 896, h: 1200 };
 function ip(x, y) { return { x: PIC.x + x * PIC.s, y: PIC.y + y * PIC.s }; } // original picture pixel -> game
@@ -75,8 +88,8 @@ function phoneBoards() {
       '<div class="zipm-crt" style="filter: none">' +
       '<p class="zipm-visit">Visit the Dr. Q Bellcurve site on your desktop to play ' +
         '<img class="zipm-logo" src="assets/zipindex.png" alt="ZIP"></p>' +
-      '<h3>ALL-TIME TOP 10 LEADERBOARD</h3><ol class="zipm-list" data-n="10" data-board="all"></ol>' +
-      '<h3>TODAY\'S TOP 5 LEADERBOARD</h3><ol class="zipm-list" data-n="5" data-board="today"></ol>' +
+      (OPEN ? '<h3>ALL-TIME TOP 10 LEADERBOARD</h3><ol class="zipm-list" data-n="10" data-board="all"></ol>' +
+      '<h3>TODAY\'S TOP 5 LEADERBOARD</h3><ol class="zipm-list" data-n="5" data-board="today"></ol>' : '<h3>' + CLOSED_MSG + '</h3>') +
       '<p class="zipm-note"></p>' +
       '</div>' +
       '<img class="zipm-char" src="assets/zip-character-cutout.png" alt="">' +
@@ -415,6 +428,8 @@ function boardsBox(mine) {
   b.setTransform(1 / PIX, 0, 0, 1 / PIX, 0, 0); b.imageSmoothingEnabled = true;
   b.fillStyle = COL.blue; b.fillRect(0, 0, LW, LH);
   function t(str, x, y, size, align, color) { b.font = 'bold ' + size + 'px ' + FONT; b.textAlign = align || 'left'; b.textBaseline = 'alphabetic'; b.fillStyle = color || COL.yellow; b.fillText(str, x, y); }
+  if (!OPEN) t(CLOSED_MSG, LW / 2, LH / 2 + 14, 40, 'center');
+  else {
   // the title blinks in step with the start screen's "Press ↑ to start"
   if (Math.floor(Date.now() / 450) % 2) t('LIVE LEADERBOARD', LW / 2, 74, 40, 'center');
   function board(x, w, title, rows, n) {
@@ -432,6 +447,7 @@ function boardsBox(mine) {
   board(110, 340, 'ALL-TIME TOP 10', rowsA, 10);
   board(LW - 110 - 340, 340, "TODAY'S TOP 5", rowsT, 5);
   if (!boards) t('Loading…', LW / 2, 440, 18, 'center');
+  }
   var W2 = Math.round(cw * dpr), H2 = Math.round(cw * LH / LW * dpr);
   if (cv.width !== W2 || cv.height !== H2) { cv.width = W2; cv.height = H2; }
   var o = cv.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(buf, 0, 0, bw, bh, 0, 0, W2, H2);
@@ -1708,6 +1724,13 @@ function render() {
   g.setTransform(1 / PIX, 0, 0, 1 / PIX, 0, 0);
   g.imageSmoothingEnabled = true;
   g.fillStyle = COL.blue; g.fillRect(0, 0, W, H);
+  if (!OPEN) {   // closed: the logo, him, and the notice
+    if (ready(logo)) g.drawImage(logo, W / 2 - 193, 36, 386, 94);
+    if (ready(pic)) g.drawImage(pic, PIC.x, PIC.y, PIC.w * PIC.s, PIC.h * PIC.s);
+    text(CLOSED_MSG, W / 2, 196, 34, 'center');
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, 0, 0, buf.width, buf.height, 0, 0, cv.width, cv.height);
+    return;
+  }
   if (ready(pic)) {
     var z = s.zoom, tl = zoomPt({ x: PIC.x, y: PIC.y }, z);
     g.drawImage(pic, tl.x, tl.y - s.lift, PIC.w * PIC.s * z, PIC.h * PIC.s * z);
@@ -1799,6 +1822,7 @@ cv.addEventListener('click', function (e) {
 cv.addEventListener('mousemove', function (e) { cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) ? 'pointer' : 'default'; });
 var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };
 window.addEventListener('keydown', function (e) {
+  if (!OPEN) return;
   if (big && e.key === 'Escape' && !(s.mode === 'over' && s.lb && s.lb.phase === 'enter')) { setBig(false); e.preventDefault(); return; }
   if (s.mode === 'over' && s.lb && s.lb.phase === 'enter') {
     SFX.wake();
