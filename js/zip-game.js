@@ -64,7 +64,6 @@ function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1');
 // the YQYQ collection: every yoyo there is to have, in order (the rest of its 15 places are still to come)
 var COLLECTION = ['red', 'hitman', 'freehand', 'marmot'], COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
-function yoyoSrc(n) { return { red: 'assets/zip-yoyo.png', hitman: 'assets/hitman.png', freehand: 'assets/freehand1.png', marmot: 'assets/woolymarmot.png' }[n]; }
 function haveYoyo(n) { return n === 'red' || !!unlocked[n]; }
 // once one's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
 var YOYO_KEY = 'zipYoyo';
@@ -1766,7 +1765,15 @@ function render() {
 /* ---------- input + loop ---------- */
 // a speaker symbol in the bottom-left corner toggles the sound: sound waves when on, an X when off
 var SOUND_BTN = { x: 22, y: H - 50, w: 52, h: 36 };
+// the sound and big-screen buttons are drawn this much smaller (the user: 15%), shrunk toward their bottom-left
+// corners; their click areas shrink with them (btnBox)
+var BTN_K = 0.85;
+function btnBox(B) { return { x: B.x, y: B.y + B.h * (1 - BTN_K), w: B.w * BTN_K, h: B.h * BTN_K }; }
+function btnShrink(B) { g.translate(B.x, B.y + B.h); g.scale(BTN_K, BTN_K); g.translate(-B.x, -(B.y + B.h)); }
 function drawSpeaker() {
+  g.save(); btnShrink(SOUND_BTN); drawSpeaker0(); g.restore();
+}
+function drawSpeaker0() {
   var x = SOUND_BTN.x, y = SOUND_BTN.y, cy = y + SOUND_BTN.h / 2;
   g.fillStyle = COL.yellow; g.strokeStyle = COL.yellow; g.lineCap = 'round'; g.lineJoin = 'round';
   // the speaker: a small box with a cone opening to the right
@@ -1783,13 +1790,15 @@ function drawSpeaker() {
 }
 function overSoundBtn(e) {
   var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
-  return x >= SOUND_BTN.x - 8 && x <= SOUND_BTN.x + SOUND_BTN.w + 8 && y >= SOUND_BTN.y - 8 && y <= SOUND_BTN.y + SOUND_BTN.h + 8;
+  var B = btnBox(SOUND_BTN);
+  return x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8;
 }
 // An expand symbol in the bottom-right corner opens the game at twice its size (as wide as the window allows),
 // centred over a dimmed page; the same button (now arrows pointing in), Esc, or a click outside puts it back.
 // (beside the sound button, on the left; F does it too)
-var SIZE_BTN = { x: 96, y: H - 50, w: 46, h: 36 }, big = false, backdrop = null;
-function drawSizeBtn() {
+var SIZE_BTN = { x: 84, y: H - 50, w: 46, h: 36 }, big = false, backdrop = null;
+function drawSizeBtn() { g.save(); btnShrink(SIZE_BTN); drawSizeBtn0(); g.restore(); }
+function drawSizeBtn0() {
   var x = SIZE_BTN.x, y = SIZE_BTN.y, w = SIZE_BTN.w, h = SIZE_BTN.h, a = 13;
   g.strokeStyle = COL.yellow; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
   // four corner brackets: pointing out to expand, pointing in to shrink back
@@ -1804,7 +1813,8 @@ function drawSizeBtn() {
 }
 function overSizeBtn(e) {
   var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
-  return x >= SIZE_BTN.x - 8 && x <= SIZE_BTN.x + SIZE_BTN.w + 8 && y >= SIZE_BTN.y - 8 && y <= SIZE_BTN.y + SIZE_BTN.h + 8;
+  var B = btnBox(SIZE_BTN);
+  return x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8;
 }
 function setBig(on) {
   var scr = cv.parentNode;
@@ -1827,23 +1837,30 @@ function setBig(on) {
 }
 
 /* ---------- the YQYQ collection ---------- */
-// A button in the bottom-right corner (a tiny yellow yoyo, YQYQ, and COLLECTION under it) unfolds a tall box out to
-// the right of the game, as wide as the music player: the chosen yoyo big at the top with its name, and the 15 places
-// of the collection below, a yellow question mark for each one not unlocked yet. Click one you have to use it. With the
-// music player out it hangs just below that; otherwise its top is level with the game's.
-var COLL_BTN = { x: W - 22 - 124, y: H - 76, w: 124, h: 64 }, coll = null;
+// A small button in the bottom-right corner (a tiny yellow butterfly yoyo seen side on, YQYQ, and COLLECTION under
+// it) unfolds a tall box from the side of the game, exactly like the music player's (same left edge and width, the
+// same unrolling): the 15 places of the collection, each yoyo with its name under it, and hollow yellow corners with a
+// question mark for each one not unlocked yet. Drawn at the game's own low resolution. It's only to look at: the yoyo
+// is chosen on the start screen. With the music player out it sits just below it, sliding down as the player opens and
+// back up as it closes; otherwise its top is level with the game's.
+var COLL_BTN = { x: W - 22 - 92, y: H - 58, w: 92, h: 46 }, coll = null;
+// the butterfly yoyo side on: two halves flaring out from a thin axle
+function butterfly(x, y, r, col) {
+  g.fillStyle = col; g.beginPath();
+  [-1, 1].forEach(function (d) {
+    g.moveTo(x + d * 1.4, y - r * 0.38); g.lineTo(x + d * r * 0.95, y - r); g.lineTo(x + d * r * 0.95, y + r); g.lineTo(x + d * 1.4, y + r * 0.38); g.closePath();
+  });
+  g.fill();
+}
 function drawCollBtn() {
   if (big) return;
   var x = COLL_BTN.x, y = COLL_BTN.y, w = COLL_BTN.w, h = COLL_BTN.h, on = coll && coll.open;
   if (on) { g.fillStyle = COL.yellow; g.fillRect(x, y, w, h); }
   g.strokeStyle = COL.yellow; g.lineWidth = 3; g.strokeRect(x, y, w, h);
   var fg = on ? 'rgb(242, 32, 15)' : COL.yellow;
-  // the tiny yoyo: a disc with a ring and its middle, beside YQYQ
-  var yx = x + 27, yy = y + 23;
-  g.fillStyle = fg; circle(yx, yy, 10); g.fill();
-  g.strokeStyle = on ? COL.yellow : COL.blue; g.lineWidth = 2; circle(yx, yy, 6); g.stroke(); circle(yx, yy, 2); g.fill();
-  text('YQYQ', yx + 16, y + 31, 22, 'left', fg);
-  text('COLLECTION', x + w / 2, y + 53, 14, 'center', fg);
+  butterfly(x + 24, y + 16, 9, fg);
+  text('YQYQ', x + 38, y + 22, 16, 'left', fg);
+  text('COLLECTION', x + w / 2, y + 39, 12, 'center', fg);
 }
 function overCollBtn(e) {
   if (big) return false;
@@ -1856,69 +1873,89 @@ function collBuild() {
   if (!art) return null;
   if (!document.getElementById('zip-coll-css')) {
     var css = document.createElement('style'); css.id = 'zip-coll-css';
+    // the music player's box exactly: blue, a red 2px frame, unrolling to the right; it also slides up and down
     css.textContent =
-      '.zip-coll{position:absolute;left:calc(100% + 12px);top:0;z-index:29;width:160px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 8px 10px;' +
-        'color:#fff;background:var(--blue);border:2px solid var(--red);font:bold 12px/1.2 Georgia,serif;clip-path:inset(0 100% 0 0);visibility:hidden;transition:clip-path .3s ease,visibility 0s linear .3s}' +
-      '.zip-coll.open{clip-path:inset(0 0 0 0);visibility:visible;transition:clip-path .3s ease}' +
-      '.zip-coll *{box-sizing:border-box}' +
-      '.zip-coll h4{margin:0;color:var(--yellow);font:bold 12px/1.1 Georgia,serif;text-align:center;white-space:nowrap}' +
-      '.zip-coll .zc-big{width:76px;height:76px;display:grid;place-items:center}' +
-      '.zip-coll .zc-big img{max-width:76px;max-height:76px}' +
-      '.zip-coll .zc-name{color:var(--yellow);text-align:center;min-height:15px}' +
-      '.zip-coll .zc-grid{display:grid;grid-template-columns:repeat(3,36px);gap:6px;margin-top:2px}' +
-      '.zip-coll .zc-slot{width:36px;height:36px;display:grid;place-items:center;padding:0;border:2px solid transparent;background:transparent;cursor:pointer}' +
-      '.zip-coll .zc-slot img{max-width:28px;max-height:28px}' +
-      '.zip-coll .zc-slot.on{border-color:var(--yellow)}' +
-      '.zip-coll .zc-slot:hover:not(.locked){border-color:var(--red)}' +
-      '.zip-coll .zc-slot.locked{cursor:default;background:var(--yellow);color:var(--blue);font:bold 22px/1 Georgia,serif;border-color:var(--yellow)}';
+      '.zip-coll{position:absolute;left:calc(100% + 12px);top:0;z-index:29;width:160px;box-sizing:border-box;background:var(--blue);border:2px solid var(--red);' +
+        'clip-path:inset(0 100% 0 0);visibility:hidden;transition:clip-path .3s ease,top .3s ease,visibility 0s linear .3s}' +
+      '.zip-coll.open{clip-path:inset(0 0 0 0);visibility:visible;transition:clip-path .3s ease,top .3s ease}' +
+      '.zip-coll canvas{display:block;width:100%;height:100%;image-rendering:pixelated}';
     document.head.appendChild(css);
   }
   if (getComputedStyle(art).position === 'static') art.style.position = 'relative';
   var p = document.createElement('div'); p.className = 'zip-coll'; p.setAttribute('aria-label', 'YQYQ collection');
-  p.innerHTML = '<h4>YQYQ COLLECTION</h4><div class="zc-big"></div><div class="zc-name"></div><div class="zc-grid"></div>';
+  p.innerHTML = '<canvas></canvas>';
   art.appendChild(p);
-  coll = { el: p, art: art, open: false };
-  p.querySelector('.zc-grid').addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('.zc-slot') : null;
-    if (b && b.dataset.yoyo && haveYoyo(b.dataset.yoyo)) { pickYoyo(b.dataset.yoyo); SFX.wake(); SFX.press(); }
-  });
-  // follow the music player: under it while it's out
+  coll = { el: p, art: art, cv: p.firstChild, open: false };
   var mu = document.getElementById('mu-panel');
   if (mu && window.MutationObserver) new MutationObserver(collPlace).observe(mu, { attributes: true, attributeFilter: ['class'] });
-  window.addEventListener('resize', collPlace);
+  window.addEventListener('resize', function () { collPlace(); collRefresh(); });
   return coll;
 }
+// in line with the music player: its left edge, and just under it while it's out
 function collPlace() {
   if (!coll) return;
   var art = coll.art, ar = art.getBoundingClientRect(), k = art.offsetHeight / (ar.height || 1), mu = document.getElementById('mu-panel'), top = 0;
-  if (mu && mu.classList.contains('open') && !mu.classList.contains('mu-inside')) top = Math.max(0, (mu.getBoundingClientRect().bottom - ar.top) * k + 12);
-  coll.el.style.top = Math.round(top) + 'px';
-  coll.el.style.minHeight = art.offsetHeight + 'px';   // about as tall as the game (taller if its places need it)
-}
-function collRefresh() {
-  if (!coll) return;
-  var cur = yoyoNow(), big1 = coll.el.querySelector('.zc-big'), grid = coll.el.querySelector('.zc-grid');
-  big1.innerHTML = '<img alt="" src="' + yoyoSrc(cur) + '">';
-  coll.el.querySelector('.zc-name').textContent = yoyoName(cur);
-  var h = '';
-  for (var i = 0; i < COLL_SLOTS; i++) {
-    var n = COLLECTION[i];
-    if (n && haveYoyo(n)) h += '<button type="button" class="zc-slot' + (n === cur ? ' on' : '') + '" data-yoyo="' + n + '" title="' + yoyoName(n) + '"><img alt="' + yoyoName(n) + '" src="' + yoyoSrc(n) + '"></button>';
-    else h += '<span class="zc-slot locked" title="Not unlocked yet">?</span>';
+  if (mu && !mu.classList.contains('mu-inside')) {
+    var mr = mu.getBoundingClientRect();
+    coll.el.style.left = Math.round((mr.left - ar.left) * k - art.clientLeft) + 'px';   // (measured from inside its frame)
+    coll.el.style.width = Math.round(mr.width * k) + 'px';
+    if (mu.classList.contains('open')) top = Math.max(0, (mr.bottom - ar.top) * k + 12 - art.clientTop);
   }
-  grid.innerHTML = h;
+  coll.el.style.top = Math.round(top) + 'px';
+  coll.el.style.height = art.offsetHeight + 'px';   // about as tall as the game
+}
+// the box's picture, at the game's resolution (as many of its pixels to a page pixel as the game has)
+function collRefresh() {
+  if (!coll || !coll.open) return;
+  var c = coll.cv, cw = c.clientWidth, ch = c.clientHeight;
+  if (!cw || !ch) return;
+  var gk = buf.width / (cv.clientWidth || W);            // game pixels per page pixel
+  var bw = Math.max(1, Math.round(cw * gk)), bh = Math.max(1, Math.round(ch * gk));
+  var b = coll.buf || (coll.buf = document.createElement('canvas')); b.width = bw; b.height = bh;
+  var x = b.getContext('2d');
+  x.setTransform(gk, 0, 0, gk, 0, 0); x.imageSmoothingEnabled = true;
+  x.fillStyle = COL.blue; x.fillRect(0, 0, cw, ch);
+  function t(str, tx, ty, size, color) { x.font = 'bold ' + size + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = color || COL.yellow; x.fillText(str, tx, ty); }
+  t('YQYQ COLLECTION', cw / 2, 17, 12);
+  var cols = 3, colW = cw / cols, top = 28, rowH = (ch - top - 4) / Math.ceil(COLL_SLOTS / cols), box = Math.min(34, colW - 14);
+  for (var i = 0; i < COLL_SLOTS; i++) {
+    var n = COLLECTION[i], cx = colW * (i % cols + 0.5), cy = top + rowH * Math.floor(i / cols) + box / 2 + 2;
+    if (n && haveYoyo(n)) {
+      var img = yoyoImgOf(n);
+      if (ready(img)) { var s2 = box / Math.max(img.naturalWidth, img.naturalHeight), w2 = img.naturalWidth * s2, h2 = img.naturalHeight * s2; x.drawImage(img, cx - w2 / 2, cy - h2 / 2, w2, h2); }
+      // the name under it, on two lines if it's too wide for one
+      x.font = 'bold 9px ' + FONT;
+      var words = yoyoName(n).split(' '), lines = [words.shift()];
+      words.forEach(function (wd) { var tryL = lines[lines.length - 1] + ' ' + wd; if (x.measureText(tryL).width <= colW - 4) lines[lines.length - 1] = tryL; else lines.push(wd); });
+      lines.forEach(function (L, j) { t(L, cx, cy + box / 2 + 11 + j * 10, 9, '#ffffff'); });
+    } else {
+      // hollow: just the corners, in yellow, and a question mark
+      var hb = box / 2 - 2, a = 7;
+      x.strokeStyle = COL.yellow; x.lineWidth = 2; x.lineCap = 'square'; x.beginPath();
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
+        var px = cx + d[0] * hb, py = cy + d[1] * hb;
+        x.moveTo(px - d[0] * a, py); x.lineTo(px, py); x.lineTo(px, py - d[1] * a);
+      });
+      x.stroke();
+      t('?', cx, cy + 7, 18);
+    }
+  }
+  var dpr = window.devicePixelRatio || 1, W2 = Math.round(cw * dpr), H2 = Math.round(ch * dpr);
+  if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
+  var o = c.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(b, 0, 0, bw, bh, 0, 0, W2, H2);
 }
 function collOpen(on) {
   if (!on && !coll) return;
   if (!collBuild()) return;
-  coll.open = on; collRefresh(); collPlace();
+  coll.open = on; collPlace();
   coll.el.classList.toggle('open', on);
+  collRefresh();
 }
 window.addEventListener('resize', function () { if (big) { setBig(false); setBig(true); } });
 cv.addEventListener('click', function (e) {
   if (overSoundBtn(e)) { SFX.toggle(); SFX.wake(); SFX.press(); }
   else if (overSizeBtn(e)) { setBig(!big); SFX.wake(); SFX.press(); }
-  else if (overCollBtn(e)) { collOpen(!(coll && coll.open)); SFX.wake(); SFX.press(); }
+  else if (overCollBtn(e)) collOpen(!(coll && coll.open));   // (silent: the user wanted no sound for it)
 });
 cv.addEventListener('mousemove', function (e) { cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) || overCollBtn(e) ? 'pointer' : 'default'; });
 var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };
