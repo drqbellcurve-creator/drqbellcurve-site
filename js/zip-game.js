@@ -57,10 +57,10 @@ var BEST_KEY = 'zipShotBest';
 // the Hitman (hitman.png), for reaching round 5 of Buddha's Revenge (HITMAN.round); the Freehand 1 (freehand1.png), for
 // a quintuple on both of Escolar's bars; the Wooly Marmot (woolymarmot.png), for three Jens quintuples in one game;
 // the Peak (peak-yoyo.png), for scoring PEAK.score in one game; Dark Magic (darkmagic.png), for reaching round
-// DARK.round of Buddha's Revenge
-var HITMAN = { round: 5 }, MARMOT = { quins: 3 }, PEAK = { score: 500000 }, DARK = { round: 10 };
+// DARK.round of Buddha's Revenge; Project (project-yoyo.png), for a PROJECT.zip-times ZIP (that many hits in one zip)
+var HITMAN = { round: 5 }, MARMOT = { quins: 3 }, PEAK = { score: 500000 }, DARK = { round: 10 }, PROJECT = { zip: 6 };
 var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' }, marmot: { key: 'zipMarmot', name: 'WOOLY MARMOT' },
-  peak: { key: 'zipPeak', name: 'PEAK' }, darkmagic: { key: 'zipDarkMagic', name: 'DARK MAGIC' } };
+  peak: { key: 'zipPeak', name: 'PEAK' }, darkmagic: { key: 'zipDarkMagic', name: 'DARK MAGIC' }, project: { key: 'zipProject', name: 'PROJECT' } };
 function isUnlocked(n) { try { return window.localStorage.getItem(UNLOCKS[n].key) === '1'; } catch (e) { return false; } }
 var unlocked = {}; Object.keys(UNLOCKS).forEach(function (n) { unlocked[n] = isUnlocked(n); });
 function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1'); } catch (e) {} unlocked[n] = true; pickYoyo(n); }
@@ -71,7 +71,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { marmot: '3 Quintuple or nothing in one game', peak: 'Score 500,000 in one game', darkmagic: "Reach round 10 of Buddha's Revenge",
-  project: 'Coming soon', grind: 'Coming soon', renegade: 'Coming soon' };
+  project: '6x ZIP: six hits in one zip', grind: 'Coming soon', renegade: 'Coming soon' };
 var TEASE = { marmot: 'assets/blur-woolymarmot.png?v=2', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png?v=2',
   darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
@@ -616,6 +616,7 @@ function hit(t) {
   if (m === 2) s.banner = { text: 'DOUBLE ZIP!', t: 0 };
   else if (m === 3) s.banner = { text: 'TRIPLE ZIP!', t: 0 };
   else if (m > 3) s.banner = { text: 'ZIP ×' + m + '!', t: 0 };
+  if (m >= PROJECT.zip && !unlocked.project && !PRACTICE) s.toUnlock = 'project';
   burst(t);
   if (face || t.kind === 'gold') SFX.jens(); else SFX.pop(m);
   // a TRIPLE ZIP (or more) of primordials brings out Jens, Escolar or the Hitman yoyo (one at random), if none is
@@ -1225,6 +1226,7 @@ function update(dt) {
   if (s.combo) { updateCombo(dt); updateFx(dt); return; }
   if (s.trick) { updateTrick(dt); updateFx(dt); return; }
   if (s.mode === 'play' && !PRACTICE && s.score >= PEAK.score && !unlocked.peak && !s.unlock) { unlockYoyo('peak'); s.unlock = { t: 0, name: 'peak' }; SFX.win(5); }
+  if (s.toUnlock && !s.unlock) { if (!unlocked[s.toUnlock]) { unlockYoyo(s.toUnlock); s.unlock = { t: 0, name: s.toUnlock }; SFX.win(5); } s.toUnlock = null; }
   if (s.practiceWait) { updateFx(dt); return; }
   var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   // side arrows aim while the yoyo is in his hand, and steer it while it's flying out
@@ -1301,7 +1303,7 @@ function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 Object.keys(TEASE).forEach(function (n) { teaseImg[n] = loadImg(TEASE[n]); });
 
@@ -1474,7 +1476,7 @@ function drawTarget(t) {
 }
 
 // a yoyo's picture
-function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : n === 'marmot' ? marmotYoyo : n === 'peak' ? peakYoyo : n === 'darkmagic' ? darkYoyo : yoyoImg; }
+function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : n === 'marmot' ? marmotYoyo : n === 'peak' ? peakYoyo : n === 'darkmagic' ? darkYoyo : n === 'project' ? projectYoyo : yoyoImg; }
 // his yoyo: the red one he starts with, or one he's unlocked (drawn in the same space, keeping its shape)
 function drawYoyo() {
   var img = yoyoImgOf(yoyoNow());
