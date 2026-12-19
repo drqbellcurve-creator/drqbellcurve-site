@@ -967,8 +967,9 @@ function updateEscolar(dt) {
 // pays as the Jens trick of its bar's level when it lands, and a second more on the clock than the rep before (the
 // first 1, the second 2, and so on).
 var YU_BAR_X = W - 95;   // its bar's middle: further right than the other bars, clear of the yoyo's laps (which reach x 830)
-// a level's colour, as the Jens combo's titles have it: quintuple red, quadruple orange, below that yellow
-function yuCol(w) { return w >= 5 ? 'rgb(242, 32, 15)' : w === 4 ? 'rgb(255, 140, 20)' : COL.yellow; }
+// a rep's colour, from how far the run has got (the level that rep needed, as the Jens combo colours its levels): reps
+// 1 and 2 yellow, rep 3 (quadruple) orange, rep 4 on (quintuple) red. Whatever the bars were stopped at.
+function yuCol(rep) { var w = yuNeed(rep); return w >= 5 ? 'rgb(242, 32, 15)' : w === 4 ? 'rgb(255, 140, 20)' : COL.yellow; }
 function yuNeed(n) { return Math.min(5, n + 1); }      // the least level bar n must reach
 var YU_NEED_AT = { 2: COMBO.double, 3: COMBO.triple, 4: COMBO.quad, 5: COMBO.quint };   // that level's mark, from the bar's top
 function yuStop() {
@@ -996,13 +997,13 @@ function yuLand(over) {
   if (c.bar) { c.level = -1; yuStop(); }   // its bar wasn't stopped in time
   if (c.next > 0) {
     c.levels.push(c.next); c.rep++; c.later = true; c.tt = YK.p2a + over;
-    pop('REP ' + c.rep, ESC_NAMES[w] + '  +' + fmt(p) + '   ·   +' + sec + ' sec', yuCol(w), 1.1);
+    pop('REP ' + c.rep, ESC_NAMES[w] + '  +' + fmt(p) + '   ·   +' + sec + ' sec', yuCol(c.rep), 1.1);
     yuBar(); SFX.loop();
     return;
   }
   var extra = c.secs;
   c.tt = YK.p2b;
-  trickEnd('YUUKI SLACK!', c.rep + (c.rep === 1 ? ' rep' : ' reps') + '   ·   +' + fmt(c.pts) + '   ·   ' + yuWorth(c.pts) + (extra ? '   ·   +' + extra + ' sec' : ''), yuCol(Math.max.apply(null, c.levels)));
+  trickEnd('YUUKI SLACK!', c.rep + (c.rep === 1 ? ' rep' : ' reps') + '   ·   +' + fmt(c.pts) + '   ·   ' + yuWorth(c.pts) + (extra ? '   ·   +' + extra + ' sec' : ''), yuCol(c.rep));
 }
 function updateYuuki(dt) {
   var c = s.trick;
