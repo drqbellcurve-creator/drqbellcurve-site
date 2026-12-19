@@ -58,10 +58,15 @@ var BEST_KEY = 'zipShotBest';
 // a quintuple on both of Escolar's bars; the Wooly Marmot (woolymarmot.png), for three Jens quintuples in one game;
 // the Peak (peak-yoyo.png), for scoring PEAK.score in one game; Dark Magic (darkmagic.png), for reaching round
 // DARK.round of Buddha's Revenge; Project (project-yoyo.png), for a PROJECT.zip-times ZIP (that many hits in one zip)
-// Genesis (genesis-yoyo.png), for reaching rep GENESIS.rep of Yuuki Slack
+// Genesis (genesis-yoyo.png), for reaching rep GENESIS.rep of Yuuki Slack; Grind Machine 2 (grindmachine2.png), for
+// scoring GRIND.score in one game; Good and Evil (goodandevil.png), for one bad trick and one perfect one in the same
+// mini game (a quintuple bar, then a bar that fails, in Escolar or Yuuki Slack); 888 07 (888-yoyo.png), for Y888.quads
+// quadruples (or better) each on Jens, Escolar and Yuuki Slack in one game
 var HITMAN = { round: 5 }, MARMOT = { quins: 3 }, PEAK = { score: 500000 }, DARK = { round: 10 }, PROJECT = { zip: 6 }, GENESIS = { rep: 4 };
+var GRIND = { score: 1000000 }, Y888 = { quads: 2 };
 var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' }, marmot: { key: 'zipMarmot', name: 'WOOLY MARMOT' },
-  peak: { key: 'zipPeak', name: 'PEAK' }, darkmagic: { key: 'zipDarkMagic', name: 'DARK MAGIC' }, project: { key: 'zipProject', name: 'PROJECT' }, genesis: { key: 'zipGenesis', name: 'GENESIS' } };
+  peak: { key: 'zipPeak', name: 'PEAK' }, darkmagic: { key: 'zipDarkMagic', name: 'DARK MAGIC' }, project: { key: 'zipProject', name: 'PROJECT' }, genesis: { key: 'zipGenesis', name: 'GENESIS' },
+  grind: { key: 'zipGrind', name: 'GRIND MACHINE 2' }, goodevil: { key: 'zipGoodEvil', name: 'GOOD AND EVIL' }, y888: { key: 'zip888', name: '888 07' } };
 function isUnlocked(n) { try { return window.localStorage.getItem(UNLOCKS[n].key) === '1'; } catch (e) { return false; } }
 var unlocked = {}; Object.keys(UNLOCKS).forEach(function (n) { unlocked[n] = isUnlocked(n); });
 function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1'); } catch (e) {} unlocked[n] = true; pickYoyo(n); }
@@ -72,7 +77,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { marmot: '3 Quintuple or nothing in one game', peak: 'Score 500,000 in one game', darkmagic: "Reach round 10 of Buddha's Revenge",
-  project: '6x ZIP: six hits in one zip', grind: 'Coming soon', renegade: 'Coming soon', goodevil: 'Coming soon', genesis: 'Reach rep 4 of Yuuki Slack', y888: 'Coming soon' };
+  project: '6x ZIP: six hits in one zip', grind: 'Score 1,000,000 in one game', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', genesis: 'Reach rep 4 of Yuuki Slack', y888: '2 quads each on Jens, Escolar and Yuuki in one game' };
 var TEASE = { marmot: 'assets/blur-woolymarmot.png?v=2', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png?v=2',
   darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png', goodevil: 'assets/blur-goodandevil.png', genesis: 'assets/blur-genesis.png', y888: 'assets/blur-888.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
@@ -617,7 +622,7 @@ function hit(t) {
   if (m === 2) s.banner = { text: 'DOUBLE ZIP!', t: 0 };
   else if (m === 3) s.banner = { text: 'TRIPLE ZIP!', t: 0 };
   else if (m > 3) s.banner = { text: 'ZIP ×' + m + '!', t: 0 };
-  if (m >= PROJECT.zip && !unlocked.project && !PRACTICE) s.toUnlock = 'project';
+  if (m >= PROJECT.zip && !unlocked.project && !PRACTICE) toUnlock('project');
   burst(t);
   if (face || t.kind === 'gold') SFX.jens(); else SFX.pop(m);
   // a TRIPLE ZIP (or more) of primordials brings out Jens, Escolar or the Hitman yoyo (one at random), if none is
@@ -631,6 +636,14 @@ function hit(t) {
   else if (t.kind === 'gold') startTrick('buddha');
 }
 
+// a yoyo won: announced as soon as no trick is on (in the order they came)
+function toUnlock(n) { if (unlocked[n]) return; s.toUnlock = s.toUnlock || []; if (s.toUnlock.indexOf(n) < 0) s.toUnlock.push(n); }
+// 888 07: quadruples (or better) counted per mini game this game
+function countQuad(kind, w) {
+  if (w < 4 || unlocked.y888) return;
+  s.quads = s.quads || { jens: 0, escolar: 0, yuuki: 0 }; s.quads[kind]++;
+  if (s.quads.jens >= Y888.quads && s.quads.escolar >= Y888.quads && s.quads.yuuki >= Y888.quads) toUnlock('y888');
+}
 /* ---------- Jens combo flow ---------- */
 function startCombo() {
   // the rest of the sky vanishes (no points), the yoyo heads home
@@ -646,6 +659,7 @@ function startCombo() {
 function judgeCombo() {
   var c = s.combo, err = 1 - c.level;   // the closer to the (red) top, the better the trick
   c.wraps = err <= COMBO.quint ? 5 : err <= COMBO.quad ? 4 : err <= COMBO.triple ? 3 : err <= COMBO.double ? 2 : 0;
+  countQuad('jens', c.wraps);
   // the string already runs between his hands, so a trick of N strands takes N - 1 loops round both hands
   c.loops = c.wraps ? c.wraps - 1 : 0;
   c.phase = 'trick'; c.t = 0;
@@ -848,12 +862,14 @@ function escStop() {
   c.stopped = Math.max(0, c.level); c.st = 0; c.bar = false;
   SFX.press();
   if (c.seg === 'trapeze') {
-    c.wraps = w;
+    c.wraps = w; countQuad('escolar', w);
     if (!w) escMiss();
     else trickLeave();
   } else {
     // the second bar, in the Green Triangle mount
-    c.wraps2 = w;
+    c.wraps2 = w; countQuad('escolar', w);
+    // one perfect trick, then one bad one, in the same mini game: Good and Evil
+    if (c.wraps === 5 && w < ESC.goEiffel) toUnlock('goodevil');
     c.go = w >= ESC.goEiffel ? 'eiffel' : 'stay';
     floatText(w >= ESC.goEiffel ? EIFFEL_NAMES[w] : w ? 'NOT ENOUGH' : 'TOO LOW', BAR.cx, BAR.y - 26);
     if (c.go === 'eiffel') SFX.loop();
@@ -1018,6 +1034,9 @@ function yuStop() {
   var c = s.trick, w = escLevel(c.level), need = yuNeed(c.barN);
   c.stopped = Math.max(0, c.level); c.st = 0; c.bar = false;
   SFX.press();
+  countQuad('yuuki', w);
+  if (w === 5) c.perfect = true;
+  else if (w < need && c.perfect) toUnlock('goodevil');   // a perfect bar before, and now a bad one: Good and Evil
   if (c.barN === 1) {
     c.wraps = w;
     if (w < need) { escMiss(); return; }
@@ -1227,8 +1246,10 @@ function update(dt) {
   // during the Jens combo the clock is paused and nothing else moves
   if (s.combo) { updateCombo(dt); updateFx(dt); return; }
   if (s.trick) { updateTrick(dt); updateFx(dt); return; }
-  if (s.mode === 'play' && !PRACTICE && s.score >= PEAK.score && !unlocked.peak && !s.unlock) { unlockYoyo('peak'); s.unlock = { t: 0, name: 'peak' }; SFX.win(5); }
-  if (s.toUnlock && !s.unlock) { if (!unlocked[s.toUnlock]) { unlockYoyo(s.toUnlock); s.unlock = { t: 0, name: s.toUnlock }; SFX.win(5); } s.toUnlock = null; }
+  if (s.mode === 'play' && !PRACTICE && s.score >= PEAK.score && !unlocked.peak) toUnlock('peak');
+  if (s.mode === 'play' && !PRACTICE && s.score >= GRIND.score && !unlocked.grind) toUnlock('grind');
+  // unlocks waiting to be announced, one at a time, once nothing else is going on
+  if (s.toUnlock && s.toUnlock.length && !s.unlock) { var un = s.toUnlock.shift(); if (!unlocked[un]) { unlockYoyo(un); s.unlock = { t: 0, name: un }; SFX.win(5); } }
   if (s.practiceWait) { updateFx(dt); return; }
   var dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   // side arrows aim while the yoyo is in his hand, and steer it while it's flying out
@@ -1305,7 +1326,7 @@ function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png'), genesisYoyo = loadImg('assets/genesis-yoyo.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png'), genesisYoyo = loadImg('assets/genesis-yoyo.png'), grindYoyo = loadImg('assets/grindmachine2.png'), goodEvilYoyo = loadImg('assets/goodandevil.png'), y888Yoyo = loadImg('assets/888-yoyo.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 Object.keys(TEASE).forEach(function (n) { teaseImg[n] = loadImg(TEASE[n]); });
 
@@ -1478,7 +1499,7 @@ function drawTarget(t) {
 }
 
 // a yoyo's picture
-function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : n === 'marmot' ? marmotYoyo : n === 'peak' ? peakYoyo : n === 'darkmagic' ? darkYoyo : n === 'project' ? projectYoyo : n === 'genesis' ? genesisYoyo : yoyoImg; }
+function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : n === 'marmot' ? marmotYoyo : n === 'peak' ? peakYoyo : n === 'darkmagic' ? darkYoyo : n === 'project' ? projectYoyo : n === 'genesis' ? genesisYoyo : n === 'grind' ? grindYoyo : n === 'goodevil' ? goodEvilYoyo : n === 'y888' ? y888Yoyo : yoyoImg; }
 // his yoyo: the red one he starts with, or one he's unlocked (drawn in the same space, keeping its shape)
 function drawYoyo() {
   var img = yoyoImgOf(yoyoNow());
