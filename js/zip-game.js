@@ -78,7 +78,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { marmot: '3 Quintuple or nothing in one game', peak: 'Score 500,000 in one game', darkmagic: "Reach round 10 of Buddha's Revenge",
-  project: '6x ZIP: six hits in one zip', grind: 'Score 1,000,000 in one game', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', genesis: 'Reach rep 4 of Yuuki Slack', y888: 'Make an 8 on 3 different characters' };
+  project: '6x ZIP: six hits in one zip', grind: 'Score 1,000,000 in one game', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', genesis: 'Reach rep 4 of Yuuki Slack', y888: 'Three 8s, three faces' };
 var TEASE = { marmot: 'assets/blur-woolymarmot.png?v=2', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png?v=2',
   darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png', goodevil: 'assets/blur-goodandevil.png', genesis: 'assets/blur-genesis.png', y888: 'assets/blur-888.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
