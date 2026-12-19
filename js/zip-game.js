@@ -271,7 +271,7 @@ function ease(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
 // Escolar: as rare as Jens (they share his turn, half each) and worth the same; catching him starts the Escolar combo.
 // w / h: his face's size (escolar.png, cropped to the face: crop)
 var ESCOLAR = { pts: JENS.pts, w: 48, h: 72, r: 29, crop: { x: 92, y: 24, w: 161, h: 245 } };
-// The Hitman yoyo (hitmanfront.png): rarer still; catching it starts Buddha's Revenge, the endless arrow game.
+// The Hitman yoyo (hitmanfront.png): as likely as Jens, Escolar and Yuuki (chance: its part of their shared roll); catching it starts Buddha's Revenge, the endless arrow game.
 // w / h: its size on screen (the picture cropped to the yoyo: crop)
 var GOLD = { pts: 1000, r: 30, chance: 0.05, w: 62, h: 70, crop: { x: 44, y: 22, w: 461, h: 521 } };
 var TK = window.ZIP_TRICK || null;
@@ -543,8 +543,8 @@ function special(kind) {
 function spawn() {
   var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
   var already = anySpecial();
-  if (!already && TK && Math.random() < GOLD.chance) { special('gold'); return; }   // the Hitman yoyo: rarest
-  if (!already && Math.random() < JENS.chance) { special(pick(faceKinds())); return; }   // Jens, Escolar or Yuuki, a share each
+  // Jens, Escolar, Yuuki and the Hitman yoyo: all as likely as each other (the user), one roll for them all
+  if (!already && Math.random() < JENS.chance + GOLD.chance) { special(pick(TK ? faceKinds().concat(['gold']) : faceKinds())); return; }
   if (Math.random() < 0.3) {
     // primordial rising from below, beside him rather than through him
     var bx = rand(50, W - 50);
@@ -1334,8 +1334,7 @@ function drawTrickStrings() {
   // holding the trapeze (as the Jens combo does): one string from the knot while the yoyo comes back to it, then the
   // trapeze's strings; one string again while it comes off onto the trick's path
   if (c.seg === 'trapeze') {
-    // (Yuuki Slack keeps the trapeze's strings to NI as he grows, the yoyo coming back into them)
-    if (c.grow < TRICK.grow) { if (c.type === 'yuuki') drawTrapezeTo(s.yo); else line(kn, s.yo); return; }
+    if (c.grow < TRICK.grow) { line(kn, s.yo); return; }
     REST_STRINGS.forEach(function (L) {
       g.beginPath();
       L.forEach(function (p, j) { var q = zoomPt(p, s.zoom); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
