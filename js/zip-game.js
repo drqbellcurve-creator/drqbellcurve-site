@@ -1521,7 +1521,7 @@ function drawHud() {
     text('TIME', W / 2, 34, 18, 'center');
     text(String(Math.ceil(s.time)), W / 2, 76, 42, 'center');
   }
-  text('← → aim / steer    ↑ zip    ↓ pull back', COLL_BTN.x - 24, H - 18, 20, 'right');
+  text('← → aim    ↑ zip    ↓ pull back', COLL_BTN.x - 24, H - 18, 20, 'right');
 }
 
 function drawFx() {
@@ -1860,8 +1860,8 @@ function setBig(on) {
 // back up as it closes; otherwise its top is level with the game's.
 var COLL_BTN = { x: W - 22 - 92, y: H - 58, w: 92, h: 46 }, coll = null;
 // the box's layout, in page pixels: where the places start, each row's height, a place's size (its height follows)
-var COLL_TOP = 26, COLL_ROW = 40, COLL_BOX = 30;   // (no names under them now: the rows sit closer)
-var COLL_FOOT = 30;   // the foot of the box, for what unlocks the yoyo under the pointer
+var COLL_TOP = 24, COLL_ROW = 35, COLL_BOX = 30;   // (no names under them now: the rows sit closer)
+var COLL_FOOT = 24;   // the foot of the box, for what unlocks the yoyo under the pointer
 function collHeight() { return COLL_TOP + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + COLL_FOOT + 2 + 4; }   // (and its frame)
 // the butterfly yoyo side on: two halves flaring out from a thin axle
 function butterfly(x, y, r, col) {
@@ -1978,13 +1978,14 @@ function collRefresh() {
   }
   // at the foot: the name of the yoyo under the pointer, or what unlocks the blur under it: one line if it fits, else two, smaller if need be
   if (note) {
-    var fy = ch - COLL_FOOT + 4, fsz = 10, lines = [note];
+    var fy = ch - COLL_FOOT, fsz = 10, lines = [note];
     x.font = 'bold ' + fsz + 'px ' + FONT;
     if (x.measureText(note).width > cw - 8) {
       var wds = note.split(' '), half = Math.ceil(wds.length / 2); lines = [wds.slice(0, half).join(' '), wds.slice(half).join(' ')];
       while (fsz > 6 && Math.max(x.measureText(lines[0]).width, x.measureText(lines[1]).width) > cw - 8) { fsz -= 0.5; x.font = 'bold ' + fsz + 'px ' + FONT; }
     }
-    lines.forEach(function (L, j) { t(L, cw / 2, fy + (lines.length === 1 ? 12 : 9) + j * 12, fsz); });   // (yellow, like all its lettering)
+    if (lines.length > 1) fsz = Math.min(fsz, 9.5);
+    lines.forEach(function (L, j) { t(L, cw / 2, fy + (lines.length === 1 ? 14 : 9) + j * 10.5, fsz); });   // (yellow, like all its lettering)
   }
   var dpr = window.devicePixelRatio || 1, W2 = Math.round(cw * dpr), H2 = Math.round(ch * dpr);
   if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
