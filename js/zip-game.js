@@ -40,17 +40,21 @@ var ROUND = 60;
 var PRIM = { pts: 100, size: 74, r: 27, frames: 48, cols: 8, fw: 134, fh: 136, fps: 25 };
 var JENS = { pts: 3000, w: 54, h: 72, r: 29, chance: 0.12 };
 var BEST_KEY = 'zipShotBest';
-// The Hitman yoyo (hitman.png): unlocked by reaching round 5 of Buddha's Revenge; from then on it's his yoyo, and the
-// browser remembers that (like the best score). HITMAN.round: the round that unlocks it.
-var HITMAN_KEY = 'zipHitman', HITMAN = { round: 5 };
-function hitmanOn() { try { return window.localStorage.getItem(HITMAN_KEY) === '1'; } catch (e) { return false; } }
-function unlockHitman() { try { window.localStorage.setItem(HITMAN_KEY, '1'); } catch (e) {} hitmanUnlocked = true; pickYoyo('hitman'); }
-var hitmanUnlocked = hitmanOn();
-// once it's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
-var YOYO_KEY = 'zipYoyo', YOYOS = ['red', 'hitman'];
-var yoyoPick = (function () { try { return window.localStorage.getItem(YOYO_KEY) === 'hitman' ? 'hitman' : 'red'; } catch (e) { return 'red'; } })();
+// Yoyos to unlock; once one is, it's his yoyo from then on, and the browser remembers it (like the best score):
+// the Hitman (hitman.png), for reaching round 5 of Buddha's Revenge (HITMAN.round); the Freehand 1 (freehand1.png), for
+// a quintuple on both of Escolar's bars
+var HITMAN = { round: 5 };
+var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' } };
+function isUnlocked(n) { try { return window.localStorage.getItem(UNLOCKS[n].key) === '1'; } catch (e) { return false; } }
+var unlocked = { hitman: isUnlocked('hitman'), freehand: isUnlocked('freehand') };
+function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1'); } catch (e) {} unlocked[n] = true; pickYoyo(n); }
+// once one's unlocked, the side arrows choose his yoyo on the start and game-over screens; the choice is remembered too
+var YOYO_KEY = 'zipYoyo';
+function yoyoList() { return ['red'].concat(['hitman', 'freehand'].filter(function (n) { return unlocked[n]; })); }
+function anyUnlocked() { return yoyoList().length > 1; }
+var yoyoPick = (function () { try { var v = window.localStorage.getItem(YOYO_KEY); return v === 'hitman' || v === 'freehand' ? v : 'red'; } catch (e) { return 'red'; } })();
 function pickYoyo(name) { yoyoPick = name; try { window.localStorage.setItem(YOYO_KEY, name); } catch (e) {} }
-function usingHitman() { return hitmanUnlocked && yoyoPick === 'hitman'; }
+function yoyoNow() { return unlocked[yoyoPick] ? yoyoPick : 'red'; }
 // The public leaderboard (a Cloudflare Worker, see zip-leaderboard/worker.js). Empty = no leaderboard.
 var LB_URL = 'https://zip-leaderboard.tyler-vno.workers.dev/scores';
 var NAME_KEY = 'zipName', NAME_MAX = 12, NAME_OK = /^[A-Za-z0-9 ._!?-]$/;
@@ -844,6 +848,7 @@ function escLand(last) {
   var c = s.trick, n = last === 'eiffel' ? 2 : 1, extra = ESC_TIME[c.wraps] || 0;
   var p1 = escPay1(), total = p1, line, combo = '';
   if (n === 2) {
+    if (c.wraps === 5 && c.wraps2 === 5 && !unlocked.freehand) c.unlocks = 'freehand';   // a quintuple on both bars: the Freehand 1
     var m = ESC.eiffel[c.wraps2], more = p1 * (m - 1);
     total = p1 * m; s.score += more; floatText('+' + fmt(more), s.yo.x, s.yo.y - 30);
     line = EIFFEL_NAMES[c.wraps2] + '  +' + fmt(total) + '   ·   ' + escWorth(total); combo = m + 'x Combo';
@@ -1109,7 +1114,7 @@ function updateBuddha(dt) {
     // back in the 1.5 mount: the round's bonus, and straight round again, faster
     c.pts += R.bonus; s.score += R.bonus;
     c.round++;
-    if (c.round >= HITMAN.round && !hitmanUnlocked) c.unlocks = true;   // announced (and his yoyo switched) when it's over
+    if (c.round >= HITMAN.round && !unlocked.hitman) c.unlocks = 'hitman';   // announced (and his yoyo switched) when it's over
     pop('ROUND ' + c.round, "BUDDHA'S REVENGE  +" + fmt(R.bonus), COL.yellow, 1.2);
     SFX.land(); SFX.win(Math.min(5, 1 + c.round));
     c.tt = TK_M15 + (c.tt - TK_T.b); c.hits = c.next; c.hit = 0; c.next = bHits(c.round + 1, c.hits, c.round);
@@ -1154,7 +1159,7 @@ function updateTrick(dt) {
     if (c.t >= TRICK.shrink) {
       var unlocks = s.trick.unlocks;
       s.zoom = 1; s.lift = 0; s.trick = null; s.yoState = 'rest'; s.yo = { x: REST.x, y: REST.y };
-      if (unlocks) { unlockHitman(); s.unlock = { t: 0 }; SFX.win(5); }
+      if (unlocks) { unlockYoyo(unlocks); s.unlock = { t: 0, name: unlocks }; SFX.win(5); }
       if (PRACTICE) { s.practiceWait = true; return; }
       s.hitShots++; s.spawnT = 0.5;
       if (keys.up) s.needRelease = true;
@@ -1258,7 +1263,7 @@ function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 
 function resize() {
@@ -1429,12 +1434,15 @@ function drawTarget(t) {
   }
 }
 
-// his yoyo: the red one he starts with, or the Hitman once it's unlocked (drawn in the same space, keeping its shape)
+// a yoyo's picture
+function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : yoyoImg; }
+// his yoyo: the red one he starts with, or one he's unlocked (drawn in the same space, keeping its shape)
 function drawYoyo() {
-  var img = usingHitman() && ready(hitmanYoyo) ? hitmanYoyo : yoyoImg;
+  var img = yoyoImgOf(yoyoNow());
+  if (!ready(img)) img = yoyoImg;
   if (!ready(img)) return;
   var w = SPRITE.w * PIC.s * s.zoom, h = SPRITE.h * PIC.s * s.zoom, i;
-  if (img === hitmanYoyo) { var k = Math.min(w / img.naturalWidth, h / img.naturalHeight) * 1.05; w = img.naturalWidth * k; h = img.naturalHeight * k; }
+  if (img !== yoyoImg) { var k = Math.min(w / img.naturalWidth, h / img.naturalHeight) * 1.05; w = img.naturalWidth * k; h = img.naturalHeight * k; }
   for (i = 0; i < s.trail.length; i++) {
     g.globalAlpha = 0.08 + 0.3 * (i / s.trail.length);
     g.drawImage(img, s.trail[i].x - w / 2, s.trail[i].y - h / 2, w, h);
@@ -1445,18 +1453,19 @@ function drawYoyo() {
   g.drawImage(img, -w / 2, -h / 2, w, h);
   g.restore();
 }
-// the unlock announcement, on the main screen once Buddha's Revenge is over: the Hitman, big, and its name
+// the unlock announcement, on the main screen once the mini game is over: the yoyo, big, and its name
 var UNLOCK_T = 3.2;
 function drawUnlock() {
   var u = s.unlock;
   if (!u || u.t > UNLOCK_T) return;
   var pop = Math.min(1, u.t / 0.18), cx = W / 2, cy = 262;   // cy: the picture's middle, above his head
   g.globalAlpha = u.t > UNLOCK_T - 0.4 ? Math.max(0, (UNLOCK_T - u.t) / 0.4) : 1;
-  if (ready(hitmanYoyo)) {
-    var hh = 100 * (0.6 + 0.4 * pop), ww = hh * hitmanYoyo.naturalWidth / hitmanYoyo.naturalHeight;
-    g.save(); g.translate(cx, cy); g.rotate(Math.sin(u.t * 5) * 0.1); g.drawImage(hitmanYoyo, -ww / 2, -hh / 2, ww, hh); g.restore();
+  var ui = yoyoImgOf(u.name || 'hitman');
+  if (ready(ui)) {
+    var hh = 100 * (0.6 + 0.4 * pop), ww = hh * ui.naturalWidth / ui.naturalHeight;
+    g.save(); g.translate(cx, cy); g.rotate(Math.sin(u.t * 5) * 0.1); g.drawImage(ui, -ww / 2, -hh / 2, ww, hh); g.restore();
   }
-  tText('HITMAN UNLOCKED!', cx, HEAD.y + 20, Math.round(HEAD.size * (0.6 + 0.4 * pop)), 'rgb(242, 32, 15)');
+  tText(UNLOCKS[u.name || 'hitman'].name + ' UNLOCKED!', cx, HEAD.y + 20, Math.round(HEAD.size * (0.6 + 0.4 * pop)), 'rgb(242, 32, 15)');
   tText('A new yoyo: yours from now on', cx, HEAD.y2 + 20, HEAD.size2, '#ffffff');
   g.globalAlpha = 1;
 }
@@ -1610,14 +1619,15 @@ function drawTrick() {
     g.globalAlpha = 1;
   }
 }
-// the yoyo picker on the start screen (once the Hitman is unlocked), in one row above his head: the red yoyo on the
-// left, the Hitman on the right, the chosen one boxed
+// the yoyo picker on the start screen (once one is unlocked), in one row above his head: the red yoyo and the ones
+// unlocked, the chosen one boxed (two: either side of the words; three: the words above them)
 function drawPicker(cx, y) {
-  var size = 40, apart = 150;
-  text('←', cx - apart - 52, y + 8, 24, 'center'); text('→', cx + apart + 52, y + 8, 24, 'center');
-  text('choose your yoyo', cx, y + 7, 20, 'center');
-  YOYOS.forEach(function (name, i) {
-    var img = name === 'hitman' ? hitmanYoyo : yoyoImg, x = cx + (i ? 1 : -1) * apart;
+  var size = 40, list = yoyoList(), n = list.length, apart = n > 2 ? 110 : 150;
+  var span = n > 2 ? apart * (n - 1) / 2 : apart;
+  text('←', cx - span - 52, y + 8, 24, 'center'); text('→', cx + span + 52, y + 8, 24, 'center');
+  if (n > 2) text('choose your yoyo', cx, y - 27, 16, 'center'); else text('choose your yoyo', cx, y + 7, 20, 'center');
+  list.forEach(function (name, i) {
+    var img = yoyoImgOf(name), x = n > 2 ? cx + (i - (n - 1) / 2) * apart : cx + (i ? 1 : -1) * apart;
     if (!ready(img)) return;
     var k = size / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
     g.globalAlpha = name === yoyoPick ? 1 : 0.45;
@@ -1629,7 +1639,7 @@ function drawPicker(cx, y) {
 function drawOverlay() {
   var cx = W / 2, blink = Math.floor(Date.now() / 450) % 2;
   if (PRACTICE) {
-    if (s.practiceWait) {
+    if (s.practiceWait && !s.unlock) {   // (not over an unlock announcement)
       tText(PRACTICE === 'escolar' ? 'ESCOLAR COMBO!' : PRACTICE === 'yuuki' ? 'YUUKI SLACK!' : "BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size);
       tText(s.score ? 'Last run: ' + fmt(s.score) : PRACTICE === 'escolar' ? 'Stop the bar as close to the top as you can' : PRACTICE === 'yuuki' ? 'Stop each bar above its line for another rep' : 'Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2, '#ffffff');
       if (blink) tText('Press ↑ to play', cx, HEAD.y3 + 12, 28);
@@ -1642,7 +1652,7 @@ function drawOverlay() {
     text('60 seconds. Hit several in one zip to multiply.', cx, 202, 20, 'center');
     text(YK ? 'Hit Jens, Escolar, Yuuki or the Hitman yoyo for trick bonuses.' : 'Hit Jens, Escolar or the Hitman yoyo for trick bonuses.', cx, 226, 20, 'center');
     if (blink) text('Press ↑ to start', cx, 262, 28, 'center');
-    if (hitmanUnlocked) drawPicker(cx, 304);
+    if (anyUnlocked()) drawPicker(cx, 304);
   } else if (s.mode === 'over' && s.overT > 0.4) {
     text('TIME!', cx, 92, 56, 'center');
     text('Score  ' + fmt(s.score), cx, 136, 28, 'center');
@@ -1654,7 +1664,7 @@ function drawOverlay() {
     else if (lb && lb.phase === 'checking') text('Checking the leaderboard…', cx, 232, 22, 'center');
     else if (lb && lb.phase === 'sending') text('Saving…', cx, 232, 22, 'center');
     else if (s.overT > 1 && blink) text('Press ↑ to play again', cx, 232, 24, 'center');
-    if (hitmanUnlocked && s.overT > 1 && !lbBusy()) text('←  yoyo: ' + (yoyoPick === 'hitman' ? 'HITMAN' : 'RED') + '  →', cx, 288, 18, 'center');
+    if (anyUnlocked() && s.overT > 1 && !lbBusy()) text('←  yoyo: ' + (UNLOCKS[yoyoNow()] ? UNLOCKS[yoyoNow()].name : 'RED') + '  →', cx, 288, 18, 'center');
     if (lb && lb.phase === 'error' && s.overT > 1) text('Leaderboard offline', cx, 262, 18, 'center');
   }
   // the boards show after a round (where your new place is marked); the start screen keeps clear of them, since the
@@ -1805,9 +1815,9 @@ window.addEventListener('keydown', function (e) {
       if (s.combo && s.combo.phase === 'power') judgeCombo();
       else if (s.mode === 'title' || (s.mode === 'over' && s.overT > 1 && !lbBusy())) startRound();
     } else if (k === 'down' && s.mode === 'play' && !s.combo) recall();
-    else if ((k === 'left' || k === 'right') && hitmanUnlocked && (s.mode === 'title' || (s.mode === 'over' && s.overT > 1 && !lbBusy()))) {
-      var at = YOYOS.indexOf(yoyoPick) + (k === 'right' ? 1 : -1);
-      pickYoyo(YOYOS[(at + YOYOS.length) % YOYOS.length]); SFX.press();
+    else if ((k === 'left' || k === 'right') && anyUnlocked() && (s.mode === 'title' || (s.mode === 'over' && s.overT > 1 && !lbBusy()))) {
+      var L = yoyoList(), at = L.indexOf(yoyoNow()) + (k === 'right' ? 1 : -1);
+      pickYoyo(L[(at + L.length) % L.length]); SFX.press();
     }
   }
   keys[k] = true;
