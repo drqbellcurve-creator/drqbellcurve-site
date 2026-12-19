@@ -260,7 +260,7 @@ var COMBO = {
 // to press), then a third if needed
 var HEAD = { y: 130, size: 46, y2: 166, size2: 22, y3: 194 };
 var HAND_L = { x: 240, y: 641 }, HAND_R = { x: 783, y: 598 }; // knot thumb and pointing finger, in picture pixels
-var TRICK_TIME = { 2: 2, 3: 3, 4: 4, 5: 10 };   // seconds added to the clock for double, triple, quadruple and quintuple
+var TRICK_TIME = { 2: 2, 3: 3, 4: 4, 5: 5 };    // seconds added to the clock for double, triple, quadruple and quintuple (the user: quintuple 5, was 10)
 var TRICK_NAMES = { 2: 'DOUBLE OR NOTHING!', 3: 'TRIPLE OR NOTHING!', 4: 'QUADRUPLE OR NOTHING!', 5: 'QUINTUPLE OR NOTHING!' };
 // the character grows and shrinks around the middle of his feet
 var FEET = { x: PIC.x + PIC.w * PIC.s / 2, y: PIC.y + PIC.h * PIC.s };
@@ -726,8 +726,8 @@ var TRICK_COL = [COL.yellow, 'rgb(40, 214, 60)', 'rgb(242, 32, 15)'];   // the t
 var ESC_NAMES = { 2: 'DOUBLE!', 3: 'TRIPLE!', 4: 'QUADRUPLE!', 5: 'QUINTUPLE!' };
 // the second bar's levels, named for the multiplier they give the Eiffel Tower (same timing as the Jens levels)
 var EIFFEL_NAMES = { 3: 'DOUBLE!', 4: 'TRIPLE!', 5: 'QUADRUPLE!' };
-// seconds Escolar adds to the clock, from his better bar's level (a quintuple is 5, where Jens's is 10)
-var ESC_TIME = { 2: 2, 3: 3, 4: 4, 5: 5 };
+// seconds Escolar adds to the clock, from his first bar's level only
+var ESC_TIME = { 2: 1, 3: 2, 4: 3, 5: 4 };   // (from the first bar only: double 1 s up to quintuple 4 s, as the user set)
 // practice: a page that sets window.ZIP_TRICK_ONLY to 'escolar' or 'buddha' (zip-lab/minigame.html, zip-lab/buddha.html)
 // plays only that mini game, again and again
 var PRACTICE = (TK && (window.ZIP_TRICK_ONLY === 'escolar' || window.ZIP_TRICK_ONLY === 'buddha')) || (YK && window.ZIP_TRICK_ONLY === 'yuuki') ? window.ZIP_TRICK_ONLY : '';
@@ -790,7 +790,7 @@ function pop(text, line2, color, len, line3) { s.trick.ann = { text: text, pts: 
 // is Green Triangle; quadruple or quintuple also gets a second bar once the yoyo is in the Green Triangle mount (where
 // it swings slightly). The second needs quadruple or better for the Eiffel Tower; otherwise it stays in Green Triangle.
 // The first bar pays as the Jens trick of its level (when Green Triangle lands); the second, if it's a quadruple or
-// better, multiplies that (ESC.eiffel); the time is added once, from the better of the two.
+// better, multiplies that (ESC.eiffel); the time is added once, from the first bar.
 // combo: the least first-bar level for the second bar; goEiffel: the least second-bar level for the Eiffel Tower;
 // eiffel: what it multiplies the Green Triangle's score by (2x triple, 3x quadruple, 4x quintuple); bail: the yoyo's swing back into the trapeze
 // when the second bar misses it (picture pixels from the Green Triangle mount out wide to the right and round, the
@@ -839,9 +839,9 @@ function escPay1() {
 // what Escolar is worth: his 3,000 and the run's bonus
 function escWorth(bonus) { return 'Escolar worth ' + fmt(ESCOLAR.pts + bonus); }
 // the run ends: Green Triangle pays as the Jens trick of the first bar's level would; the Eiffel Tower multiplies that
-// (x2 for a quadruple on the second bar, x3 for a quintuple); the time comes once, from the better of the two bars
+// (x2 for a quadruple on the second bar, x3 for a quintuple); the time comes once, from the first bar
 function escLand(last) {
-  var c = s.trick, n = last === 'eiffel' ? 2 : 1, best = Math.max(c.wraps, c.wraps2 || 0), extra = ESC_TIME[best] || 0;
+  var c = s.trick, n = last === 'eiffel' ? 2 : 1, extra = ESC_TIME[c.wraps] || 0;
   var p1 = escPay1(), total = p1, line, combo = '';
   if (n === 2) {
     var m = ESC.eiffel[c.wraps2], more = p1 * (m - 1);
@@ -874,7 +874,7 @@ function catmullAt(pts) {
   };
 }
 function escBailLand() {
-  var c = s.trick, extra = ESC_TIME[Math.max(c.wraps, c.wraps2 || 0)] || 0;
+  var c = s.trick, extra = ESC_TIME[c.wraps] || 0;
   if (extra && !PRACTICE) s.time += extra;
   SFX.land();
   trickEnd('SO CLOSE!', 'No multiplier' + (extra ? '   ·   +' + extra + ' sec' : ''), COL.yellow);
