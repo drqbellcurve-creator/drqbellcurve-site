@@ -72,7 +72,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { marmot: '3 Quintuple or nothing in one game', peak: 'Score 500,000 in one game', darkmagic: "Reach round 10 of Buddha's Revenge",
   project: 'Coming soon', grind: 'Coming soon', renegade: 'Coming soon' };
-var TEASE = { marmot: 'assets/blur-woolymarmot.png', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png',
+var TEASE = { marmot: 'assets/blur-woolymarmot.png?v=2', peak: 'assets/blur-peak.png', grind: 'assets/blur-grindmachine2.png', renegade: 'assets/blur-renegade.png?v=2',
   darkmagic: 'assets/blur-darkmagic.png', project: 'assets/blur-project.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
 function haveYoyo(n) { return n === 'red' || !!unlocked[n]; }
@@ -1301,7 +1301,7 @@ function loadImg(src) { var i = new Image(); i.src = src; return i; }
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 Object.keys(TEASE).forEach(function (n) { teaseImg[n] = loadImg(TEASE[n]); });
 
