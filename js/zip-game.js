@@ -93,8 +93,8 @@ function unlockYoyo(n) { try { window.localStorage.setItem(UNLOCKS[n].key, '1');
 // the YQYQ collection: every yoyo there is to have, in order (the rest of its 15 places are still to come)
 // (null: a place still to be filled; peak, grind and renegade are still to come, shown only as blurs)
 // (the red ZIP he starts with isn't one: it's on the start screen only)
-var COLLECTION = ['hitman', 'freehand', null, 'marmot', 'genesis', 'peak', 'darkmagic', 'y888', 'grind', 'goodevil', 'project', 'addiction', 'renegade', 'pyro', 'bumblebee', 'clashcube', null, null];
-var COLL_SLOTS = 18, YOYO_NAMES = { red: 'RED ZIP' };
+var COLLECTION = ['hitman', 'freehand', 'marmot', 'genesis', 'peak', 'darkmagic', 'y888', 'grind', 'goodevil', 'project', 'addiction', 'renegade', 'pyro', 'bumblebee', 'clashcube'];
+var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
