@@ -964,7 +964,8 @@ function updateEscolar(dt) {
 // one rep of move 2 (below double: the Jens miss, NOTHING). Every rep of move 2 lands back in the mount it starts from,
 // so it can go again: while a rep plays, the next bar comes up, and stopping it high enough plays one more. Each bar
 // needs more than the last: the second triple, the third quadruple, the fourth and every one after quintuple. Each rep
-// pays as the Jens trick of its bar's level, when it lands; the time comes once, from the best bar.
+// pays as the Jens trick of its bar's level when it lands, and a second more on the clock than the rep before (the
+// first 1, the second 2, and so on).
 var YU_COL = 'rgb(40, 214, 60)', YU_BAR_X = W - 95;   // its bar's middle: further right than the other bars, clear of the yoyo's laps (which reach x 830)
 function yuNeed(n) { return Math.min(5, n + 1); }      // the least level bar n must reach
 var YU_NEED_AT = { 2: COMBO.double, 3: COMBO.triple, 4: COMBO.quad, 5: COMBO.quint };   // that level's mark, from the bar's top
@@ -986,18 +987,18 @@ function yuBar() { var c = s.trick; c.barN++; c.next = -1; escBarUp(); }
 function yuWorth(bonus) { return 'Yuuki worth ' + fmt(YUUKI.pts + bonus); }
 // a rep lands: it pays; then on into the next, or the end
 function yuLand(over) {
-  var c = s.trick, w = c.levels[c.rep - 1], p = YUUKI.pts * (w - 1);
+  var c = s.trick, w = c.levels[c.rep - 1], p = YUUKI.pts * (w - 1), sec = c.rep;
   c.pts += p; s.score += p; floatText('+' + fmt(p), s.yo.x, s.yo.y - 30);
+  c.secs = (c.secs || 0) + sec; if (!PRACTICE) s.time += sec;
   SFX.land(); SFX.win(w);
   if (c.bar) { c.level = -1; yuStop(); }   // its bar wasn't stopped in time
   if (c.next > 0) {
     c.levels.push(c.next); c.rep++; c.later = true; c.tt = YK.p2a + over;
-    pop('REP ' + c.rep, ESC_NAMES[w] + '  +' + fmt(p), YU_COL, 1.1);
+    pop('REP ' + c.rep, ESC_NAMES[w] + '  +' + fmt(p) + '   ·   +' + sec + ' sec', YU_COL, 1.1);
     yuBar(); SFX.loop();
     return;
   }
-  var best = Math.max.apply(null, c.levels), extra = ESC_TIME[best] || 0;
-  if (extra && !PRACTICE) s.time += extra;
+  var extra = c.secs;
   c.tt = YK.p2b;
   trickEnd('YUUKI SLACK!', c.rep + (c.rep === 1 ? ' rep' : ' reps') + '   ·   +' + fmt(c.pts) + '   ·   ' + yuWorth(c.pts) + (extra ? '   ·   +' + extra + ' sec' : ''), YU_COL);
 }
