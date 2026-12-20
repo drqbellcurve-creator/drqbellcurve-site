@@ -25,12 +25,33 @@
   // (the user) Buddha's Revenge here: a little quicker than ZIP's first round, and one last move: from the 1.5 mount it
   // swings back over between the hands and lands in the trapeze he starts in
   var BUD_RATE = 1.35, LAND_T = 0.85, LAND_TOP = { x: 513, y: 360 };
-  // (for the user's approval: "Rancid Milk (fixed)") in its last two moves the yoyo runs ahead of the strings tied to it,
+  // (Rancid Milk, as the user chose, 2026-12-20; and its test entry) in its last two moves the yoyo runs ahead of the strings tied to it,
   // so a string's end is left in the air for a frame or two. Here every string is kept, and an end that has fallen
   // behind (at no hand, not on another string, further from the yoyo than the 72 the trick ties them at) is put back
   // where the others are: on the yoyo's edge, the same way out from its middle, hidden behind it. Nothing else changes:
   // the same yoyo path, timing and length
   var RK_FIX_FROM = 8.5, TIE = 72, HANDS = [[190, 700], [240, 641], [291, 712], [786, 593], [789, 584], [786, 598]];
+  // (for the user's approval: "Rancid Milk (fixed)" now tries one more thing) where a string bends at a finger (the
+  // lab's K, W, NI and B: the knot on the thumb, where the throwhand catches it, the index fingertip, the back of the
+  // hand), the corner is rounded a little, as if it wraps round the finger: a short curve from ROUND short of the corner
+  // on one side to ROUND past it on the other. Corners elsewhere (strings crossing in the mount) stay sharp, and the
+  // points the string runs through are unchanged
+  var FINGERS = [[240, 641], [291, 712], [786, 593], [190, 700]], ROUND = 10;
+  function roundFingers(L) {
+    if (L.length < 3) return L;
+    var o = [L[0]];
+    for (var i = 1; i < L.length - 1; i++) {
+      var P = L[i], A = L[i - 1], B = L[i + 1];
+      var atFinger = FINGERS.some(function (f) { return Math.hypot(f[0] - P.x, f[1] - P.y) < 12; });
+      var la = Math.hypot(A.x - P.x, A.y - P.y), lb = Math.hypot(B.x - P.x, B.y - P.y);
+      if (!atFinger || la < 1 || lb < 1) { o.push(P); continue; }
+      var r = Math.min(ROUND, la * 0.4, lb * 0.4);
+      var P1 = { x: P.x + (A.x - P.x) * r / la, y: P.y + (A.y - P.y) * r / la }, P2 = { x: P.x + (B.x - P.x) * r / lb, y: P.y + (B.y - P.y) * r / lb };
+      for (var k = 0; k <= 6; k++) { var u = k / 6, v = 1 - u; o.push({ x: v * v * P1.x + 2 * v * u * P.x + u * u * P2.x, y: v * v * P1.y + 2 * v * u * P.y + u * u * P2.y }); }
+    }
+    o.push(L[L.length - 1]); o.front = L.front;
+    return o;
+  }
   function unstray(A, t) {
     if (t < RK_FIX_FROM) return A.strs;
     var S = A.strs.map(function (L) { var o = L.map(function (p) { return { x: p.x, y: p.y }; }); o.front = L.front; return o; });
@@ -124,7 +145,9 @@
     if (!r) return { yo: TRAPEZE, back: REST, front: [] };
     if (sh.kind === 'rancid' || sh.kind === 'rancidfix') {
       var A = RK.at(r.t);
-      if (sh.kind === 'rancidfix') A = { yo: A.yo, strs: unstray(A, r.t) };
+      // (the user chose the fixed one as Rancid Milk; the test entry also rounds the string round the fingers)
+      A = { yo: A.yo, strs: unstray(A, r.t) };
+      if (sh.kind === 'rancidfix') A.strs = A.strs.map(roundFingers);
       return { yo: A.yo, back: A.strs.filter(function (L) { return !L.front; }), front: A.strs.filter(function (L) { return L.front; }) };
     }
     if (sh.kind === 'buddha' && r.seg === 'land') {

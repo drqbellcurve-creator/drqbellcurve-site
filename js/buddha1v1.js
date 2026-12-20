@@ -752,7 +752,7 @@
         var ch = nm.charAt(i);
         if (ch && ch !== ' ') { ctx.font = 'bold 28px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = COL.yellow; ctx.fillText(ch, sx, ny); }
       }
-      t(M.nameErr === 2 ? 'Please pick a different username' : M.nameErr ? 'Type a name first' : (M.after && M.after.how === 'post' ? 'Press Enter or ↑ to start your Best of 3' : M.after && M.after.how === 'take' ? 'Press Enter or ↑ to beat ' + (tn ? tn + '’s' : 'their') + ' Best of 3' : 'Press Enter or ↑ to join the lobby') + '   ·   ← to go back', ny + 42, 18, M.nameErr ? COL.red : null);
+      t(M.nameErr === 2 ? 'Please pick a different username' : M.nameErr ? 'Type a name first' : (M.after && M.after.how === 'post' ? 'Press ↑ to start your Best of 3' : M.after && M.after.how === 'take' ? 'Press ↑ to beat ' + (tn ? tn + '’s' : 'their') + ' Best of 3' : 'Press ↑ to join the lobby') + '   ·   ← to go back', ny + 42, 18, M.nameErr ? COL.red : null);
     } else if (M.mode === 'connecting') {
       shade(); t('Connecting' + dots, mid, 32);
     } else if (M.mode === 'lobby') {
@@ -825,7 +825,7 @@
         ctx.font = 'bold 20px ' + FONT; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = COL.yellow;
         ctx.textAlign = 'center'; ctx.fillText('Beat ' + c.name + '’s Best of 3', CW / 2, cy);   // (just the name: their scores show once it's taken)
       }
-      t('↑ ↓ choose   ·   → or Enter to take it   ·   ← back', TOP + PH - 22, 18);
+      t('↑ ↓ choose   ·   → to take it   ·   ← back', TOP + PH - 22, 18);
     } else if (M.mode === 'over') {
       shade();
       var top0 = TOP + 50;
@@ -1058,7 +1058,8 @@
   function savedName() { try { return (localStorage.getItem('b1v1Name') || localStorage.getItem('zipName') || '').slice(0, NAME_MAX); } catch (e) { return ''; } }
   function nameKey(e) {
     if ((e.key === 'ArrowUp' || e.key === 'Up') && (e.repeat || M.t < 0.3)) return true;   // (not the ↑ still held from the title)
-    if (e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'Up') {   // (↑ too, as everywhere else in the game)
+    if (e.key === 'Enter') return true;   // (the user: ↑ only, as everywhere else in the game)
+    if (e.key === 'ArrowUp' || e.key === 'Up') {
       var n = M.nameBuf.replace(/\s+/g, ' ').trim();
       if (!n) { M.nameErr = 1; return; }
       myName = n; try { localStorage.setItem('b1v1Name', n); localStorage.setItem('zipName', n); } catch (x) {}   // (one username for ZIP, Buddha 1v1 and the chat)
@@ -1076,7 +1077,7 @@
     if (e.key === 'Escape' && bigNow) { setBigPref(false); bigNow = null; return; }
     // (the arcade: F, as in ZIP, turns the big screen on and off)
     if (window.ARCADE && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setBigPref(!bigNow); bigNow = null; return; }
-    var k = MAP[e.key] || (e.key === 'Enter' && M.mode === 'chals' ? 'right' : null);   // (enter takes a challenge too)
+    var k = MAP[e.key];   // (arrows only: no Enter in the menus, the user)
     if (!k) return;
     e.preventDefault();
     if (e.repeat) return;
