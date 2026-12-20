@@ -30,10 +30,12 @@
   var css = document.createElement('style');
   css.textContent =
     // the tabs: on the game box's top edge; the chosen one is open into the box (blue, no line under it)
-    '.arc-tabs{display:flex;gap:6px;margin:0 0 -2px 10px;position:relative;z-index:2}' +
-    '.arc-tab{font:bold 13px Georgia,serif;white-space:nowrap;color:var(--yellow);background:var(--blue);border:2px solid var(--red);border-bottom-color:var(--red);padding:5px 9px 4px;cursor:pointer;border-radius:0;letter-spacing:.02em}' +
+    // (the user) folder tabs: their red frame as thick as the game box's (--bw, read off the box); the chosen one has no
+    // bottom edge and reaches down over the box's top line, so it opens straight into the box, the frame running round both
+    '.arc-tabs{display:flex;align-items:flex-end;gap:6px;margin:0 0 calc(-1 * var(--bw,2px)) 10px;position:relative;z-index:2}' +
+    '.arc-tab{font:bold 13px Georgia,serif;white-space:nowrap;color:var(--yellow);background:var(--blue);border:var(--bw,2px) solid var(--red);padding:5px 9px 4px;cursor:pointer;border-radius:0;letter-spacing:.02em}' +
     '.arc-tab:hover{color:var(--red);background:var(--sticker,rgb(255,240,31))}' +
-    '.arc-tab.on{border-bottom-color:var(--blue);color:var(--yellow);background:var(--blue);cursor:default}' +
+    '.arc-tab.on{border-bottom:0;padding-bottom:calc(4px + var(--bw,2px));color:var(--yellow);background:var(--blue);cursor:default}' +
     // a game or board not shown: kept its width (the games size themselves from it), out of sight
     '.arc-off{position:absolute!important;left:-99999px!important;top:0;width:100%;visibility:hidden}' +
     '.arc-note{margin:0;padding:26px 12px;text-align:center;font:bold 22px Georgia,serif;color:var(--yellow)}' +
@@ -57,6 +59,8 @@
     tabs.appendChild(b);
   });
   gameBox.parentNode.insertBefore(tabs, gameBox);
+  function tabBorder() { tabs.style.setProperty('--bw', getComputedStyle(gameBox).borderTopWidth || '2px'); }
+  tabBorder(); window.addEventListener('resize', tabBorder);
   function pickTab(g, first) {
     if (!GAMES[g]) g = 'zip';
     // (a live 1v1 match keeps its tab till it's over)

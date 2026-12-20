@@ -22,23 +22,23 @@
   // their speeds as ZIP plays them: Buddha's Revenge at its first round's; Green Triangle at Escolar's, the swing in the
   // 1.5 mount at Buddha's first-round pace (eased between the two)
   var B_RATE = 1.1;
-  // (the user) each trick's card, under the game box: who invented it, who animated it, and a line about it. A trick
-  // made in the Trick Laboratory will carry its maker as its animation credit
+  // (the user) each trick's card, under the game box: its name, who invented it, and the animation credit. A trick made
+  // in the Trick Laboratory will carry its maker's username as its credit (credit, per trick). Descriptions: the user's, later
   var INFO = {
-    rancid: { by: 'Spencer Berry', credit: 'Tiberius', about: 'A thousand years in the making, most of them spent curdling. Best served at room temperature.' },
-    yuuki: { by: 'Yuuki Spencer', credit: 'Tiberius', about: 'The string goes slack. The yoyo does not panic. Repeat until enlightened.' },
-    green: { by: 'Paul Escolar', credit: 'Tiberius', about: 'Three sides, all of them green. It existed in the aether long before the string did.' },
-    buddha: { by: 'Mick Lunzer', credit: 'Tiberius', about: 'The yoyo leaves, reflects, and returns with no attachments. Except the string.' }
+    rancid: { by: 'Spencer Berry', credit: 'milkandoj' },
+    yuuki: { by: 'Yuuki Spencer', credit: 'milkandoj' },
+    green: { by: 'Paul Escolar', credit: 'milkandoj' },
+    buddha: { by: 'Mick Lunzer', credit: 'milkandoj' }
   };
   var card = document.querySelector('.arc-lb[data-g="library"] .arc-info');
   function drawCard(k) {
     if (!card) return;
     var i = INFO[k] || {};
-    card.innerHTML = '<h3></h3><p class="by">Invented by <b></b></p><p class="by">Animation credit: <b></b></p><p class="about"></p>';
+    card.innerHTML = '<h3></h3><p class="by">Invented by <b></b></p><p class="by">Animation credit: <b></b></p>' + (i.about ? '<p class="about"></p>' : '');
     card.querySelector('h3').textContent = LABELS[k] || '';
     card.querySelectorAll('b')[0].textContent = i.by || 'unknown';
     card.querySelectorAll('b')[1].textContent = i.credit || 'unknown';
-    card.querySelector('.about').textContent = i.about || '';
+    if (i.about) card.querySelector('.about').textContent = i.about;
   }
   function pt(p) { return { x: FEET.x + (PIC.x + p.x * PIC.s - FEET.x) * Z, y: FEET.y + (PIC.y + p.y * PIC.s - FEET.y) * Z }; }
   function ready(i) { return i && i.complete && i.naturalWidth > 0; }
@@ -205,8 +205,8 @@
     '.arc-pick li button{display:block;text-align:left;font:normal 13px Georgia,serif;color:rgba(255,229,41,.72);background:transparent;border:0;padding:2px 4px;cursor:pointer;white-space:nowrap;border-radius:0}' +
     '.arc-pick li button:hover,.arc-pick li button:focus-visible{color:var(--yellow);text-decoration:underline;text-underline-offset:3px;outline:none}' +
     // the card (in the leaderboard box's place: its thick red frame; yellow and white)
-    '.arc-info{padding:14px 20px 16px;color:#fff;font:16px/1.35 "Times New Roman",Times,serif}' +
-    '.arc-info h3{margin:0 0 6px;font:bold 24px Georgia,serif;color:var(--yellow)}' +
+    '.arc-info{padding:12px 18px 14px;color:#fff;font:14px/1.4 "Times New Roman",Times,serif}' +
+    '.arc-info h3{margin:0 0 4px;font:normal 20px Georgia,serif;color:var(--yellow)}' +
     '.arc-info p{margin:0 0 3px}.arc-info .by b{color:var(--yellow);font-weight:bold}' +
     '.arc-info .about{margin-top:8px;font-style:italic}';
   document.head.appendChild(css);

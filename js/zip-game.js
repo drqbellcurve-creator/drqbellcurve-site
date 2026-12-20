@@ -487,7 +487,7 @@ function boardsBox(mine) {
   if (!OPEN) t(CLOSED_MSG, LW / 2, LH / 2 + 14, 40, 'center');
   else {
   // the title blinks in step with the start screen's "Press ↑ to start"
-  if (Math.floor(Date.now() / 450) % 2) t('LIVE LEADERBOARD', LW / 2, 74, 40, 'center');
+  t('LIVE LEADERBOARD', LW / 2, 74, 40, 'center');   // (the user: steady; only ZIP's Press ↑ to start flashes)
   function board(x, w, title, rows, n) {
     var marked = false;
     t(title, x + w / 2, 132, 22, 'center');
