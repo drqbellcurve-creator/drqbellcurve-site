@@ -340,7 +340,7 @@
     return { x: x0, y: top, w: x1 - x0, h: H - top };
   })();
   // (the arcade: a thin bar, no title picture: the tab says which game it is)
-  var TOP = window.ARCADE ? 60 : 84, GAP = 6, SC = 0.8, PW = Math.round(CROP.w * SC), PH = Math.round(CROP.h * SC), CW = 2 * PW + GAP, CH = TOP + PH;
+  var TOP = window.ARCADE ? 52 : 84, GAP = 6, SC = 0.8, PW = Math.round(CROP.w * SC), PH = Math.round(CROP.h * SC), CW = 2 * PW + GAP, CH = TOP + PH;
   cv.width = CW; cv.height = CH;
   var ctx = cv.getContext('2d');
   var me = new Board('YOU', true), them = new Board('OPPONENT', false);
@@ -378,7 +378,7 @@
   function seeNews() { var n = news(); if (!n) return; var s = seenIds(); s.push(n.id); try { localStorage.setItem('b1v1Seen', JSON.stringify(s.slice(-40))); } catch (e) {} }
   var DELAY = 0.35;   // seconds the other player's board runs behind them, so their presses are in before it gets there
   // the name the other player sees: the one saved in ZIP's leaderboard, if any
-  var myName = (function () { try { var n = (localStorage.getItem('zipName') || '').trim(); return /^[A-Za-z0-9 ._!?-]{1,12}$/.test(n) ? n : ''; } catch (e) { return ''; } })() || 'PLAYER';
+  var myName = (function () { try { var n = (localStorage.getItem('b1v1Name') || localStorage.getItem('zipName') || '').trim(); return /^[A-Za-z0-9 ._!?-]{1,12}$/.test(n) ? n : ''; } catch (e) { return ''; } })() || 'PLAYER';
   me.hitman = mineHitman;
   // (the arcade: the yoyo picked in the collection, changed there whenever no game's on)
   me.yoyo = myYoyo();
@@ -573,23 +573,27 @@
   // small under it, and the game in the middle
   function stripArc() {
     ctx.fillStyle = COL.blue; ctx.fillRect(0, 0, CW, TOP);
-    function t(str, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = align || 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color || COL.yellow; ctx.fillText(str, x, y); }
+    // (the user) one row, its middle halfway down the bar (above the red line): name, their yoyo (1.5 times the old
+    // size) and the games won at each side, the game in the middle (each board shows its own round and points)
+    var my = (TOP - 3) / 2;
+    function t(str, x, size, color, align) { ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color || COL.yellow; ctx.fillText(str, x, my + 1); }
     var solo = M.solo && M.mode !== 'title' && M.mode !== 'name';
     var bo3 = M.solo === 'practice' ? 'Practice' : M.solo === 'take' && M.chal ? M.chal.name + '’s Best of 3' : 'Your Best of 3';
-    t(solo ? (M.game && M.solo !== 'practice' ? bo3 + '  ·  game ' + M.game + ' of ' + (M.of || 3) : bo3) : M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 34, 19);
+    t(solo ? (M.game && M.solo !== 'practice' ? bo3 + '  ·  game ' + M.game + ' of ' + (M.of || 3) : bo3) : M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 16);
     [[me, 16, 'left', 1], [them, CW - 16, 'right', -1]].forEach(function (s) {
       var b = s[0], x = s[1], al = s[2], dir = s[3];
-      if (solo && b === them && (M.solo === 'practice' || M.solo === 'post')) { t(M.solo === 'practice' ? 'PRACTICE' : 'POSTING', x, 32, 22, COL.yellow, al); return; }
+      if (solo && b === them && (M.solo === 'practice' || M.solo === 'post')) { t(M.solo === 'practice' ? 'PRACTICE' : 'POSTING', x, 22, COL.yellow, al); return; }
+      // (taking a Best of 3: the score to beat in this game, in the poster's place; the boards show each round and points)
+      if (solo && b === them && M.solo === 'take' && M.game) { t('To beat: Round ' + b.round + '  ·  ' + fmt(b.pts), x, 17, COL.yellow, al); return; }
       var nm = b === them && !M.online && !solo && M.mode === 'title' ? 'OPPONENT' : b.name;
-      t(nm, x, 30, 22, COL.yellow, al);
-      ctx.font = 'bold 22px ' + FONT; var nx = x + dir * ctx.measureText(nm).width;
-      // their yoyo, tiny, beside the name
+      t(nm, x, 19, COL.yellow, al);
+      ctx.font = 'bold 19px ' + FONT; var nx = x + dir * ctx.measureText(nm).width;
       var yi = yoyoOf(b);
-      if (ready(yi)) { var ih = 24, iw = ih * yi.naturalWidth / yi.naturalHeight; ctx.drawImage(yi, dir > 0 ? nx + 8 : nx - 8 - iw, 10, iw, ih); nx += dir * (iw + 8); }
+      if (ready(yi)) { var ih = 36, iw = ih * yi.naturalWidth / yi.naturalHeight; ctx.drawImage(yi, dir > 0 ? nx + 8 : nx - 8 - iw, my - ih / 2, iw, ih); nx += dir * (iw + 8); }
       if (!(solo && (M.solo === 'post' || M.solo === 'practice')))
-        for (var i = 0; i < (solo ? 2 : 3); i++) { ctx.beginPath(); ctx.arc(nx + dir * (18 + i * 20), 22, 7, 0, Math.PI * 2); ctx.fillStyle = i < b.wins ? COL.red : 'rgba(255,255,255,.25)'; ctx.fill(); }
-      if (M.game) t((solo && b === them ? 'To beat: ' : '') + 'Round ' + b.round + '  ·  ' + fmt(b.pts), x, 52, 14, COL.yellow, al);
+        for (var i = 0; i < (solo ? 2 : 3); i++) { ctx.beginPath(); ctx.arc(nx + dir * (15 + i * 16), my, 6, 0, Math.PI * 2); ctx.fillStyle = i < b.wins ? COL.red : 'rgba(255,255,255,.25)'; ctx.fill(); }
     });
+    ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = COL.red; ctx.fillRect(0, TOP - 3, CW, 3);
     if (!(M.solo && M.mode !== 'title' && M.mode !== 'name')) ctx.fillRect(PW + GAP / 2 - 1.5, TOP, 3, PH);
   }
@@ -1040,7 +1044,7 @@
     if (e.key === 'Enter') {
       var n = M.nameBuf.replace(/\s+/g, ' ').trim();
       if (!n) { M.nameErr = 1; return; }
-      myName = n; try { localStorage.setItem('b1v1Name', n); } catch (x) {}
+      myName = n; try { localStorage.setItem('b1v1Name', n); localStorage.setItem('zipName', n); } catch (x) {}   // (one username for ZIP, Buddha 1v1 and the chat)
       goOnline(M.after && M.after.how, M.after && M.after.id);
     } else if (e.key === 'Escape' || e.key === 'ArrowLeft') { M.mode = 'title'; M.t = 0; }   // (left: back, as in every menu here)
     else if (e.key === 'Backspace') M.nameBuf = M.nameBuf.slice(0, -1);

@@ -8,7 +8,7 @@
   'use strict';
   var cvs = [].slice.call(document.querySelectorAll('canvas.arc-show'));
   if (!cvs.length || document.documentElement.classList.contains('m')) return;
-  var RK = window.ZIP_RANCID, YK = window.ZIP_YUUKI;
+  var RK = window.ZIP_RANCID, YK = window.ZIP_YUUKI, TK = window.ZIP_TRICK;   // (TK: Buddha's Revenge and Green Triangle, js/zip-trick.js)
   var W = 1045, H = 640, PIX = 2 / 1.2;   // drawn small and blown up, as ZIP is
   var COL = { blue: (window.matchMedia && matchMedia('(color-gamut: p3)').matches ? 'rgb(20, 36, 186)' : 'rgb(0, 10, 168)'), yellow: 'rgb(255, 229, 41)', string: 'rgb(228, 228, 222)' };
   // ZIP's picture and trick view (js/zip-game.js: PIC, SPRITE, FEET, the 1.5 zoom; TRAPEZE and its strings)
@@ -17,7 +17,11 @@
   var TRAPEZE = { x: 484 + SPRITE.w / 2, y: 704 + SPRITE.h / 2 };
   var REST = [[{ x: 240, y: 641 }, { x: TRAPEZE.x, y: TRAPEZE.y + 4 }, { x: 786, y: 598 }], [{ x: TRAPEZE.x + 4, y: TRAPEZE.y - 3 }, { x: 789, y: 584 }]];
   var REPS = 5, HOLD = 0.7;   // Yuuki Slack's reps (the user: 5); how long the end of a throw stays before he's back at rest
-  var NAMES = { rancid: 'RANCID MILK', yuuki: 'YUUKI SLACK' }, LABELS = { rancid: 'Rancid Milk', yuuki: 'Yuuki Slack' }, TAB = 'library';
+  var NAMES = { rancid: 'RANCID MILK', yuuki: 'YUUKI SLACK', green: 'GREEN TRIANGLE', buddha: 'BUDDHA’S REVENGE' };
+  var LABELS = { rancid: 'Rancid Milk', yuuki: 'Yuuki Slack', green: 'Green Triangle', buddha: 'Buddha’s Revenge' }, TAB = 'library';
+  // their speeds as ZIP plays them: Buddha's Revenge at its first round's; Green Triangle at Escolar's, the swing in the
+  // 1.5 mount at Buddha's first-round pace (eased between the two)
+  var B_RATE = 1.1;
   function pt(p) { return { x: FEET.x + (PIC.x + p.x * PIC.s - FEET.x) * Z, y: FEET.y + (PIC.y + p.y * PIC.s - FEET.y) * Z }; }
   function ready(i) { return i && i.complete && i.naturalWidth > 0; }
   var pic = new Image(); pic.src = 'assets/zip-character-cutout.png';
@@ -25,7 +29,7 @@
 
   var shows = cvs.map(function (cv) {
     var kind = cv.getAttribute('data-trick');
-    if (window.ARCADE && window.ARCADE.trick && NAMES[window.ARCADE.trick]) kind = window.ARCADE.trick;   // (?game=rancid / yuuki)
+    if (window.ARCADE && window.ARCADE.trick && NAMES[window.ARCADE.trick]) kind = window.ARCADE.trick;   // (?game=library&trick=..., or the old ?game=rancid / yuuki)
     var buf = document.createElement('canvas'); buf.width = Math.round(W / PIX); buf.height = Math.round(H / PIX);
     return { cv: cv, ctx: cv.getContext('2d'), buf: buf, g: buf.getContext('2d'), kind: kind, run: null, yoyo: '' };
   }).filter(Boolean);
@@ -36,12 +40,24 @@
   function throwIt(sh) {
     sh.yoyo = yoyoName();
     if (sh.kind === 'rancid') sh.run = { t: 0, end: -1 };
+    else if (sh.kind === 'buddha') sh.run = { tt: 0, end: -1 };
+    else if (sh.kind === 'green') sh.run = { seg: 'throw', tt: TK.ESC_THROW.a, end: -1 };
     else sh.run = { seg: 'm1', tt: YK.m1a, rep: 0, later: false, end: -1 };
   }
   function step(sh, dt) {
     var r = sh.run; if (!r) return;
     if (r.end >= 0) { r.end += dt; if (r.end > HOLD) sh.run = null; return; }
     if (sh.kind === 'rancid') { r.t += dt; if (r.t >= RK.total) { r.t = RK.total; r.end = 0; } return; }
+    if (sh.kind === 'buddha') { r.tt += dt * B_RATE; if (r.tt >= TK.TRICKS[0].end) { r.tt = TK.TRICKS[0].end; r.end = 0; } return; }
+    if (sh.kind === 'green') {
+      var swing = (r.seg === 'throw' && r.tt > TK.ESC_THROW.m15 - 0.5) || (r.seg === 'green' && r.tt < TK.GREEN_SHORT.a + TK.GSW_T);
+      var want = swing ? B_RATE : TK.TRICKS[1].rate;
+      r.rate = r.rate === undefined ? want : r.rate + (want - r.rate) * Math.min(1, dt * 7);
+      r.tt += dt * r.rate;
+      if (r.seg === 'throw' && r.tt >= TK.ESC_THROW.m15) { r.seg = 'green'; r.tt = TK.GREEN_SHORT.a; }
+      else if (r.seg === 'green' && r.tt >= TK.GREEN_SHORT.end) { r.tt = TK.GREEN_SHORT.end; r.end = 0; }
+      return;
+    }
     // Yuuki Slack, as ZIP plays it: move 1 into the mount, then move 2 again and again (a later rep's dip a touch quicker)
     if (r.seg === 'm1') {
       r.tt += dt * YK.rate(r.tt);
@@ -62,6 +78,11 @@
       var A = RK.at(r.t);
       return { yo: A.yo, back: A.strs.filter(function (L) { return !L.front; }), front: A.strs.filter(function (L) { return L.front; }) };
     }
+    if (sh.kind === 'buddha' || sh.kind === 'green') {   // (js/zip-trick.js: the step it's in, its strings as straight lines)
+      var tt = sh.kind === 'green' && r.seg === 'throw' ? Math.min(r.tt, TK.ESC_THROW.m15) : r.tt;
+      var i = TK.stepAt(tt), st = TK.STEPS[i], u = Math.max(0, Math.min(1, (tt - TK.starts[i]) / st.dur)), Y = TK.posAt(tt);
+      return { yo: Y, back: st.str(u, Y), front: [] };
+    }
     var B = YK.at(r.tt, r.later);
     return { yo: B.yo, back: B.strs, front: [] };
   }
@@ -75,9 +96,9 @@
     g.fillStyle = COL.blue; g.fillRect(0, 0, sh.buf.width, sh.buf.height);
     // the title and the hint: plain yellow
     g.fillStyle = COL.yellow; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.font = 'bold ' + Math.round(48 * k) + 'px Georgia, serif'; g.fillText(NAMES[sh.kind], W / 2 * k, 64 * k);
+    g.font = 'bold ' + Math.round(28 * k) + 'px Georgia, serif'; g.fillText(NAMES[sh.kind], W / 2 * k, 60 * k);   // (small enough to clear the trick dropdown in the corner)
     // (the user) the hint only while nothing's playing
-    if (!sh.run) { g.font = 'bold ' + Math.round(30 * k) + 'px Georgia, serif'; g.fillText('Press ↑ to throw', W / 2 * k, 104 * k); }
+    if (!sh.run) { g.font = 'bold ' + Math.round(26 * k) + 'px Georgia, serif'; g.fillText('Press ↑ to throw', W / 2 * k, 96 * k); }
     // him, zoomed in as in ZIP's trick view
     if (ready(pic)) { var tl = pt({ x: 0, y: 0 }); g.drawImage(pic, tl.x * k, tl.y * k, PIC.w * PIC.s * Z * k, PIC.h * PIC.s * Z * k); }
     var sc = scene(sh);
@@ -110,21 +131,21 @@
   }
   pic.onload = red.onload = function () { shows.forEach(draw); };
   requestAnimationFrame(frame);
-  function have(k) { return k === 'rancid' ? !!RK : k === 'yuuki' ? !!YK : false; }
+  function have(k) { return k === 'rancid' ? !!RK : k === 'yuuki' ? !!YK : k === 'buddha' || k === 'green' ? !!TK : false; }
   // the trick dropdown: plain yellow "Rancid Milk ▼" in the box's top-left corner; a click lists the tricks
   function setTrick(sh, k) {
     if (!NAMES[k]) return;
     sh.kind = k; sh.run = null; sh.label.textContent = LABELS[k] + ' ▾'; draw(sh);
-    if (window.ARCADE && window.ARCADE.tab === TAB) try { history.replaceState(null, '', location.pathname + '?game=' + k); } catch (e) {}
+    if (window.ARCADE && window.ARCADE.tab === TAB) try { history.replaceState(null, '', location.pathname + '?game=library&trick=' + k); } catch (e) {}
   }
   var css = document.createElement('style');
-  css.textContent = '.arc-pick{position:absolute;left:10px;top:8px;z-index:5;font:bold 16px Georgia,serif}' +
+  css.textContent = '.arc-pick{position:absolute;left:8px;top:6px;z-index:5;font:bold 14px Georgia,serif}' +
     '.arc-pick>button{font:inherit;color:var(--yellow);background:transparent;border:0;padding:2px 4px;cursor:pointer;border-radius:0}' +
     '.arc-pick>button:hover,.arc-pick>button:focus-visible,.arc-pick.open>button{text-decoration:underline;text-underline-offset:3px;outline:none}' +
-    '.arc-pick ul{display:none;list-style:none;margin:2px 0 0;padding:2px 0;background:var(--blue);border:2px solid var(--red);min-width:100%}' +
+    '.arc-pick ul{display:none;list-style:none;margin:0;padding:2px 0 0;background:var(--blue)}' +
     '.arc-pick.open ul{display:block}' +
-    '.arc-pick li button{display:block;width:100%;text-align:left;font:inherit;color:var(--yellow);background:transparent;border:0;padding:3px 10px;cursor:pointer;white-space:nowrap;border-radius:0}' +
-    '.arc-pick li button:hover,.arc-pick li button:focus-visible{color:var(--blue);background:var(--yellow);outline:none}';
+    '.arc-pick li button{display:block;text-align:left;font:normal 13px Georgia,serif;color:rgba(255,229,41,.72);background:transparent;border:0;padding:2px 4px;cursor:pointer;white-space:nowrap;border-radius:0}' +
+    '.arc-pick li button:hover,.arc-pick li button:focus-visible{color:var(--yellow);text-decoration:underline;text-underline-offset:3px;outline:none}';
   document.head.appendChild(css);
   shows.forEach(function (sh) {
     var box = sh.cv.parentNode; if (getComputedStyle(box).position === 'static') box.style.position = 'relative';

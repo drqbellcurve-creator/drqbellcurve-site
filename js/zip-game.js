@@ -517,8 +517,9 @@ function boardsBox(mine) {
     window.requestAnimationFrame(lbLoop);
   }
 })();
-function loadName() { try { return (window.localStorage.getItem(NAME_KEY) || '').slice(0, NAME_MAX); } catch (e) { return ''; } }
-function saveName(v) { try { window.localStorage.setItem(NAME_KEY, v); } catch (e) {} }
+// (the user) one username for ZIP, Buddha 1v1 and the chat: kept under both keys, read from Buddha's (the chat's) first
+function loadName() { try { return (window.localStorage.getItem('b1v1Name') || window.localStorage.getItem(NAME_KEY) || '').slice(0, NAME_MAX); } catch (e) { return ''; } }
+function saveName(v) { try { window.localStorage.setItem(NAME_KEY, v); window.localStorage.setItem('b1v1Name', v); } catch (e) {} }
 // does this score earn a place on either board?
 function qualifies(score) {
   if (!boards || score <= 0 || !s.hits) return false;
@@ -2131,7 +2132,7 @@ function drawOverlay() {
     if (ready(logo)) g.drawImage(logo, cx - 193, 36, 386, 94);
     text('← → aim, then steer     ↑ zip the yoyo     ↓ pull it back', cx, 160, 24, 'center');
     text('60 seconds. Hit several in one zip to multiply.', cx, 188, 20, 'center');
-    text(YK ? 'Hit Jens, Escolar, Yuuki or the Hitman yoyo for trick bonuses.' : 'Hit Jens, Escolar or the Hitman yoyo for trick bonuses.', cx, 211, 20, 'center');
+    text('Hit the faces and yo-yos for trick bonuses.', cx, 211, 20, 'center');
     if (blink) text('Press ↑ to start', cx, 245, 28, 'center');
     if (anyUnlocked()) drawPicker(cx, 304);
   } else if (s.mode === 'over' && s.overT > 0.4) {

@@ -67,8 +67,8 @@
     [].forEach.call(tabs.children, function (b) { var on = b.getAttribute('data-g') === g; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     if (window.ZIP_PAUSE) window.ZIP_PAUSE.set('tab', g !== 'zip');
     if (A.onTab) A.onTab(g);
-    // (the Trick Library's address names its trick, so old ?game=rancid / yuuki links still land on it)
-    var q = g === 'zip' ? '' : '?game=' + (g === 'library' ? (window.ARCADE_SHOW ? window.ARCADE_SHOW.trick() : 'rancid') : g);
+    // (the Trick Library's address names its trick: ?game=library&trick=...; old ?game=rancid / yuuki links still land on it)
+    var q = g === 'zip' ? '' : '?game=' + g + (g === 'library' ? '&trick=' + (window.ARCADE_SHOW ? window.ARCADE_SHOW.trick() : 'rancid') : '');
     if (!first) try { history.replaceState(null, '', location.pathname + q); } catch (e) {}
     if (document.activeElement && document.activeElement.blur && document.activeElement.classList.contains('arc-tab')) document.activeElement.blur();   // (arrow keys back to the game)
   }
@@ -130,7 +130,8 @@
 
   // the tab to start on (?game=), once the games below have loaded
   var start = (/[?&]game=([a-z]+)/.exec(location.search) || [])[1] || 'zip';
-  if (start === 'rancid' || start === 'yuuki') { A.trick = start; start = 'library'; }   // (the Trick Library, on that trick)
+  if (start === 'rancid' || start === 'yuuki') { A.trick = start; start = 'library'; }   // (old links: the Trick Library, on that trick)
+  else if (start === 'library') A.trick = (/[?&]trick=([a-z]+)/.exec(location.search) || [])[1] || '';
   pickTab(start, true);
   window.addEventListener('load', function () { pickTab(A.tab, true); });
 })();

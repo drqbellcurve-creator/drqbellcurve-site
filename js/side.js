@@ -87,6 +87,11 @@
     // no room beside the page's column (and no leaderboard to go under): just inside it, under the line's right end
     '.arc-col.inside{left:auto;right:0}' +
     '.arc-collcv{display:block;width:100%;image-rendering:pixelated}' +
+    // the Chat title's own username (a plain yellow link), and yours in the chat
+    '.arc-hchat{display:flex;justify-content:space-between;align-items:baseline}' +
+    '.arc-me{font:12px "Times New Roman",Times,serif;color:var(--yellow);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:0}' +
+    '.arc-me:hover,.arc-me:focus-visible{color:#fff;outline:none}' +
+    '.arc-log b.mine{cursor:pointer}.arc-log b.mine:hover{text-decoration:underline}' +
     // opening and closing: the box is clipped while it moves (see show())
     '.arc-sec.moving{overflow:hidden}';
   document.head.appendChild(css);
@@ -278,7 +283,12 @@
   /* ---------- lobby & chat ---------- */
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   var hLob = el('div', 'arc-h', 'Lobby'), lob = el('div', 'arc-lobby'), lobPart = el('div', 'arc-part arc-lobpart');
-  var hChat = el('div', 'arc-h', 'Chat'), log = el('div', 'arc-log'), err = el('div', 'arc-err');
+  // the Chat title, with your username at its right (click it to change it)
+  var hChat = el('div', 'arc-h arc-hchat'), log = el('div', 'arc-log'), err = el('div', 'arc-err');
+  hChat.appendChild(el('span', '', 'Chat'));
+  var meBtn = el('button', 'arc-me'); meBtn.type = 'button'; meBtn.title = 'Your username: click to change it';
+  meBtn.addEventListener('click', function () { renameStart(); });
+  hChat.appendChild(meBtn);
   log.setAttribute('aria-live', 'polite');
   lobPart.appendChild(hLob); lobPart.appendChild(lob);
   secChat.body.appendChild(lobPart); secChat.body.appendChild(hChat); secChat.body.appendChild(log); secChat.body.appendChild(err);
@@ -290,17 +300,33 @@
     sayBox.addEventListener('submit', function (e) {
       e.preventDefault();
       var inp = sayBox.firstChild, v = inp.value.trim();
-      if (!v) return;
-      if (!myName()) {   // the first thing typed, with no username yet, is the username
+      // no username yet, or changing it: what's typed is the username (the bar says so)
+      if (naming()) {
+        if (!v) { if (renaming) renameEnd(); return; }
+        v = v.replace(/\s+/g, ' ');
         if (!/^[A-Za-z0-9 ._!?-]{1,12}$/.test(v)) { say('Usernames: up to 12 letters, numbers, spaces or . _ ! ? -'); return; }
-        try { localStorage.setItem('b1v1Name', v); } catch (x) {}
-        inp.value = ''; err.textContent = ''; placeholder(); return;
+        setName(v); inp.value = ''; renaming = false; err.textContent = ''; placeholder(); return;
       }
+      if (!v) return;
       send({ t: 'say', name: myName(), text: v }); inp.value = '';
     });
+    sayBox.firstChild.addEventListener('keydown', function (e) { if (e.key === 'Escape' && renaming) { e.preventDefault(); renameEnd(); } });
   }
   function say(msg, ms) { err.textContent = msg; clearTimeout(say.t); say.t = setTimeout(function () { err.textContent = ''; }, ms || 4000); }
-  function placeholder() { if (sayBox) sayBox.firstChild.placeholder = myName() ? 'Say something' : 'Pick a username'; }
+  // (the user) one username for ZIP, Buddha 1v1 and the chat: set here, it's set for them all (both keys)
+  var renaming = false;
+  function naming() { return renaming || !myName(); }
+  function setName(v) { try { localStorage.setItem('b1v1Name', v); localStorage.setItem('zipName', v); } catch (x) {} drawLog(); }
+  function renameStart() { if (!sayBox) return; renaming = true; if (!secChat.open) chatOpen(true); var i = sayBox.firstChild; i.value = myName(); placeholder(); i.focus(); i.select(); }
+  function renameEnd() { renaming = false; if (sayBox) sayBox.firstChild.value = ''; placeholder(); }
+  function placeholder() {
+    var n = myName();
+    meBtn.textContent = n; meBtn.hidden = !n || phone;
+    if (!sayBox) return;
+    sayBox.firstChild.placeholder = renaming ? 'New username' : n ? 'Say something' : 'Pick a username first';
+    sayBox.lastChild.textContent = naming() ? 'OK' : 'Say';
+  }
+  window.addEventListener('storage', function (e) { if (e.key === 'b1v1Name' || e.key === 'zipName') { placeholder(); drawLog(); } });
   placeholder();
   function chatOpen(on, quick) {
     show(secChat, on, quick); bub.classList.toggle('on', on);
@@ -352,7 +378,11 @@
       p.className = 'w'; p.appendChild(document.createTextNode('* ')); p.appendChild(el('b', '', m.name)); p.appendChild(document.createTextNode(' is waiting for ' + (GAME_NAMES[m.game] || m.game)));
       var live = queue.some(function (e) { return e.qid === m.qid && !e.busy; }) && m.qid !== myQid;
       if (live && !phone) p.appendChild(joinBtn(m.qid));
-    } else { p.appendChild(el('b', '', m.name + ':')); p.appendChild(document.createTextNode(' ' + m.text)); }
+    } else {
+      var nb = el('b', '', m.name + ':');
+      if (!phone && m.name === myName()) { nb.className = 'mine'; nb.title = 'Your username: click to change it'; nb.addEventListener('click', renameStart); }
+      p.appendChild(nb); p.appendChild(document.createTextNode(' ' + m.text));
+    }
     return p;
   }
   function drawLog() {
@@ -388,7 +418,7 @@
     if (m.t === 'offering') { asking = String(m.name || ''); drawLobby(); }
     if (m.t === 'declined') { asking = ''; say((m.name || 'They') + ' can’t play right now' + (m.requeued ? ': you’re waiting yourself now' : ''), 5000); drawLobby(); }
     if (m.t === 'qerr') { asking = ''; say(m.why === 'banned' ? 'You can’t play online right now' : m.why === 'busy' ? 'Someone has already asked them' : 'They’re not waiting any more'); drawLobby(); }
-    if (m.t === 'badname') { asking = ''; say('Please pick a different username'); try { localStorage.removeItem('b1v1Name'); } catch (e) {} placeholder(); drawLobby(); }
+    if (m.t === 'badname') { asking = ''; say('Please pick a different username'); try { localStorage.removeItem('b1v1Name'); localStorage.removeItem('zipName'); } catch (e) {} placeholder(); drawLobby(); }
     if (m.t === 'offergone') say('They’ve gone');
     if (m.t === 'match') { myQid = 0; asking = ''; drawLobby(); }
     toArcade(m);   // (the arcade: offers, the banner, a match and its games)
