@@ -94,6 +94,8 @@
     '.arc-bub.lit{color:var(--red);background:var(--yellow)}' +
     '.arc-bub .n{position:absolute;top:-9px;right:-9px;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:var(--red);color:#fff;font:bold 11px/15px Georgia,serif;text-align:center;box-shadow:0 0 0 2px var(--blue);pointer-events:none}' +
     '.arc-bub .n:empty{display:none}' +
+    // the collection's toggle: a tiny yoyo, beside the bubble
+    '.arc-bub.arc-yo{right:52px}' +
     // phones: the lobby and chat under the leaderboard, to read
     '.arc-col.ph{position:static;width:auto;margin:0 0 18px}';
   document.head.appendChild(css);
@@ -191,7 +193,7 @@
     var c = document.querySelector('#arc-coll .zip-coll');
     if (!c || !secColl) return !!c;
     collDone = true;
-    var sync = function () { secColl.set(c.classList.contains('open')); };
+    var sync = function () { var o = c.classList.contains('open'); secColl.set(o); yoBtn.classList.toggle('on', o); };
     sync(); new MutationObserver(sync).observe(c, { attributes: true, attributeFilter: ['class'] });
     return true;
   }
@@ -205,13 +207,17 @@
   // (a classic filled chat bubble: rounded, a small tail at the bottom left, as plain as the music note)
   bub.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a6 6 0 0 1 6 6v2a6 6 0 0 1-6 6h-6l-6 4.5 1.6-5.4A6 6 0 0 1 2 11V9a6 6 0 0 1 6-6z" fill="currentColor"/></svg><span class="n"></span>';
   bub.addEventListener('click', function () { chatOpen(!chatIsOpen); });
+  // (the user) the collection's toggle, a tiny filled yoyo on its string, beside the bubble (it opens and folds its box)
+  var yoBtn = document.createElement('button'); yoBtn.type = 'button'; yoBtn.className = 'arc-bub arc-yo'; yoBtn.title = 'YQYQ Collection'; yoBtn.setAttribute('aria-label', 'YQYQ Collection');
+  yoBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 0h2v6h-2z" fill="currentColor"/><path fill-rule="evenodd" d="M12 5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zm0 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill="currentColor"/></svg>';
+  yoBtn.addEventListener('click', function () { if (window.ZIP_COLL) window.ZIP_COLL.toggle(); });
   function bubbleIn() {
     if (phone || bub.parentNode) return;
     var bar = document.querySelector('.mu-bar');
-    if (bar) bar.appendChild(bub);
+    if (bar) { bar.appendChild(bub); bar.appendChild(yoBtn); }
   }
   // (no music on the page after a while: the bubble goes at the header line's right end by itself)
-  setTimeout(function () { if (!bub.parentNode && head && !phone) { bub.style.right = '0'; head.appendChild(bub); } }, 3000);
+  setTimeout(function () { if (!bub.parentNode && head && !phone) { bub.style.right = '0'; yoBtn.style.right = '26px'; head.appendChild(bub); head.appendChild(yoBtn); } }, 3000);
 
   /* ---------- lobby & chat ---------- */
   var lob = document.createElement('div'); lob.className = 'arc-lobby';

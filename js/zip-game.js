@@ -2257,10 +2257,12 @@ function overSoundBtn(e) {
 // An expand symbol in the bottom-right corner opens the game at twice its size (as wide as the window allows),
 // centred over a dimmed page; the same button (now arrows pointing in), Esc, or a click outside puts it back.
 // (beside the sound button, on the left; F does it too)
-var SIZE_BTN = { x: 84, y: H - 66, w: 92, h: 54 }, big = false, backdrop = null;
+// (the user, 2026-12-20) bottom-right, where the collection button was (that's in the page's header now); its right and
+// bottom edges where that button's were (it's drawn shrunk by BTN_K from its bottom-left corner)
+var SIZE_BTN = { x: W - 22 - Math.round(92 * BTN_K), y: H - 66, w: 92, h: 54 }, big = false, backdrop = null;
 // (the user) the pause button: beside PRESS F, the sound button's size and look (a plain yellow sign, no box); two
 // bars while it's going, a play triangle while it's paused (whatever paused it). Always there; it works in a round
-var PAUSE_BTN = { x: 176, y: H - 50, w: 52, h: 36 };
+var PAUSE_BTN = { x: 84, y: H - 50, w: 52, h: 36 };   // (beside the sound button: the bottom-left keeps just those two)
 function pauseBtnOn() { return OPEN && !PRACTICE; }
 function drawPauseBtn() {
   if (!pauseBtnOn()) return;
@@ -2352,7 +2354,7 @@ function butterfly(x, y, r, col) {
 }
 var collHover = false;
 function drawCollBtn() {
-  if (big) return;
+  if (big || window.ARCADE) return;   // (the arcade: the toggle is the yoyo in the header)
   var x = COLL_BTN.x, y = COLL_BTN.y, w = COLL_BTN.w, h = COLL_BTN.h, on = coll && coll.open, RED = 'rgb(242, 32, 15)';
   // like the music note: red on yellow on hover and while open; yellow on red on hover while open
   var bg = on && collHover ? RED : (on || collHover ? COL.yellow : null);
@@ -2366,7 +2368,7 @@ function drawCollBtn() {
   text('COLLECTION', x + w / 2, y + 39, 12, 'center', fg);
 }
 function overCollBtn(e) {
-  if (big) return false;
+  if (big || window.ARCADE) return false;
   var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   return x >= COLL_BTN.x - 4 && x <= COLL_BTN.x + COLL_BTN.w + 4 && y >= COLL_BTN.y - 4 && y <= COLL_BTN.y + COLL_BTN.h + 4;
 }
