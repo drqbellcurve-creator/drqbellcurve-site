@@ -2316,8 +2316,10 @@ function drawCollBtn() {
   if (bg) { g.fillStyle = bg; g.fillRect(x, y, w, h); }
   g.strokeStyle = bg || COL.yellow; g.lineWidth = 3; g.strokeRect(x, y, w, h);
   var fg = on && collHover ? COL.yellow : (bg ? RED : COL.yellow);
-  butterfly(x + 24, y + 16, 9, fg);
-  text('YQYQ', x + 38, y + 22, 16, 'left', fg);
+  // (the user) the yoyo and YQYQ together, centred above COLLECTION
+  g.font = 'bold 16px ' + FONT; var tw = g.measureText('YQYQ').width, bw = 9 * 0.95 * 2, gap = 5.5, left = x + w / 2 - (bw + gap + tw) / 2;
+  butterfly(left + bw / 2, y + 16, 9, fg);
+  text('YQYQ', left + bw + gap, y + 22, 16, 'left', fg);
   text('COLLECTION', x + w / 2, y + 39, 12, 'center', fg);
 }
 function overCollBtn(e) {
