@@ -388,10 +388,22 @@
 
   /* -- online -- */
   var ws = null, pingT = null;
-  function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+  // (the arcade, zip.html: a live match goes through its one connection, window.ARCADE; Best of 3s and practice as before)
+  function arc() { return window.ARCADE && window.ARCADE.send ? window.ARCADE : null; }
+  function send(m) { if (M.viaArc && arc()) { arc().send(m); return; } if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
   // how: 'live' (the lobby, to play someone now), 'post' (play a challenge on your own) or 'take' (play one; id: which)
   function goOnline(how, id) {
-    how = how || 'live'; M.solo = how === 'live' ? null : how; M.chal = null; M.sres = null; M.sdone = null; M.target = null;
+    how = how || 'live';
+    if (how === 'live' && arc()) {   // the arcade: into its shared queue (the side column shows it too)
+      myName = savedName() || myName;
+      M.solo = null; M.chal = null; M.sres = null; M.sdone = null; M.target = null; M.viaArc = true;
+      M.online = true; M.mode = 'connecting'; M.t = 0; me.wins = 0; them.wins = 0; M.game = 0; them.name = '...'; them.hitman = false;
+      me.name = myName; M.lapRes = null; M.lapper = null; M.ask = '';
+      me.reset(1); them.reset(1);
+      arc().queue('buddha', myName, mineHitman ? 'hitman' : 'red');
+      return;
+    }
+    M.solo = how === 'live' ? null : how; M.chal = null; M.sres = null; M.sdone = null; M.target = null;
     M.online = true; M.mode = 'connecting'; M.t = 0; me.wins = 0; them.wins = 0; M.game = 0; them.name = '...'; them.hitman = false;
     me.name = myName; M.lapRes = null; M.lapper = null;
     me.reset(1); them.reset(1);
@@ -412,6 +424,7 @@
   window.addEventListener('pagehide', function () { if (ws) leave(); });
   // out of the lobby or the match (telling the server), back to the title or a message
   function leave() {
+    if (M.viaArc) { M.viaArc = false; if (arc()) { arc().send({ t: 'unqueue' }); arc().send({ t: 'leave' }); } return; }
     clearInterval(pingT);
     if (ws) { var w = ws; ws = null; try { w.send(JSON.stringify({ t: 'leave' })); } catch (e) {} try { w.close(); } catch (e) {} }
   }
@@ -472,6 +485,23 @@
       gone(them.name + (mid ? ' left the match: it’s yours' : ' has gone'));
     }
   }
+  // the arcade's messages for this game (window.ARCADE passes them on): the shared queue's, and a match's
+  function arcNet(m) {
+    if (m.t === 'queued') { if (M.mode === 'title' || M.mode === 'connecting' || M.mode === 'name' || M.mode === 'gone' || M.mode === 'lobby') { M.viaArc = true; M.online = true; M.solo = null; M.mode = 'lobby'; M.t = 0; M.ask = ''; } return; }
+    if (m.t === 'offering') { M.viaArc = true; M.online = true; M.solo = null; M.mode = 'lobby'; M.t = 0; M.ask = String(m.name || '').slice(0, 12); return; }
+    if (m.t === 'declined') { if (!M.viaArc) return; if (m.requeued) { M.mode = 'lobby'; M.ask = ''; M.note2 = String(m.name || '') + ' can’t play right now: you’re waiting yourself'; } else gone(String(m.name || 'They') + ' can’t play right now'); return; }
+    if (m.t === 'unqueued') { if (M.viaArc && (M.mode === 'lobby' || M.mode === 'connecting')) { M.viaArc = false; M.online = false; M.mode = 'title'; M.t = 0; } return; }
+    if (m.t === 'closed') { if (M.viaArc) { M.viaArc = false; M.online = false; M.mode = 'gone'; M.note = 'The connection was lost'; M.t = 0; } return; }
+    if (m.t === 'qerr') { if (M.viaArc && M.mode === 'connecting') { M.viaArc = false; M.online = false; M.mode = 'gone'; M.note = m.why === 'banned' ? 'You can’t play online right now' : 'That didn’t work'; M.t = 0; } return; }
+    if (m.t === 'match' && !M.viaArc) {   // matched from the side column or the banner, not from this screen
+      M.viaArc = true; M.online = true; M.solo = null; M.chal = null; M.target = null; M.sdone = null; M.lapRes = null; M.lapper = null;
+      myName = savedName() || myName; me.name = myName;
+    }
+    if (!M.viaArc) return;
+    onNet(m);
+  }
+  // in a game (a live match, a Best of 3 or practice): the arcade keeps its tabs still till it's over
+  function busy() { return ['matched', 'count', 'play', 'between', 'lap', 'again'].indexOf(M.mode) >= 0; }
   // this player's own board tells the server (and so the other player) what happens on it
   me.onPress = function (tt, k) { if (M.online) send({ t: 'ev', tt: tt, key: k, round: me.round, pts: me.pts }); };
   me.onRound = function () { if (M.online) send({ t: 'prog', round: me.round, pts: me.pts }); };
@@ -549,6 +579,7 @@
   }
   // the screens over the boards, in ZIP's style (but sharp): bold yellow Georgia, no outline, the "Press" lines blinking (as
   // ZIP's start screen does), red for bad news
+  var findBtn = null;   // (the arcade's FIND A MATCH button, where it was last drawn)
   function overlay() {
     function t(str, y, size, color) {
       ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -562,6 +593,7 @@
     else if (M.mode === 'between' && M.t > 0.6) back(70);
     function shade() { ctx.fillStyle = COL.blue.replace('rgb', 'rgba').replace(')', ', .86)'); ctx.fillRect(0, TOP, CW, PH); }
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
+    findBtn = null;
     if (M.mode === 'title') {
       shade();
       // the title, the line under it, then him and the menu side by side as one block, centred under them: the menu's
@@ -585,13 +617,15 @@
       }
       // the menu's rows: [text, size, colour, gap above]
       var rows = [
-        ['Press ↑ to play someone online', 21, null, 0, 'up'], ['Battle someone live', 15, dim, 19],
+        [arc() ? 'FIND A MATCH' : 'Press ↑ to play someone online', arc() ? 24 : 21, null, 0, arc() ? 'find' : 'up'], [arc() ? 'Click it or press ↑: battle someone live' : 'Battle someone live', 15, dim, arc() ? 24 : 19],
         ['Press ↓ to leave a Best of 3', 21, null, 30], ['Set 3 scores for anyone to beat', 15, dim, 19],
         ['Press → to beat a Best of 3', 21, null, 30], ['', 15, dim, 19, 'badge'],
         ['Press ← to practise', 21, null, 30], ['Play on your own: the score isn’t kept', 15, dim, 19]
       ];
       if (ml) rows.push([ml, 15, 'rgba(255, 229, 41, .85)', 36]);
-      if (lobby.name) rows.push([lobby.name + ' is waiting', 19, null, ml ? 26 : 36, 'wait']);
+      var waitName = lobby.name;
+      if (arc()) { var q = (arc().queueList() || []).filter(function (e) { return e.game === 'buddha' && !e.mine; }); waitName = q.length ? q[0].name + (q.length > 1 ? ' and ' + (q.length - 1) + ' more' : '') : ''; }
+      if (waitName) rows.push([waitName + ' is waiting', 19, null, ml ? 26 : 36, 'wait']);
       var bw = 0, bh = 0, r, wd;
       function rowW(r) {
         if (r[4] === 'badge') { ctx.font = 'bold 15px ' + FONT; var w = ctx.measureText(badgeA).width + ctx.measureText(badgeB).width; if (n) { ctx.font = 'bold 13px ' + FONT; w += Math.max(19, ctx.measureText(num).width + 10); } return w; }
@@ -609,6 +643,12 @@
         r = rows[ri]; if (ri) yy += r[3];
         ctx.font = 'bold ' + r[1] + 'px ' + FONT; ctx.fillStyle = r[2] || COL.yellow; ctx.textAlign = 'left';
         if (r[4] === 'up') { if (blink) ctx.fillText(r[0], bx, yy); }
+        else if (r[4] === 'find') {   // (the arcade) a big button: yellow, red letters
+          var fw = Math.max(bw, ctx.measureText(r[0]).width + 40), fh = 40;
+          findBtn = { x: bx - 4, y: yy - 30, w: fw, h: fh };
+          ctx.fillStyle = COL.yellow; ctx.fillRect(findBtn.x, findBtn.y, fw, fh);
+          ctx.fillStyle = COL.red; ctx.textAlign = 'center'; ctx.fillText(r[0], findBtn.x + fw / 2, yy - 2); ctx.textAlign = 'left';
+        }
         else if (r[4] === 'badge') {
           var wa = ctx.measureText(badgeA).width; ctx.fillText(badgeA, bx, yy);
           if (!n) { ctx.fillText(badgeB, bx + wa, yy); continue; }
@@ -662,12 +702,16 @@
       shade(); t('Connecting' + dots, mid, 32);
     } else if (M.mode === 'lobby') {
       shade();
+      if (M.ask) { t('Asking ' + M.ask + ' to play' + dots, mid - 10, 34); t('The match starts as soon as they say yes', mid + 24, 19); }
+      else if (M.viaArc) { t('Waiting for an opponent' + dots, mid - 10, 34); t(M.note2 || 'Play ZIP while you wait: you’ll get a banner when someone wants to play', mid + 24, 19); }
+      else {
       t('Waiting for an opponent' + dots, mid - 10, 34);
       t('The match starts as soon as someone else comes to play', mid + 24, 19);
+      }
       if (blink) t('Press ← to stop waiting', mid + 62, 22);
       t('No one online? Press ↓ to leave a Best of 3 instead', mid + 104, 19, 'rgba(255, 229, 41, .8)');
     } else if (M.mode === 'matched') {
-      shade(); t(me.name + '  vs  ' + them.name, mid, 44); t('Game 1 is coming up', mid + 38, 22);
+      shade(); if (M.viaArc) t('OPPONENT FOUND', mid - 52, 30); t(me.name + '  vs  ' + them.name, mid, 44); t('Game 1 is coming up', mid + 38, 22);
     } else if (M.mode === 'again') {
       shade(); t('Waiting for ' + them.name + dots, mid, 32); t('They need to press ↑ too   ·   ← to leave', mid + 34, 19);
     } else if (M.mode === 'gone') {
@@ -878,6 +922,8 @@
   function setBigPref(v) { bigPref = v; bigMenus = v; try { localStorage.setItem('b1v1Big', v ? '1' : '0'); } catch (e) {} }
   function setBig() {
     var on = sitePage && bigPref && (bigMenus || (M.mode !== 'title' && M.mode !== 'name' && M.mode !== 'chals'));
+    // (the arcade: only on its own tab, and not just waiting in the lobby, so the page stays to hand)
+    if (window.ARCADE && (window.ARCADE.tab !== 'buddha' || M.mode === 'lobby' || M.mode === 'connecting' || M.mode === 'gone')) on = false;
     if (on === bigNow) return;
     bigNow = on; wrap.classList.toggle('b1v1-big', on); document.body.classList.toggle('b1v1-on', on);
     // as big as it really is (or the window allows), not stretched
@@ -902,7 +948,13 @@
     var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * CW / r.width, y = (e.clientY - r.top) * CH / r.height, b = sizeBtn();
     return x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6;
   }
-  cv.addEventListener('click', function (e) { if (overSizeBtn(e)) { setBigPref(!bigNow); bigNow = null; } });   // (works on every screen, menus included)
+  cv.addEventListener('click', function (e) {
+    if (overSizeBtn(e)) { setBigPref(!bigNow); bigNow = null; return; }
+    if (findBtn && M.mode === 'title' && !news()) {   // (the arcade's FIND A MATCH)
+      var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * CW / r.width, y = (e.clientY - r.top) * CH / r.height;
+      if (x >= findBtn.x && x <= findBtn.x + findBtn.w && y >= findBtn.y && y <= findBtn.y + findBtn.h) { M.after = { how: 'live' }; M.mode = 'name'; M.t = 0; M.nameBuf = savedName(); M.nameErr = 0; }
+    }
+  });   // (works on every screen, menus included)
   // a click on the see-through blue around the full-window game (anywhere off the game box) turns it off, as Esc does
   document.addEventListener('click', function (e) { if (bigNow && !wrap.contains(e.target)) { e.preventDefault(); setBigPref(false); bigNow = null; } }, true);
   cv.addEventListener('mousemove', function (e) {
@@ -949,6 +1001,8 @@
     return true;
   }
   window.addEventListener('keydown', function (e) {
+    if (window.ARCADE && window.ARCADE.tab !== 'buddha') return;   // (another arcade tab has the keys)
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // (typing in the arcade's chat)
     if (M.mode === 'name') { if (nameKey(e)) e.preventDefault(); return; }
     if (e.key === 'Escape' && bigNow) { setBigPref(false); bigNow = null; return; }
     var k = MAP[e.key] || (e.key === 'Enter' && M.mode === 'chals' ? 'right' : null);   // (enter takes a challenge too)
@@ -992,5 +1046,5 @@
   me.reset(1); them.reset(1);
   requestAnimationFrame(frame);
   // for testing
-  window.B1V1 = { M: M, me: me, them: them, update: update, newMatch: newMatch, goOnline: goOnline };
+  window.B1V1 = { M: M, me: me, them: them, update: update, newMatch: newMatch, goOnline: goOnline, net: arcNet, busy: busy, leave: function () { if (M.viaArc) gone(''); } };
 })();

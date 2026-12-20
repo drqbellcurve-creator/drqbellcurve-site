@@ -572,8 +572,20 @@ function nameKey(e) {
   return false;
 }
 
+/* ---------- pausing ----------
+   (the user) One pause, whatever caused it: the pause button ('button'), the arcade's challenge banner ('banner'),
+   another arcade tab chosen ('tab': back on ZIP it stays paused, as by the button) and leaving the window ('away':
+   it carries on by itself on coming back, a second down). It only holds a round in play; the button shows it. */
+var pauseWhy = {};
+function isPaused() { if (s.mode !== 'play') return false; for (var k in pauseWhy) if (pauseWhy[k]) return true; return false; }
+function setPause(why, on) {
+  if (why === 'tab' && !on && pauseWhy.tab) { pauseWhy.tab = false; pauseWhy.button = true; }   // (back on the tab: still paused)
+  else pauseWhy[why] = !!on;
+  if (on) keys.left = keys.right = keys.up = keys.down = false;
+}
+window.ZIP_PAUSE = { set: setPause, paused: isPaused, playing: function () { return s.mode === 'play'; } };
 /* ---------- round flow ---------- */
-function startRound() { newState('play'); s.needRelease = true; SFX.start(); fetchTicket(s); }
+function startRound() { pauseWhy.button = pauseWhy.tab = false; newState('play'); s.needRelease = true; SFX.start(); fetchTicket(s); }
 function endRound() {
   s.mode = 'over'; s.overT = 0; SFX.end();
   if (s.yoState === 'out') s.yoState = 'back';
@@ -2203,6 +2215,7 @@ function render() {
   drawOverlay();
   drawSpeaker();
   drawSizeBtn();
+  drawPauseBtn();
   drawCollBtn();
   // blow the buffer up to the page without smoothing: chunky pixels
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2245,6 +2258,28 @@ function overSoundBtn(e) {
 // centred over a dimmed page; the same button (now arrows pointing in), Esc, or a click outside puts it back.
 // (beside the sound button, on the left; F does it too)
 var SIZE_BTN = { x: 84, y: H - 66, w: 92, h: 54 }, big = false, backdrop = null;
+// (the user) the pause button: beside PRESS F, the same yellow and size; two bars while it's going, a play triangle
+// while it's paused (whatever paused it); only while a round's on
+var PAUSE_BTN = { x: 178, y: H - 66, w: 54, h: 54 };
+function pauseBtnOn() { return OPEN && !PRACTICE && s.mode === 'play'; }
+function drawPauseBtn() {
+  if (!pauseBtnOn()) return;
+  g.save(); btnShrink(PAUSE_BTN);
+  var x = PAUSE_BTN.x, y = PAUSE_BTN.y, w = PAUSE_BTN.w, h = PAUSE_BTN.h;
+  g.strokeStyle = g.fillStyle = COL.yellow; g.lineWidth = 4; g.lineJoin = 'round';
+  g.strokeRect(x + 2, y + 2, w - 4, h - 4);
+  if (isPaused()) { g.beginPath(); g.moveTo(x + w * 0.38, y + h * 0.27); g.lineTo(x + w * 0.38, y + h * 0.73); g.lineTo(x + w * 0.72, y + h * 0.5); g.closePath(); g.fill(); }
+  else { g.fillRect(x + w * 0.31, y + h * 0.27, w * 0.13, h * 0.46); g.fillRect(x + w * 0.56, y + h * 0.27, w * 0.13, h * 0.46); }
+  g.restore();
+  // paused (not under the arcade's banner, which says its own): the word, in the middle
+  if (isPaused() && !pauseWhy.banner) { text('PAUSED', W / 2, 250, 56, 'center'); text('Click the play button to carry on', W / 2, 290, 22, 'center'); }
+}
+function overPauseBtn(e) {
+  if (!pauseBtnOn()) return false;
+  var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  var B = btnBox(PAUSE_BTN);
+  return x >= B.x - 6 && x <= B.x + B.w + 6 && y >= B.y - 6 && y <= B.y + B.h + 6;
+}
 function drawSizeBtn() { g.save(); btnShrink(SIZE_BTN); drawSizeBtn0(); g.restore(); }
 function drawSizeBtn0() {
   var x = SIZE_BTN.x, y = SIZE_BTN.y, w = SIZE_BTN.w, h = SIZE_BTN.h, a = big ? 13 : 18;   // (shorter pointing in: clear of PRESS F)
@@ -2353,8 +2388,10 @@ function collBuild() {
   if (getComputedStyle(art).position === 'static') art.style.position = 'relative';
   var p = document.createElement('div'); p.className = 'zip-coll'; p.setAttribute('aria-label', 'YQYQ collection');
   p.innerHTML = '<canvas></canvas>';
-  art.appendChild(p);
-  coll = { el: p, art: art, cv: p.firstChild, open: false, hover: -1 };
+  // (on the arcade page: in its right-hand column, the bottom section, under its own title bar)
+  var slot = document.getElementById('arc-coll');
+  (slot || art).appendChild(p);
+  coll = { el: p, art: art, cv: p.firstChild, open: false, hover: -1, inCol: !!slot };
   // the pointer over a place: which one (by the box's own layout)
   function hoverAt(e) {
     var r = coll.cv.getBoundingClientRect(), k = coll.cv.clientWidth / (r.width || 1), px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k;
@@ -2388,6 +2425,7 @@ function collBuild() {
 // in line with the music player: its left edge, and just under it while it's out
 function collPlace() {
   if (!coll) return;
+  if (coll.inCol) { coll.el.style.height = collHeight() + 'px'; return; }   // (the arcade's column places it)
   var art = coll.art, ar = art.getBoundingClientRect(), k = art.offsetHeight / (ar.height || 1), mu = document.getElementById('mu-panel'), top = 0;
   if (mu && !mu.classList.contains('mu-inside')) {
     var mr = mu.getBoundingClientRect();
@@ -2422,7 +2460,7 @@ function collRefresh() {
   x.setTransform(gk, 0, 0, gk, 0, 0); x.imageSmoothingEnabled = true;
   x.fillStyle = COL.blue; x.fillRect(0, 0, cw, ch);
   function t(str, tx, ty, size, color) { x.font = 'bold ' + size + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = color || COL.yellow; x.fillText(str, tx, ty); }
-  t('YQYQ COLLECTION', cw / 2, 17, 12);
+  if (!coll.inCol) t('YQYQ COLLECTION', cw / 2, 17, 12);   // (in the arcade's column its title bar says it)
   var cols = 3, colW = cw / cols, top = COLL_TOP, rowH = COLL_ROW, box = COLL_BOX, note = '';
   for (var i = 0; i < COLL_SLOTS; i++) {
     var n = COLLECTION[i], cx = colW * (i % cols + 0.5), cy = top + rowH * Math.floor(i / cols) + box / 2 + 2;
@@ -2469,6 +2507,7 @@ window.addEventListener('resize', function () { if (big) bigLayout(); });
 cv.addEventListener('click', function (e) {
   if (overSoundBtn(e)) { SFX.toggle(); SFX.wake(); SFX.press(); }
   else if (overSizeBtn(e)) { setBig(!big); SFX.wake(); SFX.press(); }
+  else if (overPauseBtn(e)) { if (isPaused()) { pauseWhy.button = pauseWhy.tab = false; } else setPause('button', true); SFX.wake(); SFX.press(); }
   else if (overCollBtn(e)) {   // (silent: the user wanted no sound for it)
     var on = !(coll && coll.open); collOpen(on);
     try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e2) {}
@@ -2481,11 +2520,16 @@ if (OPEN) (function () {
   coll.el.classList.add('zq'); collOpen(true);
   setTimeout(function () { coll.el.classList.remove('zq'); }, 600);
 })();
+// (the arcade column's title bar opens and folds it, as the button in the game does)
+window.ZIP_COLL = { toggle: function () { var on = !(coll && coll.open); collOpen(on); try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e) {} }, isOpen: function () { return !!(coll && coll.open); } };
 cv.addEventListener('mouseleave', function () { collHover = false; });
-cv.addEventListener('mousemove', function (e) { collHover = overCollBtn(e); cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) || overCollBtn(e) ? 'pointer' : 'default'; });
+cv.addEventListener('mousemove', function (e) { collHover = overCollBtn(e); cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) || overPauseBtn(e) || overCollBtn(e) ? 'pointer' : 'default'; });
 var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };
 window.addEventListener('keydown', function (e) {
   if (!OPEN) return;
+  if (window.ARCADE && window.ARCADE.tab !== 'zip') return;   // (another arcade tab has the keys)
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // (typing in the arcade's chat)
+  if (isPaused() && MAP[e.key]) { e.preventDefault(); return; }
   if (big && e.key === 'Escape' && !(s.mode === 'over' && s.lb && s.lb.phase === 'enter')) { setBig(false); e.preventDefault(); return; }
   if (s.mode === 'over' && s.lb && s.lb.phase === 'enter') {
     SFX.wake();
@@ -2525,7 +2569,8 @@ window.addEventListener('blur', function () { keys.left = keys.right = keys.up =
 // leaving for another tab or window: the game waits (the browser stops its frames), but coming back costs a second
 var AWAY_COST = 1;
 document.addEventListener('visibilitychange', function () {
-  if (document.hidden) { s.away = s.mode === 'play' && !PRACTICE; return; }
+  if (document.hidden) { s.away = s.mode === 'play' && !PRACTICE; if (s.away) setPause('away', true); return; }
+  setPause('away', false);
   if (!s.away) return;
   s.away = false;
   if (s.mode !== 'play') return;
@@ -2538,6 +2583,7 @@ var STEP = 1 / 240, acc = 0, last = 0;
 function frame(ts) {
   var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
   last = ts; acc += dt;
+  if (isPaused()) acc = 0;   // (paused: everything holds still; it's still drawn)
   while (acc >= STEP) { update(STEP); acc -= STEP; }
   if (s.yoState !== 'rest') { s.trail.push({ x: s.yo.x, y: s.yo.y }); if (s.trail.length > 5) s.trail.shift(); }
   else if (s.trail.length) s.trail.shift();
