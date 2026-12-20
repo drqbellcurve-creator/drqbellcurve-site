@@ -30,10 +30,10 @@
   var css = document.createElement('style');
   css.textContent =
     // the tabs: on the game box's top edge; the chosen one is open into the box (blue, no line under it)
-    // (the user) folder tabs: their red frame as thick as the game box's (--bw, read off the box); the chosen one has no
-    // bottom edge and reaches down over the box's top line, so it opens straight into the box, the frame running round both
+    // (the user) folder tabs: their red frame 2px (as they were); they sit over the game box's top line (--bw, its own
+    // width, read off the box), and the chosen one has no bottom edge and covers that line, so it opens straight into the box
     '.arc-tabs{display:flex;align-items:flex-end;gap:6px;margin:0 0 calc(-1 * var(--bw,2px)) 10px;position:relative;z-index:2}' +
-    '.arc-tab{font:bold 13px Georgia,serif;white-space:nowrap;color:var(--yellow);background:var(--blue);border:var(--bw,2px) solid var(--red);padding:5px 9px 4px;cursor:pointer;border-radius:0;letter-spacing:.02em}' +
+    '.arc-tab{font:bold 13px Georgia,serif;white-space:nowrap;color:var(--yellow);background:var(--blue);border:2px solid var(--red);padding:5px 9px 4px;cursor:pointer;border-radius:0;letter-spacing:.02em}' +
     '.arc-tab:hover{color:var(--red);background:var(--sticker,rgb(255,240,31))}' +
     '.arc-tab.on{border-bottom:0;padding-bottom:calc(4px + var(--bw,2px));color:var(--yellow);background:var(--blue);cursor:default}' +
     // a game or board not shown: kept its width (the games size themselves from it), out of sight
