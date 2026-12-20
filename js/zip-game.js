@@ -64,11 +64,15 @@ var BEST_KEY = 'zipShotBest';
 // three different characters in one game (see gotEight)
 var HITMAN = { round: 5 }, MARMOT = { quins: 3 }, PEAK = { score: 500000 }, DARK = { round: 12 }, PROJECT = { zip: 6 }, GENESIS = { rep: 4 };
 var GRIND = { score: 1000000 }, Y888 = { quads: 2 };
+// (the user, 2026-12-20) Addiction: ADDICT.secs of time made up in one game (all the trick time rewards together);
+// Pyro: in one game, a Yuuki Slack run with three quintuples, an Escolar with a quintuple on both bars, and a Jens
+// quintuple; Turbo Bumble Bee: a triple zip (3 or more hits in one zip) three zips in a row; 44Clash Cube: a final
+// score with two 4s next to each other in it (the digits, leaving out the commas: 144,000 or 14,450 both count)
+var ADDICT = { secs: 20 }, BEE = { run: 3 };
 var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' }, marmot: { key: 'zipMarmot', name: 'WOOLY MARMOT' },
   peak: { key: 'zipPeak', name: 'PEAK' }, darkmagic: { key: 'zipDarkMagic', name: 'DARK MAGIC' }, project: { key: 'zipProject', name: 'PROJECT' }, genesis: { key: 'zipGenesis', name: 'GENESIS' },
   grind: { key: 'zipGrind', name: 'GRIND MACHINE 2' }, goodevil: { key: 'zipGoodEvil', name: 'GOOD AND EVIL' }, y888: { key: 'zip888', name: '888 07' },
   renegade: { key: 'zipRenegade', name: 'RENEGADE' },   // (Renegade: nothing unlocks it in play yet, until Rancid Milk)
-  // (these four: nothing unlocks them in play yet; the user will say what does)
   addiction: { key: 'zipAddiction', name: 'ADDICTION' }, pyro: { key: 'zipPyro', name: 'PYRO' }, bumblebee: { key: 'zipBumbleBee', name: 'TURBO BUMBLE BEE' }, clashcube: { key: 'zipClashCube', name: '44CLASH CUBE' } };
 // the owner's browser only (see OPEN): zip.html?unlockall=1 unlocks every yoyo, to try them
 (function () {
@@ -98,7 +102,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
-  peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
+  peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Quins: Yuuki x3, Escolar x2, Jens x1', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
 var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=5', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
   darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
   addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
@@ -574,12 +578,14 @@ function endRound() {
   s.mode = 'over'; s.overT = 0; SFX.end();
   if (s.yoState === 'out') s.yoState = 'back';
   if (s.score > best) { best = s.score; s.newBest = true; saveBest(best); }
+  if (!PRACTICE && /44/.test(String(Math.floor(s.score)))) toUnlock('clashcube');
   checkLeaderboard();
 }
 function fire() {
   s.flyAng = s.aim;
   var a = s.flyAng * Math.PI / 180;
   s.dir = { x: Math.sin(a), y: -Math.cos(a) };
+  if ((s.shotHits || 0) < 3) s.beeRun = 0;   // the zip before wasn't a triple: Turbo Bumble Bee's run starts over
   s.yoState = 'out'; s.dist = 0; s.hold = 0; s.shotHits = 0; s.shots++;
   SFX.zip();
 }
@@ -668,6 +674,7 @@ function hit(t) {
   else if (m === 3) s.banner = { text: 'TRIPLE ZIP!', t: 0 };
   else if (m > 3) s.banner = { text: 'ZIP ×' + m + '!', t: 0 };
   if (m >= PROJECT.zip && !unlocked.project && !PRACTICE) toUnlock('project');
+  if (m === 3 && !PRACTICE) { s.beeRun = (s.beeRun || 0) + 1; if (s.beeRun >= BEE.run) toUnlock('bumblebee'); }
   burst(t);
   if (face || t.kind === 'gold' || t.kind === 'milk' || t.kind === 'buddha') SFX.jens(); else SFX.pop(m);
   // a TRIPLE ZIP (or more) of primordials brings out Jens, Escolar or the Hitman yoyo (one at random), if none is
@@ -683,6 +690,10 @@ function hit(t) {
   else if (t.kind === 'buddha') startTrick('buddha');
 }
 
+// a trick's time reward: added to the clock, and counted for Addiction
+function addTime(sec) { s.time += sec; s.gained = (s.gained || 0) + sec; if (s.gained >= ADDICT.secs && !PRACTICE) toUnlock('addiction'); }
+// Pyro: its three parts, each once in the game
+function pyroPart(kind) { if (PRACTICE || unlocked.pyro) return; s.pyro = s.pyro || {}; s.pyro[kind] = true; if (s.pyro.yuuki && s.pyro.escolar && s.pyro.jens) toUnlock('pyro'); }
 // a yoyo won: announced as soon as no trick is on (in the order they came)
 function toUnlock(n) { if (unlocked[n]) return; s.toUnlock = s.toUnlock || []; if (s.toUnlock.indexOf(n) < 0) s.toUnlock.push(n); }
 // 888 07: "an 8" on three different characters in one game. Two quadruples (or better) on Jens, Escolar or Yuuki
@@ -769,10 +780,10 @@ function finishTrick() {
     s.score += bonus;
     c.title = TRICK_NAMES[c.wraps];
     // three Jens quintuples in one game: the Wooly Marmot (announced once the combo's over)
-    if (c.wraps === 5) { s.jensQuins = (s.jensQuins || 0) + 1; if (s.jensQuins >= MARMOT.quins && !unlocked.marmot) c.unlocks = 'marmot'; }
+    if (c.wraps === 5) { pyroPart('jens'); s.jensQuins = (s.jensQuins || 0) + 1; if (s.jensQuins >= MARMOT.quins && !unlocked.marmot) c.unlocks = 'marmot'; }
     c.sub = '+' + fmt(bonus) + '   ·   Jens worth ' + fmt(JENS.pts * c.wraps);
     var extra = TRICK_TIME[c.wraps] || 0;
-    if (extra) { s.time += extra; c.sub += '   ·   +' + extra + ' sec'; }
+    if (extra) { addTime(extra); c.sub += '   ·   +' + extra + ' sec'; }
     floatText('+' + fmt(bonus), s.yo.x, s.yo.y - 30);
     SFX.land(); SFX.win(c.wraps);
   } else {
@@ -955,12 +966,13 @@ function escLand(last) {
   var c = s.trick, n = last === 'eiffel' ? 2 : 1, extra = ESC_TIME[c.wraps] || 0;
   var p1 = escPay1(), total = p1, line, combo = '';
   if (n === 2) {
+    if (c.wraps === 5 && c.wraps2 === 5) pyroPart('escolar');
     if (c.wraps === 5 && c.wraps2 === 5 && !unlocked.freehand) c.unlocks = 'freehand';   // a quintuple on both bars: the Freehand 1
     var m = ESC.eiffel[c.wraps2], more = p1 * (m - 1);
     total = p1 * m; s.score += more; floatText('+' + fmt(more), s.yo.x, s.yo.y - 30);
     line = EIFFEL_NAMES[c.wraps2] + '  +' + fmt(total) + '   ·   ' + escWorth(total); combo = m + 'x Combo';
   } else line = ESC_NAMES[c.wraps] + '  +' + fmt(p1) + '   ·   ' + escWorth(p1);
-  if (extra && !PRACTICE) s.time += extra;
+  if (extra && !PRACTICE) addTime(extra);
   SFX.land(); SFX.win(n === 2 ? c.wraps2 : c.wraps);
   if (extra) line += '   ·   +' + extra + ' sec';
   pop(TK.TRICKS[n].name + '!', line, TRICK_COL[n], TRICK.result + TRICK.shrink, combo);   // the combo on its own line, in the trick's red
@@ -987,7 +999,7 @@ function catmullAt(pts) {
 }
 function escBailLand() {
   var c = s.trick, extra = ESC_TIME[c.wraps] || 0;
-  if (extra && !PRACTICE) s.time += extra;
+  if (extra && !PRACTICE) addTime(extra);
   SFX.land();
   trickEnd('SO CLOSE!', 'No multiplier' + (extra ? '   ·   +' + extra + ' sec' : ''), COL.yellow);
 }
@@ -1090,7 +1102,7 @@ function yuStop() {
   c.stopped = Math.max(0, c.level); c.st = 0; c.bar = false;
   SFX.press();
   countQuad('yuuki', w);
-  if (w === 5) c.perfect = true;
+  if (w === 5) { c.perfect = true; c.quins = (c.quins || 0) + 1; if (c.quins >= 3) pyroPart('yuuki'); }
   else if (!w && c.perfect) toUnlock('goodevil');   // a perfect bar before, and now a snag (below double, not just short of the bar's need): Good and Evil
   if (c.barN === 1) {
     c.wraps = w;
@@ -1108,7 +1120,7 @@ function yuWorth(bonus) { return 'Yuuki worth ' + fmt(YUUKI.pts + bonus); }
 function yuLand(over) {
   var c = s.trick, w = c.levels[c.rep - 1], p = YUUKI.pts * (w - 1), sec = Math.max(0, Math.min(c.rep, YU_TIME_MAX - (c.secs || 0)));
   c.pts += p; s.score += p; floatText('+' + fmt(p), s.yo.x, s.yo.y - 30);
-  c.secs = (c.secs || 0) + sec; if (!PRACTICE) s.time += sec;
+  c.secs = (c.secs || 0) + sec; if (!PRACTICE) addTime(sec);
   SFX.land(); SFX.win(w);
   if (c.bar) { c.level = -1; yuStop(); }   // its bar wasn't stopped in time
   if (c.next > 0) {
@@ -1215,7 +1227,7 @@ function bKey(k) {
 var BR_TIME_MAX = 7;
 function bOver() {
   var c = s.trick, extra = Math.min(BR_TIME_MAX, c.round - 1);
-  if (extra > 0 && !PRACTICE) s.time += extra;
+  if (extra > 0 && !PRACTICE) addTime(extra);
   trickSnag('SNAGGED!', 'Round ' + c.round + '   ·   ' + fmt(c.pts) + ' points' + (extra > 0 ? '   ·   +' + extra + ' sec' : ''));
 }
 function updateBuddha(dt) {
@@ -1293,7 +1305,7 @@ function updateRancidBar(dt) {
   if (c.tt >= RK.total && !c.mfx.some(function (e) { return e.k === 'arc'; })) {
     var w = c.wraps, p2 = RB.pts[w], secs = RB.time[w];
     c.pts += p2; s.score += p2;
-    if (secs && !PRACTICE) s.time += secs;
+    if (secs && !PRACTICE) addTime(secs);
     SFX.land(); SFX.win(w);
     trickEnd(RB.title[w], ESC_NAMES[w] + '  +' + fmt(p2) + (secs ? '   ·   +' + secs + ' sec' : ''), w === 5 ? 'rgb(160, 205, 70)' : w >= 3 ? COL.yellow : '#ffffff');
   }
@@ -1408,7 +1420,7 @@ function updateRancid(dt) {
     s.yo = tkPt(RK.at(RK.total).yo);
     // time on the clock (the user): nothing short of a full glass, 2 s for a full glass, 5 s in all for a rancid milk
     var secs = c.round === 2 ? (full ? RANCID_TIME.rancid : RANCID_TIME.full) : 0;
-    if (secs && !PRACTICE) s.time += secs;
+    if (secs && !PRACTICE) addTime(secs);
     var tsub = secs ? '   ·   +' + secs + ' sec' : '';
     if (c.round === 2) trickEnd(full ? 'RANCID MILK!' : 'MILK ' + pct + '% SOUR', (full ? 'Rancid bonus +' + fmt(RANCID_BONUS) + '   ·   ' : '') + fmt(c.pts) + ' points' + tsub, full ? 'rgb(160, 205, 70)' : '#ffffff');
     else trickEnd(full ? 'FULL GLASS!' : 'GLASS ' + pct + '% FULL', fmt(c.pts) + ' points' + tsub, full ? COL.yellow : '#ffffff');
@@ -2230,10 +2242,10 @@ function overSoundBtn(e) {
 // An expand symbol in the bottom-right corner opens the game at twice its size (as wide as the window allows),
 // centred over a dimmed page; the same button (now arrows pointing in), Esc, or a click outside puts it back.
 // (beside the sound button, on the left; F does it too)
-var SIZE_BTN = { x: 84, y: H - 50, w: 46, h: 36 }, big = false, backdrop = null;
+var SIZE_BTN = { x: 84, y: H - 50, w: 64, h: 36 }, big = false, backdrop = null;
 function drawSizeBtn() { g.save(); btnShrink(SIZE_BTN); drawSizeBtn0(); g.restore(); }
 function drawSizeBtn0() {
-  var x = SIZE_BTN.x, y = SIZE_BTN.y, w = SIZE_BTN.w, h = SIZE_BTN.h, a = 13;
+  var x = SIZE_BTN.x, y = SIZE_BTN.y, w = SIZE_BTN.w, h = SIZE_BTN.h, a = big ? 9 : 13;   // (shorter pointing in: clear of PRESS F)
   g.strokeStyle = COL.yellow; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
   // four corner brackets: pointing out to expand, pointing in to shrink back
   var corners = [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]];
@@ -2244,13 +2256,16 @@ function drawSizeBtn0() {
     else { var ix = cx + dx * a, iy = cy + dy * a; g.moveTo(cx, iy); g.lineTo(ix, iy); g.lineTo(ix, cy); }
   });
   g.stroke();
+  // (the user) PRESS F inside it, F being the key that does the same
+  text('PRESS F', x + w / 2, y + h / 2 + 5, 13, 'center');   // (one line, through the gap between the corners)
 }
 function overSizeBtn(e) {
   var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   var B = btnBox(SIZE_BTN);
   return x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8;
 }
-function setBig(on) {
+var collWasOut = false;   // (the user) whether the collection was out when the game went full screen: it comes back out after
+function setBig(on, keepColl) {
   var scr = cv.parentNode;
   if (on === big || !scr) return;
   big = on;
@@ -2267,7 +2282,9 @@ function setBig(on) {
   } else scr.style.width = '';
   scr.classList.toggle('zip-big', on);
   document.documentElement.classList.toggle('zip-big-open', on);
-  if (on) collOpen(false);
+  if (keepColl) return;   // (a resize: only the size changes)
+  if (on) { collWasOut = !!(coll && coll.open); collOpen(false); }
+  else if (collWasOut) collOpen(true);
 }
 
 /* ---------- the YQYQ collection ---------- */
@@ -2441,7 +2458,7 @@ function collOpen(on) {
   document.documentElement.classList.toggle('zip-coll-out', on);
   collRefresh();
 }
-window.addEventListener('resize', function () { if (big) { setBig(false); setBig(true); } });
+window.addEventListener('resize', function () { if (big) { setBig(false, true); setBig(true, true); } });
 cv.addEventListener('click', function (e) {
   if (overSoundBtn(e)) { SFX.toggle(); SFX.wake(); SFX.press(); }
   else if (overSizeBtn(e)) { setBig(!big); SFX.wake(); SFX.press(); }
@@ -2523,7 +2540,7 @@ function frame(ts) {
 newState('title');
 if (PRACTICE) { newState('play'); s.practiceWait = true; }
 // for testing (a page that sets window.ZIP_TEST): the game's state
-if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, specialKinds: specialKinds, unlocked: unlocked };
+if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, specialKinds: specialKinds, unlocked: unlocked, addTime: addTime, pyroPart: pyroPart, fire: fire, endRound: endRound };
 boardsBox();
 lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
 setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
