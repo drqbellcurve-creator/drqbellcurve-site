@@ -17,15 +17,37 @@
   var TRAPEZE = { x: 484 + SPRITE.w / 2, y: 704 + SPRITE.h / 2 };
   var REST = [[{ x: 240, y: 641 }, { x: TRAPEZE.x, y: TRAPEZE.y + 4 }, { x: 786, y: 598 }], [{ x: TRAPEZE.x + 4, y: TRAPEZE.y - 3 }, { x: 789, y: 584 }]];
   var REPS = 5, HOLD = 0.7;   // Yuuki Slack's reps (the user: 5); how long the end of a throw stays before he's back at rest
-  var NAMES = { rancid: 'RANCID MILK', yuuki: 'YUUKI SLACK', green: 'GREEN TRIANGLE', buddha: 'BUDDHA’S REVENGE' };
-  var LABELS = { rancid: 'Rancid Milk', yuuki: 'Yuuki Slack', green: 'Green Triangle', buddha: 'Buddha’s Revenge' }, TAB = 'library';
+  var NAMES = { rancid: 'RANCID MILK', rancidfix: 'RANCID MILK', yuuki: 'YUUKI SLACK', green: 'GREEN TRIANGLE', buddha: 'BUDDHA’S REVENGE' };
+  var LABELS = { rancid: 'Rancid Milk', rancidfix: 'Rancid Milk (fixed)', yuuki: 'Yuuki Slack', green: 'Green Triangle', buddha: 'Buddha’s Revenge' }, TAB = 'library';
   // their speeds as ZIP plays them: Buddha's Revenge at its first round's; Green Triangle at Escolar's, the swing in the
   // 1.5 mount at Buddha's first-round pace (eased between the two)
   var B_RATE = 1.1;
+  // (the user) Buddha's Revenge here: a little quicker than ZIP's first round, and one last move: from the 1.5 mount it
+  // swings back over between the hands and lands in the trapeze he starts in
+  var BUD_RATE = 1.35, LAND_T = 0.85, LAND_TOP = { x: 513, y: 360 };
+  // (for the user's approval: "Rancid Milk (fixed)") in its last two moves, string ends left in mid-air (at no hand,
+  // not at the yoyo, not on another string) are trimmed back: the stray lines that shoot out. Nothing else changes:
+  // the same yoyo, the same timing, every string that's anchored at both ends as it was
+  var RK_FIX_FROM = 8.5, HANDS = [[190, 700], [240, 641], [291, 712], [786, 593], [789, 584], [786, 598]];
+  function unstray(A, t) {
+    if (t < RK_FIX_FROM) return A.strs;
+    var S = A.strs.map(function (L) { var o = L.slice(); o.front = L.front; return o; });
+    function d(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+    function anchored(p, k, e) {
+      if (HANDS.some(function (h) { return Math.hypot(h[0] - p.x, h[1] - p.y) < 25; }) || d(A.yo, p) < 70) return true;
+      return S.some(function (M, kk) { return M.some(function (q, qi) { return (kk !== k || Math.abs(qi - e) > 1) && d(q, p) < 8; }); });
+    }
+    S.forEach(function (L, k) {
+      while (L.length > 1 && !anchored(L[L.length - 1], k, L.length - 1)) L.pop();
+      while (L.length > 1 && !anchored(L[0], k, 0)) L.shift();
+    });
+    return S.filter(function (L) { return L.length > 1; });
+  }
   // (the user) each trick's card, under the game box: its name, who invented it, and the animation credit. A trick made
   // in the Trick Laboratory will carry its maker's username as its credit (credit, per trick). Descriptions: the user's, later
   var INFO = {
     rancid: { by: 'Spencer Berry', credit: 'milkandoj' },
+    rancidfix: { by: 'Spencer Berry', credit: 'milkandoj' },
     yuuki: { by: 'Yuuki Spencer', credit: 'milkandoj' },
     green: { by: 'Paul Escolar', credit: 'milkandoj' },
     buddha: { by: 'Mick Lunzer', credit: 'milkandoj' }
@@ -57,16 +79,20 @@
   // a throw: the trick's own clock (Rancid Milk: seconds; Yuuki Slack: its lab time, with the rep it's on)
   function throwIt(sh) {
     sh.yoyo = yoyoName();
-    if (sh.kind === 'rancid') sh.run = { t: 0, end: -1 };
-    else if (sh.kind === 'buddha') sh.run = { tt: 0, end: -1 };
+    if (sh.kind === 'rancid' || sh.kind === 'rancidfix') sh.run = { t: 0, end: -1 };
+    else if (sh.kind === 'buddha') sh.run = { tt: 0, end: -1, seg: 'trick', lt: 0 };
     else if (sh.kind === 'green') sh.run = { seg: 'throw', tt: TK.ESC_THROW.a, end: -1 };
     else sh.run = { seg: 'm1', tt: YK.m1a, rep: 0, later: false, end: -1 };
   }
   function step(sh, dt) {
     var r = sh.run; if (!r) return;
     if (r.end >= 0) { r.end += dt; if (r.end > HOLD) sh.run = null; return; }
-    if (sh.kind === 'rancid') { r.t += dt; if (r.t >= RK.total) { r.t = RK.total; r.end = 0; } return; }
-    if (sh.kind === 'buddha') { r.tt += dt * B_RATE; if (r.tt >= TK.TRICKS[0].end) { r.tt = TK.TRICKS[0].end; r.end = 0; } return; }
+    if (sh.kind === 'rancid' || sh.kind === 'rancidfix') { r.t += dt; if (r.t >= RK.total) { r.t = RK.total; r.end = 0; } return; }
+    if (sh.kind === 'buddha') {
+      if (r.seg === 'land') { r.lt += dt; if (r.lt >= LAND_T) { r.lt = LAND_T; r.end = 0; } return; }
+      r.tt += dt * BUD_RATE; if (r.tt >= TK.TRICKS[0].end) { r.tt = TK.TRICKS[0].end; r.seg = 'land'; r.lt = 0; }
+      return;
+    }
     if (sh.kind === 'green') {
       var swing = (r.seg === 'throw' && r.tt > TK.ESC_THROW.m15 - 0.5) || (r.seg === 'green' && r.tt < TK.GREEN_SHORT.a + TK.GSW_T);
       var want = swing ? B_RATE : TK.TRICKS[1].rate;
@@ -92,9 +118,16 @@
   function scene(sh) {
     var r = sh.run;
     if (!r) return { yo: TRAPEZE, back: REST, front: [] };
-    if (sh.kind === 'rancid') {
+    if (sh.kind === 'rancid' || sh.kind === 'rancidfix') {
       var A = RK.at(r.t);
+      if (sh.kind === 'rancidfix') A = { yo: A.yo, strs: unstray(A, r.t) };
       return { yo: A.yo, back: A.strs.filter(function (L) { return !L.front; }), front: A.strs.filter(function (L) { return L.front; }) };
+    }
+    if (sh.kind === 'buddha' && r.seg === 'land') {
+      // over the top between the hands (a curve through LAND_TOP) and down into the trapeze; the strings as at rest
+      var u = r.lt / LAND_T; u = u * u * (3 - 2 * u);
+      var Y0 = TK.posAt(TK.TRICKS[0].end), v = 1 - u, P = { x: v * v * Y0.x + 2 * v * u * LAND_TOP.x + u * u * TRAPEZE.x, y: v * v * Y0.y + 2 * v * u * LAND_TOP.y + u * u * TRAPEZE.y };
+      return { yo: P, back: [[{ x: 240, y: 641 }, { x: P.x, y: P.y + 4 }, { x: 786, y: 598 }], [{ x: P.x + 4, y: P.y - 3 }, { x: 789, y: 584 }]], front: [] };
     }
     if (sh.kind === 'buddha' || sh.kind === 'green') {   // (js/zip-trick.js: the step it's in, its strings as straight lines)
       var tt = sh.kind === 'green' && r.seg === 'throw' ? Math.min(r.tt, TK.ESC_THROW.m15) : r.tt;
@@ -189,7 +222,7 @@
     else if (e.key === 'Escape' && big) shows.forEach(function (x) { setBig(x, false); });
   });
   window.addEventListener('resize', function () { if (big) shows.forEach(function (x) { setBig(x, false); setBig(x, true); }); });
-  function have(k) { return k === 'rancid' ? !!RK : k === 'yuuki' ? !!YK : k === 'buddha' || k === 'green' ? !!TK : false; }
+  function have(k) { return k === 'rancid' || k === 'rancidfix' ? !!RK : k === 'yuuki' ? !!YK : k === 'buddha' || k === 'green' ? !!TK : false; }
   // the trick dropdown: plain yellow "Rancid Milk ▼" in the box's top-left corner; a click lists the tricks
   function setTrick(sh, k) {
     if (!NAMES[k]) return;

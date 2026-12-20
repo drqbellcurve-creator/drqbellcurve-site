@@ -341,6 +341,9 @@
   })();
   // (the arcade: a thin bar, no title picture: the tab says which game it is)
   var TOP = window.ARCADE ? 52 : 84, GAP = 6, SC = 0.8, PW = Math.round(CROP.w * SC), PH = Math.round(CROP.h * SC), CW = 2 * PW + GAP, CH = TOP + PH;
+  // (the arcade) as tall for its width as ZIP's and the Trick Library's boxes (1045 x 640): the extra goes to the boards, as
+  // more sky above him (the crop starts higher)
+  if (window.ARCADE) { var want = Math.round(CW * 640 / 1045), more = (want - CH) / SC; if (more > 0) { more = Math.min(more, CROP.y); CROP.y -= more; CROP.h += more; PH = Math.round(CROP.h * SC); CH = TOP + PH; } }
   cv.width = CW; cv.height = CH;
   var ctx = cv.getContext('2d');
   var me = new Board('YOU', true), them = new Board('OPPONENT', false);
@@ -669,7 +672,7 @@
       }
       // the menu's rows: [text, size, colour, gap above]
       var rows = [
-        [arc() ? (arcWait ? (M.ask ? 'Asking ' + M.ask + '... cancel' : 'Waiting... cancel') : 'Join live game') : 'Press ↑ to play someone online', 21, null, 0, arc() ? 'find' : 'up'], [arc() ? (arcWait ? lobbyCount() : 'Press ↑ to join live game') : 'Battle someone live', 15, dim, arc() ? 30 : 19],
+        [arc() ? (arcWait ? (M.ask ? 'Asking ' + M.ask + '... cancel' : 'Waiting... cancel') : 'Press ↑ to join live game') : 'Press ↑ to play someone online', 21, null, 0, arc() ? 'find' : 'up'], [arc() ? (arcWait ? lobbyCount() : 'Join Buddha 1v1 lobby') : 'Battle someone live', 15, dim, arc() ? 30 : 19],
         ['Press ↓ to leave a Best of 3', 21, null, 30], ['Set 3 scores for anyone to beat', 15, dim, 19],
         ['Press → to beat a Best of 3', 21, null, 30], ['', 15, dim, 19, 'badge'],
         ['Press ← to practise', 21, null, 30], ['Play on your own: the score isn’t kept', 15, dim, 19]
@@ -699,7 +702,7 @@
           var fw = ctx.measureText(r[0]).width + 36, fh = 34;
           findBtn = { x: bx - 2, y: yy - 25, w: fw, h: fh };
           ctx.fillStyle = COL.yellow; ctx.fillRect(findBtn.x, findBtn.y, fw, fh);
-          ctx.fillStyle = COL.blue; ctx.textAlign = 'center'; ctx.fillText(r[0], findBtn.x + fw / 2, yy - 2); ctx.textAlign = 'left';
+          if (arcWait || blink) { ctx.fillStyle = COL.blue; ctx.textAlign = 'center'; ctx.fillText(r[0], findBtn.x + fw / 2, yy - 2); ctx.textAlign = 'left'; }   // (its words flash, as ZIP's Press ↑ to start)
         }
         else if (r[4] === 'badge') {
           var wa = ctx.measureText(badgeA).width; ctx.fillText(badgeA, bx, yy);
