@@ -102,7 +102,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
-  peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max: Yuuki x3, Escolar x2, Jens x1', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
+  peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max 3Yuuki 2Escolar 1Jens', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
 var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=5', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
   darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
   addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
