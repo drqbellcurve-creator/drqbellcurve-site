@@ -2266,7 +2266,28 @@ function overSizeBtn(e) {
   var B = btnBox(SIZE_BTN);
   return x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8;
 }
-var collWasOut = false;   // (the user) whether the collection was out when the game went full screen: it comes back out after
+// (the user) full screen with the music player and/or the collection open: they come along, stacked in a column on
+// the game's right (top level with it), and the game and that column are centred together; with neither open the
+// game stays centred alone. (They stay open through it, so they're as they were after.)
+var SIDE_GAP = 12;
+function sideOpen() {
+  var mu = document.getElementById('mu-panel'), L = [];
+  if (mu && mu.classList.contains('open')) L.push(mu);
+  if (coll && coll.open) L.push(coll.el);
+  return L;
+}
+function sideWidth() { var L = sideOpen(), w = 0; L.forEach(function (el) { w = Math.max(w, el.offsetWidth); }); return L.length ? w + SIDE_GAP : 0; }
+function sidePlace() {
+  var mu = document.getElementById('mu-panel'), els = [mu, coll && coll.el];
+  els.forEach(function (el) { if (el) { el.style.position = ''; el.style.zIndex = ''; el.style.right = ''; if (el === mu) { el.style.left = ''; el.style.top = ''; } } });
+  if (!big) { collPlace(); return; }
+  var r = cv.parentNode.getBoundingClientRect(), y = r.top;
+  sideOpen().forEach(function (el) {
+    el.style.position = 'fixed'; el.style.zIndex = '1002'; el.style.right = 'auto';
+    el.style.left = Math.round(r.right + SIDE_GAP) + 'px'; el.style.top = Math.round(y) + 'px';
+    y += el.offsetHeight + SIDE_GAP;
+  });
+}
 function setBig(on, keepColl) {
   var scr = cv.parentNode;
   if (on === big || !scr) return;
@@ -2274,19 +2295,18 @@ function setBig(on, keepColl) {
   // hold the game's place on the page while it's lifted out, so nothing below jumps up
   if (scr.parentNode) scr.parentNode.style.minHeight = on ? scr.parentNode.offsetHeight + 'px' : '';
   if (on) {
-    var w = Math.min(2 * cv.clientWidth, window.innerWidth - 32, (window.innerHeight - 32) * W / H);
+    var side = sideWidth(), w = Math.min(2 * cv.clientWidth, window.innerWidth - 32 - side, (window.innerHeight - 32) * W / H);
     if (!backdrop) {
       backdrop = document.createElement('div'); backdrop.className = 'zip-backdrop';
       backdrop.addEventListener('click', function () { setBig(false); });
       document.body.appendChild(backdrop);
     }
     scr.style.width = Math.round(w) + 'px';
-  } else scr.style.width = '';
+    scr.style.left = side ? Math.round((window.innerWidth - side) / 2) + 'px' : '';   // (its middle: the pair centred)
+  } else { scr.style.width = ''; scr.style.left = ''; }
   scr.classList.toggle('zip-big', on);
   document.documentElement.classList.toggle('zip-big-open', on);
-  if (keepColl) return;   // (a resize: only the size changes)
-  if (on) { collWasOut = !!(coll && coll.open); collOpen(false); }
-  else if (collWasOut) collOpen(true);
+  sidePlace();
 }
 
 /* ---------- the YQYQ collection ---------- */
@@ -2385,6 +2405,7 @@ function collBuild() {
 // in line with the music player: its left edge, and just under it while it's out
 function collPlace() {
   if (!coll) return;
+  if (big) { sidePlace(); return; }   // (full screen: beside the game)
   var art = coll.art, ar = art.getBoundingClientRect(), k = art.offsetHeight / (ar.height || 1), mu = document.getElementById('mu-panel'), top = 0;
   if (mu && !mu.classList.contains('mu-inside')) {
     var mr = mu.getBoundingClientRect();
