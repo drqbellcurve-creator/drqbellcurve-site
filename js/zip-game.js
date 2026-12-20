@@ -2266,45 +2266,17 @@ function overSizeBtn(e) {
   var B = btnBox(SIZE_BTN);
   return x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8;
 }
-// (the user) full screen: the game stays centred, and the music player comes along as a tall narrow strip in the
-// right-hand margin (its note, to open and close it, just above it); room for it is kept either way, so opening or
-// closing it never moves the game. The collection isn't in full screen: it closes, and comes back out after if it was.
-var SIDE_GAP = 12, EDGE = 16, STRIP_W = 84, NOTE_H = 26, normCvW = 0, collWasOut = false;
-function tallCss() {
-  if (document.getElementById('zip-tall-css')) return;
-  var css = document.createElement('style'); css.id = 'zip-tall-css';
-  css.textContent =
-    '.mu-panel.mu-tall{width:' + STRIP_W + 'px;height:auto;justify-content:flex-start;gap:8px;padding:8px 6px;clip-path:inset(0 0 100% 0)}' +
-    '.mu-panel.mu-tall.open{clip-path:inset(0 0 0 0)}' +
-    '.mu-panel.mu-tall .mu-ctl{flex-direction:column;align-items:center;gap:4px;padding:0}' +
-    '.mu-panel.mu-tall .mu-vol{position:relative;right:auto;top:auto;margin:0 auto;height:64px;flex:none}' +
-    '.mu-panel.mu-tall .mu-vol-ic{position:static;margin:-4px auto 0;display:block;flex:none}' +
-    '.mu-btn.mu-tallbtn svg{width:22px;height:22px}.mu-btn.mu-tallbtn{padding:2px}';
-  document.head.appendChild(css);
-}
-function sidePlace() {
-  var mu = document.getElementById('mu-panel'), mb = document.querySelector('.mu-btn');
-  [mu, mb].forEach(function (el) { if (el) { el.style.position = el.style.zIndex = el.style.left = el.style.right = el.style.top = el.style.bottom = ''; } });
-  if (mu) mu.classList.toggle('mu-tall', big);
-  if (mb) mb.classList.toggle('mu-tallbtn', big);
-  if (!big || !mu || !mb) return;
-  var r = cv.parentNode.getBoundingClientRect(), x = Math.round(window.innerWidth - EDGE - STRIP_W);
-  mb.style.position = 'fixed'; mb.style.zIndex = '1002'; mb.style.right = 'auto'; mb.style.bottom = 'auto';
-  mb.style.left = Math.round(x + (STRIP_W - mb.offsetWidth) / 2) + 'px'; mb.style.top = Math.round(r.top) + 'px';
-  mu.style.position = 'fixed'; mu.style.zIndex = '1002'; mu.style.right = 'auto';
-  mu.style.left = x + 'px'; mu.style.top = Math.round(r.top + NOTE_H + 6) + 'px';
-}
-// the full-screen game's size: centred, leaving the strip's room on both sides
+// (the user) full screen is the game alone, centred: no music player and no collection beside it (the music player
+// stays behind the blue, as it was; the collection closes, and comes back out after if it was out)
+var EDGE = 16, normCvW = 0, collWasOut = false;
 function bigLayout() {
-  var scr = cv.parentNode, room = document.getElementById('mu-panel') ? 2 * (STRIP_W + SIDE_GAP) : 0;
-  var w = Math.min(2 * normCvW, window.innerWidth - 2 * EDGE - room, (window.innerHeight - 2 * EDGE) * W / H);
-  scr.style.width = Math.round(w) + 'px';
-  sidePlace();
+  var w = Math.min(2 * normCvW, window.innerWidth - 2 * EDGE, (window.innerHeight - 2 * EDGE) * W / H);
+  cv.parentNode.style.width = Math.round(w) + 'px';
 }
 function setBig(on) {
   var scr = cv.parentNode;
   if (on === big || !scr) return;
-  if (on) { normCvW = cv.clientWidth; tallCss(); }
+  if (on) normCvW = cv.clientWidth;
   big = on;
   // hold the game's place on the page while it's lifted out, so nothing below jumps up
   if (scr.parentNode) scr.parentNode.style.minHeight = on ? scr.parentNode.offsetHeight + 'px' : '';
@@ -2317,7 +2289,7 @@ function setBig(on) {
   scr.classList.toggle('zip-big', on);
   document.documentElement.classList.toggle('zip-big-open', on);
   if (on) { collWasOut = !!(coll && coll.open); if (collWasOut) collOpen(false); bigLayout(); }
-  else { sidePlace(); if (collWasOut) collOpen(true); }
+  else if (collWasOut) collOpen(true);
 }
 
 /* ---------- the YQYQ collection ---------- */
