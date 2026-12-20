@@ -665,7 +665,7 @@
       }
       // the menu's rows: [text, size, colour, gap above]
       var rows = [
-        [arc() ? (arcWait ? (M.ask ? 'Asking ' + M.ask + '... cancel' : 'Waiting... cancel') : 'Find a match') : 'Press ↑ to play someone online', 21, null, 0, arc() ? 'find' : 'up'], [arc() ? lobbyCount() : 'Battle someone live', 15, dim, arc() ? 30 : 19],
+        [arc() ? (arcWait ? (M.ask ? 'Asking ' + M.ask + '... cancel' : 'Waiting... cancel') : 'Join live game') : 'Press ↑ to play someone online', 21, null, 0, arc() ? 'find' : 'up'], [arc() ? (arcWait ? lobbyCount() : 'Press ↑ to join live game') : 'Battle someone live', 15, dim, arc() ? 30 : 19],
         ['Press ↓ to leave a Best of 3', 21, null, 30], ['Set 3 scores for anyone to beat', 15, dim, 19],
         ['Press → to beat a Best of 3', 21, null, 30], ['', 15, dim, 19, 'badge'],
         ['Press ← to practise', 21, null, 30], ['Play on your own: the score isn’t kept', 15, dim, 19]
@@ -691,11 +691,11 @@
         r = rows[ri]; if (ri) yy += r[3];
         ctx.font = 'bold ' + r[1] + 'px ' + FONT; ctx.fillStyle = r[2] || COL.yellow; ctx.textAlign = 'left';
         if (r[4] === 'up') { if (blink) ctx.fillText(r[0], bx, yy); }
-        else if (r[4] === 'find') {   // (the arcade) a plain button: red, white letters (yellow, red letters while waiting)
+        else if (r[4] === 'find') {   // (the arcade) a plain button: yellow, blue letters, like the lobby's
           var fw = ctx.measureText(r[0]).width + 36, fh = 34;
           findBtn = { x: bx - 2, y: yy - 25, w: fw, h: fh };
-          ctx.fillStyle = arcWait ? COL.yellow : COL.red; ctx.fillRect(findBtn.x, findBtn.y, fw, fh);
-          ctx.fillStyle = arcWait ? COL.red : '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(r[0], findBtn.x + fw / 2, yy - 2); ctx.textAlign = 'left';
+          ctx.fillStyle = COL.yellow; ctx.fillRect(findBtn.x, findBtn.y, fw, fh);
+          ctx.fillStyle = COL.blue; ctx.textAlign = 'center'; ctx.fillText(r[0], findBtn.x + fw / 2, yy - 2); ctx.textAlign = 'left';
         }
         else if (r[4] === 'badge') {
           var wa = ctx.measureText(badgeA).width; ctx.fillText(badgeA, bx, yy);

@@ -1,0 +1,417 @@
+/* The side column, on every page with the index header (the user, 2026-12-20): three boxes hanging from the header
+   line on the right, each opened and closed by its icon above the line's right end: the YQYQ Collection (the butterfly
+   yoyo), Lobby & Chat (the chat bubble) and the music player (the music note, js/music.js's own). A box opening while
+   no other is open grows out sideways from the page's column (as the music player always has); with another open it
+   grows down from the box above. Closing plays it backwards. It grows as tall as it needs, never scrolling.
+   - The Collection: every yoyo there is to have, drawn as ZIP draws it; a yoyo you've got is picked with a click (it's
+     the one used in every game). On the arcade (zip.html) ZIP uses this one (window.DRQside) instead of its own.
+   - Lobby & Chat: one connection to the game server (the buddha-1v1 Worker) for who's waiting for a live 1v1 and the
+     chat. On the arcade it also carries a live match (js/arcade.js takes the arcade's messages, ARCADE.onNet);
+     elsewhere Join and the lobby button go to the arcade and do it there (zip.html?game=buddha&join=... / &wait=1).
+   Owner-only for now, like the arcade (CLOSED: keep it in step with js/arcade.js, js/zip-game.js and js/lobby.js);
+   everyone else keeps just the music player as before. Phones: only the arcade's read-only lobby and chat.
+   Stays running when js/nav.js swaps pages (its KEEP list), and moves into each new page's header (reattach). */
+(function () {
+  'use strict';
+  if (window.DRQside) return;
+  var CLOSED = true;
+  var OPEN = !CLOSED || location.protocol === 'file:' || (function () { try { return localStorage.getItem('zipDev') === '1'; } catch (e) { return false; } })();
+  if (!OPEN) return;
+  var phone = document.documentElement.classList.contains('m');
+  function arcade() { return !!window.ARCADE; }
+  if (phone && !arcade()) return;
+  var SERVER = window.B1V1_SERVER || 'wss://buddha-1v1.tyler-vno.workers.dev/ws';
+  var GAME_NAMES = { buddha: 'Buddha 1v1' };
+  var YEL = 'rgb(255, 229, 41)', BLUE = (window.matchMedia && matchMedia('(color-gamut: p3)').matches ? 'rgb(20, 36, 186)' : 'rgb(0, 10, 168)');
+  var head = document.querySelector('main .index-head');
+  if (!head && !phone) return;
+  var S = window.DRQside = {};
+
+  /* ---------- looks ---------- */
+  var css = document.createElement('style');
+  css.textContent =
+    // the column: from the header line down, a little way out to the right of the page's column. It never scrolls:
+    // it's as tall as what's open in it, past the page's foot if need be, with some blue below the last box
+    '.arc-col{position:absolute;top:100%;left:calc(100% + 12px);width:160px;z-index:30;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding-bottom:48px}' +
+    '.arc-col.under{position:static;width:auto;margin:0 0 18px;padding-bottom:0}' +
+    // (it hangs from the header, whose own b, span and img looks mustn't reach in)
+    '.index-head .arc-col b,.index-head .arc-col span{display:inline;font-size:inherit;line-height:inherit;font-family:inherit;color:inherit}' +
+    // a box: the music player's thick red frame; inside, yellow and white only
+    '.arc-sec{border:2px solid var(--red);background:var(--blue);flex:none}.arc-sec[hidden]{display:none}' +
+    // the lobby & chat box's two titles: yellow, plain; the one red line inside it is under the lobby part
+    '.arc-h{font:bold 13px Georgia,serif;color:var(--yellow);padding:4px 6px 1px;letter-spacing:.02em}' +
+    '.arc-lobpart{border-bottom:2px solid var(--red)}' +
+    // the music player and the collection, inside it (not hung on their own)
+    'html .arc-col .mu-panel{position:relative!important;left:auto!important;right:auto!important;top:auto!important;width:100%;border:0;clip-path:none!important;visibility:visible!important;transition:none!important}' +
+    'html .arc-col .mu-panel:not(.open){display:none}' +
+    'html .arc-col .zip-coll{position:relative!important;left:auto!important;top:auto!important;width:100%!important;border:0;clip-path:none!important;visibility:visible!important;transition:none!important}' +
+    'html .arc-col .zip-coll:not(.open){display:none}' +
+    // lobby & chat, plain like the Guest Book: Times on the blue, names in yellow, what they say in white
+    '.arc-lobby{padding:1px 6px 5px;font:13px/1.3 "Times New Roman",Times,serif;color:#fff}' +
+    '.arc-lobby p{margin:0 0 2px}.arc-lobby p:last-child{margin:0}' +
+    '.index-head .arc-col .arc-lobby b{color:var(--yellow);font-weight:bold}' +
+    '.arc-lobby p.me{color:var(--yellow)}' +
+    '.arc-link{font:13px "Times New Roman",Times,serif;color:#fff;background:none;border:0;padding:0;margin-left:4px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;border-radius:0}' +
+    '.arc-link:hover,.arc-link:focus-visible{color:var(--yellow);outline:none}' +
+    // Wait for Buddha 1v1: a real button, yellow (blue letters)
+    '.arc-wait{display:inline-block;white-space:nowrap;margin:3px 0 1px;font:bold 11px Georgia,serif;color:var(--blue);background:var(--yellow);border:2px outset var(--yellow);padding:1px 5px;cursor:pointer;border-radius:0}' +
+    '.arc-wait:hover,.arc-wait:focus-visible{background:#fff;border-color:#fff;outline:none}.arc-wait:active{border-style:inset}' +
+    '.arc-log{height:105px;overflow-y:auto;padding:1px 6px 3px;font:13px/15px "Times New Roman",Times,serif;color:#fff}' +
+    // (Chrome, Edge, Safari: drawn bars, no arrows; Firefox: its thin bar in the same colours)
+    '@supports not selector(::-webkit-scrollbar){.arc-log{scrollbar-width:thin;scrollbar-color:var(--yellow) rgba(255,229,41,.22)}}' +
+    '.arc-log::-webkit-scrollbar{width:4px}.arc-log::-webkit-scrollbar-button{display:none;height:0}.arc-log::-webkit-scrollbar-track{background:rgba(255,229,41,.22)}.arc-log::-webkit-scrollbar-thumb{background:var(--yellow)}' +
+    '.arc-log p{margin:0;overflow-wrap:anywhere}' +
+    '.index-head .arc-col .arc-log b{color:var(--yellow);font-weight:bold}' +
+    '.arc-log .w{color:var(--yellow)}' +
+    '.arc-say{display:flex;align-items:flex-end;gap:6px;padding:2px 6px 5px}' +
+    '.arc-say input{flex:1;min-width:0;font:13px "Times New Roman",Times,serif;border:0;border-bottom:1px solid #fff;padding:2px 1px 1px;background:transparent;color:#fff;caret-color:#fff;border-radius:0;outline:none}' +
+    '.arc-say input:focus{border-bottom-color:var(--yellow)}' +
+    '.arc-say input::placeholder{color:rgba(255,255,255,.6)}' +
+    '.arc-say button{flex:none;font:13px "Times New Roman",Times,serif;color:#fff;background:none;border:0;padding:2px 0 1px;cursor:pointer;border-radius:0}' +
+    '.arc-say button:hover,.arc-say button:focus-visible{text-decoration:underline;text-underline-offset:3px;color:var(--yellow);outline:none}' +
+    '.arc-err{font:italic 12px "Times New Roman",Times,serif;color:#fff;padding:0 6px 4px}' +
+    '.arc-err:empty{display:none}' +
+    // the chat bubble, beside the music note above the header line (the same size of box); lit (and counting) while
+    // someone's waiting
+    '.arc-bub{position:absolute;right:26px;bottom:4px;width:18px;height:18px;display:grid;place-items:center;padding:0;margin:0;cursor:pointer;color:var(--yellow);background:transparent;border:0;border-radius:0}' +
+    '.arc-bub svg{width:14px;height:14px;display:block}' +
+    '.arc-bub:hover,.arc-bub.on{color:var(--red);background:var(--sticker,rgb(255,240,31))}' +
+    '.arc-bub.on:hover{color:var(--yellow);background:var(--red)}' +
+    '.arc-bub.lit{color:var(--red);background:var(--yellow)}' +
+    '.arc-bub .n{position:absolute;top:-9px;right:-9px;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:var(--red);color:#fff;font:bold 11px/15px Georgia,serif;text-align:center;box-shadow:0 0 0 2px var(--blue);pointer-events:none}' +
+    '.arc-bub .n:empty{display:none}' +
+    // the collection's toggle: a tiny yoyo, beside the bubble
+    '.arc-bub.arc-yo{right:52px}' +
+    // phones: the lobby and chat under the leaderboard, to read
+    '.arc-col.ph{position:static;width:auto;margin:0 0 18px;padding-bottom:0}' +
+    // no room beside the page's column (and no leaderboard to go under): just inside it, under the line's right end
+    '.arc-col.inside{left:auto;right:0}' +
+    '.arc-collcv{display:block;width:100%;image-rendering:pixelated}' +
+    // opening and closing: the box is clipped while it moves (see show())
+    '.arc-sec.moving{overflow:hidden}';
+  document.head.appendChild(css);
+
+  /* ---------- the column and its boxes ---------- */
+  var col = document.createElement('div'); col.className = 'arc-col' + (phone ? ' ph' : '');
+  function section(key) {
+    var el = document.createElement('div'); el.className = 'arc-sec arc-' + key; el.hidden = true;
+    var body = document.createElement('div'); body.className = 'arc-body';
+    el.appendChild(body); col.appendChild(el);
+    return { el: el, body: body, open: false };
+  }
+  // down the column: the music player, lobby & chat, the collection
+  var secMusic = phone ? null : section('music'), secChat = section('chat'), secColl = phone ? null : section('coll');
+  function boxes() { return [secMusic, secChat, secColl].filter(Boolean); }
+  // open or close a box: sideways out of the page's column if it's the only one open, else down from the box above
+  var DUR = 300;
+  function show(sec, open, quick) {
+    if (!sec || (sec.open === open && !quick)) return;
+    sec.open = open;
+    var el = sec.el, others = boxes().some(function (b) { return b !== sec && b.open; });
+    if (sec.anim) { sec.anim.cancel(); sec.anim = null; }
+    if (quick || !el.animate) { el.hidden = !open; el.classList.remove('moving'); return; }
+    el.hidden = false;
+    var h = el.offsetHeight, frames;
+    if (others) frames = [{ height: '0px', marginTop: '-8px', clipPath: 'inset(0 0 100% 0)' }, { height: h + 'px', marginTop: '0px', clipPath: 'inset(0 0 0 0)' }];
+    else frames = [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }];
+    if (!open) frames.reverse();
+    el.classList.add('moving');
+    var a = sec.anim = el.animate(frames, { duration: DUR, easing: 'ease' });
+    a.onfinish = function () { if (sec.anim !== a) return; sec.anim = null; el.classList.remove('moving'); if (!sec.open) el.hidden = true; };
+  }
+  S.col = col;
+  // beside the page's column, from the header line; no room there: under the leaderboard (the arcade), else just
+  // inside the page's column under the line's right end
+  function place() {
+    if (phone) return;
+    head = document.querySelector('main .index-head');
+    if (!head) { col.remove(); return; }
+    if (getComputedStyle(head).position === 'static') head.style.position = 'relative';
+    var lb = document.querySelector('.lbbox'), r = head.getBoundingClientRect(), fits = r.right + 12 + 160 + 8 <= document.documentElement.clientWidth;
+    col.classList.toggle('under', !fits && !!lb);
+    col.classList.toggle('inside', !fits && !lb);
+    if (!fits && lb) { if (col.previousSibling !== lb) lb.parentNode.insertBefore(col, lb.nextSibling); }
+    else if (col.parentNode !== head) head.appendChild(col);
+  }
+  if (phone) { var lbp = document.querySelector('.lbbox') || document.querySelector('main .entry'); if (lbp) lbp.parentNode.insertBefore(col, lbp.nextSibling); }
+  else place();
+  window.addEventListener('resize', place);
+
+  /* ---------- the icons above the header line: the yoyo (collection) and the bubble (lobby & chat), beside the note ---------- */
+  var bub = document.createElement('button'); bub.type = 'button'; bub.className = 'arc-bub'; bub.title = 'Lobby and chat'; bub.setAttribute('aria-label', 'Lobby and chat');
+  // (a classic filled chat bubble: round, a pronounced tail at the bottom left, as plain as the music note)
+  bub.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 2 5.7 2 10.3c0 2.7 1.5 5 3.9 6.6L3.5 22.5l6.3-3.5c.7.1 1.4.2 2.2.2 5.5 0 10-3.8 10-8.4S17.5 2 12 2z" fill="currentColor"/></svg><span class="n"></span>';
+  bub.addEventListener('click', function () { chatOpen(!secChat.open); });
+  // (the collection's: the butterfly yoyo seen side on, as on ZIP's old button)
+  var yoBtn = document.createElement('button'); yoBtn.type = 'button'; yoBtn.className = 'arc-bub arc-yo'; yoBtn.title = 'YQYQ Collection'; yoBtn.setAttribute('aria-label', 'YQYQ Collection');
+  yoBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 8.2L21 2.5v19l-7.4-5.7zM10.4 8.2L3 2.5v19l7.4-5.7z" fill="currentColor"/></svg>';
+  yoBtn.addEventListener('click', function () { collOpen(!secColl.open); });
+  function iconsIn() {
+    if (phone) return;
+    var bar = document.querySelector('.mu-bar');
+    if (bar && bub.parentNode !== bar) { bub.style.right = ''; yoBtn.style.right = ''; bar.appendChild(bub); bar.appendChild(yoBtn); }
+  }
+  // (no music on the page after a while: the icons go at the header line's right end by themselves)
+  setTimeout(function () { if (!bub.parentNode && head && !phone) { bub.style.right = '0'; yoBtn.style.right = '26px'; head.appendChild(bub); head.appendChild(yoBtn); } }, 3000);
+
+  /* ---------- the music player: moved into its box; the note (js/music.js's) opens and closes it ---------- */
+  var musicDone = false;
+  function musicIn() {
+    if (musicDone || !secMusic) return true;
+    var mu = document.getElementById('mu-panel');
+    if (!mu) return false;
+    musicDone = true;
+    secMusic.body.appendChild(mu);
+    var sync = function (quick) { show(secMusic, mu.classList.contains('open'), quick); };
+    sync(true); new MutationObserver(function () { sync(false); }).observe(mu, { attributes: true, attributeFilter: ['class'] });
+    iconsIn();
+    return true;
+  }
+  var waitFor = new MutationObserver(function () { if (musicIn()) waitFor.disconnect(); });
+  if (!musicIn()) waitFor.observe(document.documentElement, { childList: true, subtree: true });
+
+  /* ---------- the YQYQ collection (drawn as ZIP draws it: chunky, yellow Georgia; keep its lists in step with
+     js/zip-game.js's COLLECTION, UNLOCKS, TEASE and TEASE_HOW) ---------- */
+  var COLLECTION = ['hitman', 'freehand', 'marmot', 'genesis', 'peak', 'darkmagic', 'y888', 'grind', 'goodevil', 'project', 'addiction', 'renegade', 'pyro', 'bumblebee', 'clashcube'];
+  var YO = {   // [localStorage key, name, picture]
+    hitman: ['zipHitman', 'HITMAN', 'assets/hitman.png'], freehand: ['zipFreehand', 'FREEHAND 1', 'assets/freehand1.png'], marmot: ['zipMarmot', 'WOOLY MARMOT', 'assets/woolymarmot.png?v=2'],
+    genesis: ['zipGenesis', 'GENESIS', 'assets/genesis-yoyo.png?v=2'], peak: ['zipPeak', 'PEAK', 'assets/peak-yoyo.png?v=2'], darkmagic: ['zipDarkMagic', 'DARK MAGIC', 'assets/darkmagic.png'],
+    y888: ['zip888', '888 07', 'assets/888-yoyo.png?v=2'], grind: ['zipGrind', 'GRIND MACHINE 2', 'assets/grindmachine2.png'], goodevil: ['zipGoodEvil', 'GOOD AND EVIL', 'assets/goodandevil.png?v=2'],
+    project: ['zipProject', 'PROJECT', 'assets/project-yoyo.png?v=2'], addiction: ['zipAddiction', 'ADDICTION', 'assets/addiction-yoyo.png'], renegade: ['zipRenegade', 'RENEGADE', 'assets/renegade-yoyo.png'],
+    pyro: ['zipPyro', 'PYRO', 'assets/pyro-yoyo.png'], bumblebee: ['zipBumbleBee', 'TURBO BUMBLE BEE', 'assets/bumblebee-yoyo.png'], clashcube: ['zipClashCube', '44CLASH CUBE', 'assets/clashcube-yoyo.png']
+  };
+  var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=6', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
+    darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
+    addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
+  var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
+    peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max 3Yuuki 2Escolar 1Jens', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
+  var COLL_TOP = 24, COLL_ROW = 38, COLL_BOX = 34, COLL_FOOT = 24, SLOTS = 15, GK = 1.13;   // (GK: its pixels to a page pixel, about ZIP's)
+  var imgs = {}, teases = {};
+  function img(map, n, src) { if (!map[n]) { map[n] = new Image(); map[n].onload = function () { collRefresh(); }; map[n].src = src; } return map[n]; }
+  function ready(i) { return !!(i && i.complete && i.naturalWidth > 0); }
+  function have(n) { try { return localStorage.getItem(YO[n][0]) === '1'; } catch (e) { return false; } }
+  var coll = null;
+  function collBuild() {
+    if (coll || !secColl) return coll;
+    var c = document.createElement('canvas'); c.className = 'arc-collcv';
+    secColl.body.appendChild(c);
+    coll = { cv: c, hover: -1 };
+    function hoverAt(e) {
+      var r = c.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+      var cc = Math.floor(px / (c.clientWidth / 3)), row = Math.floor((py - COLL_TOP) / COLL_ROW), i = row * 3 + cc;
+      return py >= COLL_TOP && row < Math.ceil(SLOTS / 3) && cc >= 0 && cc < 3 && i < SLOTS ? i : -1;
+    }
+    c.addEventListener('mousemove', function (e) { var i = hoverAt(e); if (i !== coll.hover) { coll.hover = i; collRefresh(); } c.style.cursor = pickable(i) ? 'pointer' : 'default'; });
+    c.addEventListener('mouseleave', function () { if (coll.hover !== -1) { coll.hover = -1; collRefresh(); } });
+    c.addEventListener('click', function (e) { var i = hoverAt(e); if (pickable(i)) pick(COLLECTION[i]); });
+    return coll;
+  }
+  // a yoyo you've got, when no game's in the way (ZIP mid-round on its own tab), becomes the one used everywhere
+  function pickable(i) { var n = COLLECTION[i]; return i >= 0 && !!n && have(n) && (!window.ZIP_YOYO || !window.ZIP_YOYO.canPick || window.ZIP_YOYO.canPick()); }
+  function pick(n) {
+    if (window.ZIP_YOYO && window.ZIP_YOYO.pick) window.ZIP_YOYO.pick(n);
+    else try { localStorage.setItem('zipYoyo', n); } catch (e) {}
+    collRefresh();
+  }
+  function corners(x, cx, cy, box) {
+    var hb = box / 2 - 2, a = 7;
+    x.strokeStyle = YEL; x.lineWidth = 2; x.lineCap = 'square'; x.beginPath();
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) { var px = cx + d[0] * hb, py = cy + d[1] * hb; x.moveTo(px - d[0] * a, py); x.lineTo(px, py); x.lineTo(px, py - d[1] * a); });
+    x.stroke();
+  }
+  function collRefresh() {
+    if (!coll || !secColl || !secColl.open) return;
+    var c = coll.cv, cw = c.clientWidth, ch = COLL_TOP + COLL_ROW * Math.ceil(SLOTS / 3) + COLL_FOOT;
+    c.style.height = ch + 'px';
+    if (!cw) return;
+    var bw = Math.max(1, Math.round(cw * GK)), bh = Math.max(1, Math.round(ch * GK));
+    var b = coll.buf || (coll.buf = document.createElement('canvas')); b.width = bw; b.height = bh;
+    var x = b.getContext('2d');
+    x.setTransform(GK, 0, 0, GK, 0, 0); x.imageSmoothingEnabled = true;
+    x.fillStyle = BLUE; x.fillRect(0, 0, cw, ch);
+    function t(str, tx, ty, size) { x.font = 'bold ' + size + 'px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = YEL; x.fillText(str, tx, ty); }
+    t('YQYQ COLLECTION', cw / 2, 17, 12);
+    var colW = cw / 3, note = '';
+    for (var i = 0; i < SLOTS; i++) {
+      var n = COLLECTION[i], cx = colW * (i % 3 + 0.5), cy = COLL_TOP + COLL_ROW * Math.floor(i / 3) + COLL_BOX / 2 + 2;
+      if (n && have(n)) {
+        var im = img(imgs, n, YO[n][2]);
+        if (ready(im)) { var s2 = (COLL_BOX - 2) / Math.max(im.naturalWidth, im.naturalHeight), w2 = im.naturalWidth * s2, h2 = im.naturalHeight * s2; x.drawImage(im, cx - w2 / 2, cy - h2 / 2, w2, h2); }
+        if (i === coll.hover) { corners(x, cx, cy, COLL_BOX); note = YO[n][1]; }
+      } else {
+        var ti = n && TEASE[n] ? img(teases, n, TEASE[n]) : null, teased = ready(ti), hov = i === coll.hover;
+        if (teased) { var s3 = (COLL_BOX - 2) / Math.max(ti.naturalWidth, ti.naturalHeight); x.globalAlpha = 0.85; x.drawImage(ti, cx - ti.naturalWidth * s3 / 2, cy - ti.naturalHeight * s3 / 2, ti.naturalWidth * s3, ti.naturalHeight * s3); x.globalAlpha = 1; }
+        if (!teased || hov) corners(x, cx, cy, COLL_BOX);
+        t('?', cx, cy + 7, 18);
+        if (teased && hov && TEASE_HOW[n]) note = TEASE_HOW[n];
+      }
+    }
+    // at the foot: the name of the yoyo under the pointer, or what unlocks the blur under it (one line, else two)
+    if (note) {
+      var fy = ch - COLL_FOOT, fsz = 10, lines = [note];
+      x.font = 'bold ' + fsz + 'px Georgia, serif';
+      if (x.measureText(note).width > cw - 8) {
+        var wds = note.split(' '), half = Math.ceil(wds.length / 2); lines = [wds.slice(0, half).join(' '), wds.slice(half).join(' ')];
+        while (fsz > 6 && Math.max(x.measureText(lines[0]).width, x.measureText(lines[1]).width) > cw - 8) { fsz -= 0.5; x.font = 'bold ' + fsz + 'px Georgia, serif'; }
+      }
+      if (lines.length > 1) fsz = Math.min(fsz, 9.5);
+      lines.forEach(function (L, j) { t(L, cw / 2, fy + (lines.length === 1 ? 14 : 9) + j * 10.5, fsz); });
+    }
+    var dpr = window.devicePixelRatio || 1, W2 = Math.round(cw * dpr), H2 = Math.round(ch * dpr);
+    if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
+    var o = c.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(b, 0, 0, bw, bh, 0, 0, W2, H2);
+  }
+  function collOpen(on, quick) {
+    if (!secColl) return;
+    collBuild();
+    var cv = coll.cv; cv.style.height = (COLL_TOP + COLL_ROW * Math.ceil(SLOTS / 3) + COLL_FOOT) + 'px';   // (its height before it grows)
+    show(secColl, on, quick);
+    yoBtn.classList.toggle('on', on);
+    try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e) {}
+    collRefresh();
+  }
+  S.collRefresh = collRefresh;
+  S.collToggle = function () { collOpen(!(secColl && secColl.open)); };
+  S.collIsOpen = function () { return !!(secColl && secColl.open); };
+  window.addEventListener('storage', function (e) { if (e.key && /^zip/.test(e.key)) collRefresh(); });   // (unlocked or picked in another tab)
+
+  /* ---------- lobby & chat ---------- */
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var hLob = el('div', 'arc-h', 'Lobby'), lob = el('div', 'arc-lobby'), lobPart = el('div', 'arc-part arc-lobpart');
+  var hChat = el('div', 'arc-h', 'Chat'), log = el('div', 'arc-log'), err = el('div', 'arc-err');
+  log.setAttribute('aria-live', 'polite');
+  lobPart.appendChild(hLob); lobPart.appendChild(lob);
+  secChat.body.appendChild(lobPart); secChat.body.appendChild(hChat); secChat.body.appendChild(log); secChat.body.appendChild(err);
+  var sayBox = null;
+  if (!phone) {
+    sayBox = el('form', 'arc-say');
+    sayBox.innerHTML = '<input maxlength="200" autocomplete="off" aria-label="Say something"><button type="submit">Say</button>';
+    secChat.body.appendChild(sayBox);
+    sayBox.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var inp = sayBox.firstChild, v = inp.value.trim();
+      if (!v) return;
+      if (!myName()) {   // the first thing typed, with no username yet, is the username
+        if (!/^[A-Za-z0-9 ._!?-]{1,12}$/.test(v)) { say('Usernames: up to 12 letters, numbers, spaces or . _ ! ? -'); return; }
+        try { localStorage.setItem('b1v1Name', v); } catch (x) {}
+        inp.value = ''; err.textContent = ''; placeholder(); return;
+      }
+      send({ t: 'say', name: myName(), text: v }); inp.value = '';
+    });
+  }
+  function say(msg, ms) { err.textContent = msg; clearTimeout(say.t); say.t = setTimeout(function () { err.textContent = ''; }, ms || 4000); }
+  function placeholder() { if (sayBox) sayBox.firstChild.placeholder = myName() ? 'Say something' : 'Pick a username'; }
+  placeholder();
+  function chatOpen(on, quick) {
+    show(secChat, on, quick); bub.classList.toggle('on', on);
+    try { localStorage.setItem('arcChat', on ? '1' : '0'); } catch (e) {}
+    if (on) log.scrollTop = log.scrollHeight;
+  }
+  function myName() { try { var n = (localStorage.getItem('b1v1Name') || localStorage.getItem('zipName') || '').trim(); return /^[A-Za-z0-9 ._!?-]{1,12}$/.test(n) ? n : ''; } catch (e) { return ''; } }
+  function cid() { try { var id = localStorage.getItem('b1v1Id'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('b1v1Id', id); } return id; } catch (e) { return ''; } }
+  function yoyo() { if (window.ZIP_YOYO) return window.ZIP_YOYO.now(); try { var n = localStorage.getItem('zipYoyo'); return n && YO[n] && have(n) ? n : 'red'; } catch (e) { return 'red'; } }
+
+  var queue = [], myQid = 0, asking = '', lines = [], connected = false;
+  // Join and the lobby button: here on the arcade; anywhere else, at the arcade (a live match plays there)
+  function join(qid) {
+    if (!myName()) { chatOpen(true); say('Type a username in the chat box first, then Join'); if (sayBox) sayBox.firstChild.focus(); return; }
+    if (!arcade()) { location.href = 'zip.html?game=buddha&join=' + qid; return; }
+    send({ t: 'qjoin', qid: qid, name: myName(), yoyo: yoyo() });
+  }
+  function wait() {
+    if (!myName()) { chatOpen(true); say('Type a username in the chat box first'); if (sayBox) sayBox.firstChild.focus(); return; }
+    if (!arcade()) { location.href = 'zip.html?game=buddha&wait=1'; return; }
+    queueUp('buddha', myName(), yoyo());
+  }
+  function joinBtn(qid) { var b = el('button', 'arc-link', 'join'); b.type = 'button'; b.addEventListener('click', function () { join(qid); }); return b; }
+  function drawLobby() {
+    lob.textContent = '';
+    if (!connected) { lob.appendChild(el('p', '', 'Connecting to the lobby…')); return; }
+    var others = queue.filter(function (e) { return e.qid !== myQid; });
+    queue.forEach(function (e) {
+      var p = el('p', e.qid === myQid ? 'me' : ''); p.appendChild(el('b', '', e.qid === myQid ? 'You' : e.name)); p.appendChild(document.createTextNode((e.qid === myQid ? ': waiting for ' : ' · ') + (GAME_NAMES[e.game] || e.game)));
+      if (e.qid === myQid) { var lv = el('button', 'arc-link', 'leave'); lv.type = 'button'; lv.addEventListener('click', function () { unqueue(); }); p.appendChild(lv); }
+      else if (!phone) { if (e.busy) p.appendChild(document.createTextNode(' (asked)')); else p.appendChild(joinBtn(e.qid)); }
+      lob.appendChild(p);
+    });
+    if (asking) lob.appendChild(el('p', '', 'Asking ' + asking + ' to play…'));
+    if (!queue.length && !asking) lob.appendChild(el('p', '', 'Nobody waiting'));
+    if (!myQid && !asking && !phone) {
+      var p2 = el('p'), w = el('button', 'arc-wait', 'Join Buddha 1v1 lobby'); w.type = 'button';
+      w.addEventListener('click', wait); p2.appendChild(w); lob.appendChild(p2);
+    }
+    if (phone) lob.appendChild(el('p', '', 'Play on a computer to join'));
+    // the bubble: lit, with how many are waiting (not counting you)
+    var n = others.filter(function (e) { return !e.busy; }).length;
+    bub.classList.toggle('lit', n > 0); bub.lastChild.textContent = n ? (n > 9 ? '9+' : String(n)) : '';
+    bub.title = n ? n + (n === 1 ? ' player waiting' : ' players waiting') + ' for a 1v1' : 'Lobby and chat';
+  }
+  function drawLine(m) {
+    var p = el('p'); p.setAttribute('data-id', m.id);
+    if (m.kind === 'wait') {
+      p.className = 'w'; p.appendChild(document.createTextNode('* ')); p.appendChild(el('b', '', m.name)); p.appendChild(document.createTextNode(' is waiting for ' + (GAME_NAMES[m.game] || m.game)));
+      var live = queue.some(function (e) { return e.qid === m.qid && !e.busy; }) && m.qid !== myQid;
+      if (live && !phone) p.appendChild(joinBtn(m.qid));
+    } else { p.appendChild(el('b', '', m.name + ':')); p.appendChild(document.createTextNode(' ' + m.text)); }
+    return p;
+  }
+  function drawLog() {
+    var atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+    log.textContent = '';
+    if (!lines.length) log.appendChild(el('p', '', connected ? '* no one has said anything yet' : ''));
+    lines.forEach(function (m) { log.appendChild(drawLine(m)); });
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  }
+
+  /* ---------- the connection ---------- */
+  var ws = null, pingT = 0, retry = 1000, pending = null;
+  // (arrived from another page's Join or lobby button: do it once connected, then tidy the address)
+  (function () {
+    var j = /[?&]join=(\d+)/.exec(location.search), w = /[?&]wait=1/.test(location.search);
+    if (arcade() && (j || w)) { pending = j ? { t: 'qjoin', qid: +j[1] } : { t: 'queue', game: 'buddha' }; try { history.replaceState(null, '', location.pathname + '?game=buddha'); } catch (e) {} }
+  })();
+  function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+  function queueUp(game, name, yy) { send({ t: 'queue', game: game, name: name, yoyo: yy }); }
+  function unqueue() { send({ t: 'unqueue' }); myQid = 0; asking = ''; toArcade({ t: 'unqueued' }); drawLobby(); drawLog(); }
+  function toArcade(m) { if (window.ARCADE && window.ARCADE.onNet) window.ARCADE.onNet(m); }
+  function onMsg(m) {
+    if (m.t === 'hi') {
+      queue = m.queue || []; lines = m.chat || []; drawLobby(); drawLog();
+      if (pending && myName()) { var p = pending; pending = null; p.name = myName(); p.yoyo = yoyo(); send(p); }
+      return;
+    }
+    if (m.t === 'queue') { queue = m.queue || []; if (myQid && !queue.some(function (e) { return e.qid === myQid; })) myQid = 0; drawLobby(); drawLog(); return; }
+    if (m.t === 'chat') { lines.push(m.msg); if (lines.length > 80) lines.shift(); drawLog(); return; }
+    if (m.t === 'chatdel') { lines = lines.filter(function (x) { return x.id !== m.id; }); drawLog(); return; }
+    if (m.t === 'chaterr') { say({ slow: 'One line a second, please', repeat: 'You just said that', rude: 'That line can’t go in the chat', banned: 'You can’t chat right now' }[m.why] || 'That didn’t send'); return; }
+    if (m.t === 'queued') { myQid = m.qid; asking = ''; drawLobby(); drawLog(); }
+    if (m.t === 'offering') { asking = String(m.name || ''); drawLobby(); }
+    if (m.t === 'declined') { asking = ''; say((m.name || 'They') + ' can’t play right now' + (m.requeued ? ': you’re waiting yourself now' : ''), 5000); drawLobby(); }
+    if (m.t === 'qerr') { asking = ''; say(m.why === 'banned' ? 'You can’t play online right now' : m.why === 'busy' ? 'Someone has already asked them' : 'They’re not waiting any more'); drawLobby(); }
+    if (m.t === 'badname') { asking = ''; say('Please pick a different username'); try { localStorage.removeItem('b1v1Name'); } catch (e) {} placeholder(); drawLobby(); }
+    if (m.t === 'offergone') say('They’ve gone');
+    if (m.t === 'match') { myQid = 0; asking = ''; drawLobby(); }
+    toArcade(m);   // (the arcade: offers, the banner, a match and its games)
+  }
+  function connect() {
+    try { ws = new WebSocket(SERVER); } catch (e) { later(); return; }
+    var mine = ws;
+    ws.onopen = function () { connected = true; retry = 1000; send({ t: 'hello', cid: cid() }); clearInterval(pingT); pingT = setInterval(function () { send({ t: 'ping' }); }, 5000); drawLobby(); };
+    ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (ws === mine) onMsg(m); };
+    ws.onclose = function () { if (ws !== mine) return; connected = false; clearInterval(pingT); myQid = 0; asking = ''; toArcade({ t: 'closed' }); drawLobby(); later(); };
+  }
+  function later() { setTimeout(function () { if (!document.hidden) connect(); else document.addEventListener('visibilitychange', function again() { if (!document.hidden) { document.removeEventListener('visibilitychange', again); connect(); } }); }, retry); retry = Math.min(retry * 2, 30000); }
+  window.addEventListener('pagehide', function () { if (ws) { try { ws.send(JSON.stringify({ t: 'leave' })); ws.close(); } catch (e) {} } });
+  S.send = send; S.queueUp = queueUp; S.unqueue = unqueue; S.say = say;
+  S.queueList = function () { return queue.map(function (e) { return { qid: e.qid, name: e.name, game: e.game, busy: e.busy, mine: e.qid === myQid }; }); };
+
+  // the boxes as they were left (no animation on arriving)
+  var keepChat = (function () { try { return localStorage.getItem('arcChat') !== '0'; } catch (e) { return true; } })();
+  var keepColl = (function () { try { return localStorage.getItem('zipCollOpen') !== '0'; } catch (e) { return true; } })();
+  if (secColl && keepColl) collOpen(true, true);
+  chatOpen(keepChat, true);
+  drawLobby(); drawLog();
+  connect();
+  // js/nav.js swapped the page: into the new page's header (the music bar, with the icons in it, moves by itself)
+  S.reattach = function () { place(); iconsIn(); collRefresh(); };
+})();

@@ -2455,6 +2455,7 @@ function collCorners(x, cx, cy, box, col) {
 }
 // the box's picture, at the game's resolution (as many of its pixels to a page pixel as the game has)
 function collRefresh() {
+  if (window.DRQside && window.DRQside.collRefresh) window.DRQside.collRefresh();   // (the side column's collection: picks and unlocks show there)
   if (!coll || !coll.open) return;
   var c = coll.cv, cw = c.clientWidth, ch = c.clientHeight;
   if (!cw || !ch) return;
@@ -2519,16 +2520,21 @@ cv.addEventListener('click', function (e) {
   }
 });
 // the collection starts open, and a refresh keeps it as it was left (open or closed); it's there already, without unrolling
-if (OPEN) (function () {
+// (a page with the site's side column, js/side.js, which loads after this: its collection is the one; ZIP's own isn't made)
+if (OPEN) document.addEventListener('DOMContentLoaded', function () {
+  if (window.DRQside) return;
   var keep; try { keep = localStorage.getItem('zipCollOpen'); } catch (e) {}
   if (keep === '0' || !collBuild()) return;
   coll.el.classList.add('zq'); collOpen(true);
   setTimeout(function () { coll.el.classList.remove('zq'); }, 600);
-})();
+});
 // (the arcade's other games: the yoyo picked, and any yoyo's picture by name)
-window.ZIP_YOYO = { now: function () { return yoyoNow(); }, img: function (n) { return n && n !== 'red' ? yoyoImgOf(n) : yoyoImg; }, ready: ready, onPick: [] };
+window.ZIP_YOYO = { now: function () { return yoyoNow(); }, img: function (n) { return n && n !== 'red' ? yoyoImgOf(n) : yoyoImg; }, ready: ready, onPick: [],
+  // (the side column's collection picks through these: not mid-round on ZIP's own tab)
+  pick: function (n) { unlocked[n] = isUnlocked(n); if (unlocked[n]) pickYoyo(n); },
+  canPick: function () { return (s.mode !== 'play' && !s.trick && !s.combo) || !!(window.ARCADE && window.ARCADE.tab !== 'zip'); } };
 // (the arcade column's title bar opens and folds it, as the button in the game does)
-window.ZIP_COLL = { toggle: function () { var on = !(coll && coll.open); collOpen(on); try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e) {} }, isOpen: function () { return !!(coll && coll.open); } };
+window.ZIP_COLL = { toggle: function () { if (window.DRQside) { window.DRQside.collToggle(); return; } var on = !(coll && coll.open); collOpen(on); try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e) {} }, isOpen: function () { return !!(coll && coll.open); } };
 cv.addEventListener('mouseleave', function () { collHover = false; });
 cv.addEventListener('mousemove', function (e) { collHover = overCollBtn(e); cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) || overPauseBtn(e) || overCollBtn(e) ? 'pointer' : 'default'; });
 var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };

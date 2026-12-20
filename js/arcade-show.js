@@ -1,4 +1,5 @@
-/* The arcade's trick showrooms (zip.html, the RANCID MILK and YUUKI SLACK tabs; the user, 2026-12-20): the character
+/* The arcade's Trick Library (zip.html, its TRICK LIBRARY tab; the user, 2026-12-20): a dropdown in the box's top-left
+   corner picks the trick (Rancid Milk, Yuuki Slack); the character
    in ZIP's trick view, the yoyo picked in the collection, and ↑ throws the trick once (Yuuki Slack: 5 reps). ↑ again
    throws it again straight away; a yoyo picked meanwhile is used from the next throw. No menus.
    The tricks are ZIP's own, baked: js/zip-rancid.js (window.ZIP_RANCID) and js/zip-yuuki.js (window.ZIP_YUUKI); the
@@ -16,7 +17,7 @@
   var TRAPEZE = { x: 484 + SPRITE.w / 2, y: 704 + SPRITE.h / 2 };
   var REST = [[{ x: 240, y: 641 }, { x: TRAPEZE.x, y: TRAPEZE.y + 4 }, { x: 786, y: 598 }], [{ x: TRAPEZE.x + 4, y: TRAPEZE.y - 3 }, { x: 789, y: 584 }]];
   var REPS = 5, HOLD = 0.7;   // Yuuki Slack's reps (the user: 5); how long the end of a throw stays before he's back at rest
-  var NAMES = { rancid: 'RANCID MILK', yuuki: 'YUUKI SLACK' };
+  var NAMES = { rancid: 'RANCID MILK', yuuki: 'YUUKI SLACK' }, LABELS = { rancid: 'Rancid Milk', yuuki: 'Yuuki Slack' }, TAB = 'library';
   function pt(p) { return { x: FEET.x + (PIC.x + p.x * PIC.s - FEET.x) * Z, y: FEET.y + (PIC.y + p.y * PIC.s - FEET.y) * Z }; }
   function ready(i) { return i && i.complete && i.naturalWidth > 0; }
   var pic = new Image(); pic.src = 'assets/zip-character-cutout.png';
@@ -24,8 +25,7 @@
 
   var shows = cvs.map(function (cv) {
     var kind = cv.getAttribute('data-trick');
-    if (kind === 'rancid' && !RK) return null;
-    if (kind === 'yuuki' && !YK) return null;
+    if (window.ARCADE && window.ARCADE.trick && NAMES[window.ARCADE.trick]) kind = window.ARCADE.trick;   // (?game=rancid / yuuki)
     var buf = document.createElement('canvas'); buf.width = Math.round(W / PIX); buf.height = Math.round(H / PIX);
     return { cv: cv, ctx: cv.getContext('2d'), buf: buf, g: buf.getContext('2d'), kind: kind, run: null, yoyo: '' };
   }).filter(Boolean);
@@ -98,16 +98,49 @@
     if (!(e.key === 'ArrowUp' || e.key === 'Up')) return;
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     var tab = window.ARCADE && window.ARCADE.tab;
-    shows.forEach(function (sh) { if (sh.kind === tab) { e.preventDefault(); if (!e.repeat) throwIt(sh); } });
+    if (tab !== TAB) return;
+    shows.forEach(function (sh) { e.preventDefault(); if (!e.repeat && have(sh.kind)) throwIt(sh); });
   });
   var last = 0;
   function frame(ts) {
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; last = ts;
     var tab = window.ARCADE && window.ARCADE.tab;
-    shows.forEach(function (sh) { if (sh.kind === tab) { step(sh, dt); draw(sh); } else if (sh.run) sh.run = null; });
+    shows.forEach(function (sh) { if (tab === TAB) { step(sh, dt); draw(sh); } else if (sh.run) sh.run = null; });
     requestAnimationFrame(frame);
   }
   pic.onload = red.onload = function () { shows.forEach(draw); };
   requestAnimationFrame(frame);
-  window.ARCADE_SHOW = { shows: shows, throwIt: throwIt };
+  function have(k) { return k === 'rancid' ? !!RK : k === 'yuuki' ? !!YK : false; }
+  // the trick dropdown: plain yellow "Rancid Milk ▼" in the box's top-left corner; a click lists the tricks
+  function setTrick(sh, k) {
+    if (!NAMES[k]) return;
+    sh.kind = k; sh.run = null; sh.label.textContent = LABELS[k] + ' ▾'; draw(sh);
+    if (window.ARCADE && window.ARCADE.tab === TAB) try { history.replaceState(null, '', location.pathname + '?game=' + k); } catch (e) {}
+  }
+  var css = document.createElement('style');
+  css.textContent = '.arc-pick{position:absolute;left:10px;top:8px;z-index:5;font:bold 16px Georgia,serif}' +
+    '.arc-pick>button{font:inherit;color:var(--yellow);background:transparent;border:0;padding:2px 4px;cursor:pointer;border-radius:0}' +
+    '.arc-pick>button:hover,.arc-pick>button:focus-visible,.arc-pick.open>button{text-decoration:underline;text-underline-offset:3px;outline:none}' +
+    '.arc-pick ul{display:none;list-style:none;margin:2px 0 0;padding:2px 0;background:var(--blue);border:2px solid var(--red);min-width:100%}' +
+    '.arc-pick.open ul{display:block}' +
+    '.arc-pick li button{display:block;width:100%;text-align:left;font:inherit;color:var(--yellow);background:transparent;border:0;padding:3px 10px;cursor:pointer;white-space:nowrap;border-radius:0}' +
+    '.arc-pick li button:hover,.arc-pick li button:focus-visible{color:var(--blue);background:var(--yellow);outline:none}';
+  document.head.appendChild(css);
+  shows.forEach(function (sh) {
+    var box = sh.cv.parentNode; if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+    var pk = document.createElement('div'); pk.className = 'arc-pick';
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-haspopup', 'listbox'); pk.appendChild(b); sh.label = b;
+    var ul = document.createElement('ul'); ul.setAttribute('role', 'listbox');
+    Object.keys(NAMES).forEach(function (k) {
+      if (!have(k)) return;
+      var li = document.createElement('li'), o = document.createElement('button'); o.type = 'button'; o.textContent = LABELS[k]; o.setAttribute('role', 'option');
+      o.addEventListener('click', function () { setTrick(sh, k); pk.classList.remove('open'); b.blur(); o.blur(); });
+      li.appendChild(o); ul.appendChild(li);
+    });
+    pk.appendChild(ul); box.appendChild(pk);
+    b.addEventListener('click', function (e) { e.stopPropagation(); pk.classList.toggle('open'); });
+    document.addEventListener('click', function (e) { if (!pk.contains(e.target)) pk.classList.remove('open'); });
+    b.textContent = LABELS[sh.kind] + ' ▾';
+  });
+  window.ARCADE_SHOW = { shows: shows, throwIt: throwIt, trick: function () { return shows[0] ? shows[0].kind : 'rancid'; }, setTrick: function (k) { if (shows[0]) setTrick(shows[0], k); } };
 })();
