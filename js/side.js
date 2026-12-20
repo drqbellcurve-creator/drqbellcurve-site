@@ -89,7 +89,7 @@
     '.arc-col.inside{left:auto;right:0}' +
     '.arc-collcv{display:block;width:100%;image-rendering:pixelated}' +
     // the Chat title's own username (a plain yellow link), and yours in the chat
-    '.arc-hchat{display:flex;justify-content:space-between;align-items:baseline}' +
+    '.arc-hchat{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:4px}' +
     '.arc-me{font:12px "Times New Roman",Times,serif;color:var(--yellow);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:0}' +
     '.arc-me:hover,.arc-me:focus-visible{color:#fff;outline:none}' +
     '.arc-log b.mine{cursor:pointer}.arc-log b.mine:hover{text-decoration:underline}' +
