@@ -46,44 +46,47 @@
     '.arc-btn{font:bold 15px Georgia,serif;color:var(--red);background:var(--yellow);border:2px solid var(--yellow);padding:4px 14px;margin:0 6px;cursor:pointer;border-radius:0}' +
     '.arc-btn:hover{color:var(--yellow);background:var(--red);border-color:var(--red)}' +
     '.arc-btn.no{color:#fff;background:transparent;border-color:#fff}.arc-btn.no:hover{color:var(--red);background:#fff}' +
-    // the column: from the header line down, a little way out to the right of the page's column; never lower than
-    // the leaderboard box's bottom (fit(), below)
-    '.arc-col{position:absolute;top:100%;left:calc(100% + 12px);width:160px;z-index:30;display:flex;flex-direction:column;gap:6px;box-sizing:border-box}' +
-    '.arc-col.capped{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--red) transparent}' +
-    '.arc-col.under{position:static;width:auto;margin:0 0 18px}' +
+    // the column: from the header line down, a little way out to the right of the page's column. It never scrolls:
+    // it's as tall as what's open in it, past the page's foot if need be, with some blue below the last box
+    '.arc-col{position:absolute;top:100%;left:calc(100% + 12px);width:160px;z-index:30;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding-bottom:48px}' +
+    '.arc-col.under{position:static;width:auto;margin:0 0 18px;padding-bottom:0}' +
     // (it hangs from the header, whose own b, span and img looks mustn't reach in)
     '.index-head .arc-col b,.index-head .arc-col span{display:inline;font-size:inherit;line-height:inherit;font-family:inherit;color:inherit}' +
-    // a box: a thin red line; inside, red and white (yellow only to pick something out)
-    '.arc-sec{border:1px solid var(--red);background:var(--blue);flex:none}' +
-    // its title bar: a thin plain bar, the title in red low-res letters (a little canvas), a small arrow to fold it
-    '.arc-bar{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;height:17px;background:transparent;border:0;border-bottom:1px solid var(--red);padding:0 5px;cursor:pointer;border-radius:0}' +
+    // a box: the music player's thick red frame; inside, yellow and white only
+    '.arc-sec{border:2px solid var(--red);background:var(--blue);flex:none}' +
+    // its title bar: plain, the title in yellow, a small arrow to fold it
+    '.arc-bar{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;background:transparent;border:0;border-bottom:2px solid var(--red);padding:3px 6px 2px;cursor:pointer;border-radius:0;font:bold 12px Georgia,serif;color:var(--yellow);letter-spacing:.03em;text-align:left}' +
     '.arc-sec.fold .arc-bar{border-bottom:0}' +
-    '.arc-bar canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}' +
-    '.arc-bar i{font-style:normal;font-size:9px;line-height:1;color:#fff}' +
-    '.arc-bar:hover i,.arc-bar:focus-visible i{color:var(--yellow)}.arc-bar:focus-visible{outline:1px dotted #fff;outline-offset:-2px}' +
+    '.arc-bar i{font-style:normal;font-size:9px;line-height:1;color:var(--yellow)}' +
+    '.arc-bar:hover,.arc-bar:focus-visible{color:#fff;outline:none}.arc-bar:hover i,.arc-bar:focus-visible i{color:#fff}' +
     '.arc-sec.fold .arc-body{display:none}' +
     // the music player and the collection, inside it (not hung on their own)
     'html .arc-col .mu-panel{position:relative!important;left:auto!important;right:auto!important;top:auto!important;width:100%;border:0;clip-path:none!important;visibility:visible!important;transition:none!important}' +
     'html .arc-col .mu-panel:not(.open){display:none}' +
     'html .arc-col .zip-coll{position:relative!important;left:auto!important;top:auto!important;width:100%!important;border:0;clip-path:none!important;visibility:visible!important;transition:none!important}' +
     'html .arc-col .zip-coll:not(.open){display:none}' +
-    // lobby & chat: an old IRC window. Small plain type on the blue, names in red, what they say in white
-    '.arc-lobby{padding:3px 5px;border-bottom:1px solid var(--red);font:11px/15px Verdana,Tahoma,sans-serif;color:#fff}' +
-    '.arc-lobby p{margin:0}' +
-    '.index-head .arc-col .arc-lobby b{color:var(--red);font-weight:bold}' +
-    '.arc-lobby p.me{color:var(--yellow)}.index-head .arc-col .arc-lobby p.me b{color:var(--yellow)}' +
-    '.arc-link{font:11px Verdana,Tahoma,sans-serif;color:#fff;background:none;border:0;padding:0;margin-left:4px;cursor:pointer;text-decoration:underline;border-radius:0}' +
+    // lobby & chat, plain like the Guest Book: Times on the blue, names in yellow, what they say in white
+    '.arc-lobby{padding:4px 6px 5px;border-bottom:2px solid var(--red);font:13px/1.3 "Times New Roman",Times,serif;color:#fff}' +
+    '.arc-lobby p{margin:0 0 2px}.arc-lobby p:last-child{margin:0}' +
+    '.index-head .arc-col .arc-lobby b{color:var(--yellow);font-weight:bold}' +
+    '.arc-lobby p.me{color:var(--yellow)}' +
+    '.arc-link{font:13px "Times New Roman",Times,serif;color:#fff;background:none;border:0;padding:0;margin-left:4px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;border-radius:0}' +
     '.arc-link:hover,.arc-link:focus-visible{color:var(--yellow);outline:none}' +
-    '.arc-log{height:105px;overflow-y:auto;padding:2px 5px;font:11px/15px Verdana,Tahoma,sans-serif;color:#fff;scrollbar-width:thin;scrollbar-color:var(--red) transparent}' +
+    // Wait for Buddha 1v1: a real button, yellow (blue letters)
+    '.arc-wait{display:inline-block;white-space:nowrap;margin:3px 0 1px;font:bold 11px Georgia,serif;color:var(--blue);background:var(--yellow);border:2px outset var(--yellow);padding:1px 5px;cursor:pointer;border-radius:0}' +
+    '.arc-wait:hover,.arc-wait:focus-visible{background:#fff;border-color:#fff;outline:none}.arc-wait:active{border-style:inset}' +
+    '.arc-log{height:105px;overflow-y:auto;padding:3px 6px;font:13px/15px "Times New Roman",Times,serif;color:#fff;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}' +
+    '.arc-log::-webkit-scrollbar{width:4px}.arc-log::-webkit-scrollbar-track{background:transparent}.arc-log::-webkit-scrollbar-thumb{background:rgba(255,255,255,.45)}' +
     '.arc-log p{margin:0;overflow-wrap:anywhere}' +
-    '.index-head .arc-col .arc-log b{color:var(--red);font-weight:bold}' +
-    '.arc-log .w{color:var(--yellow)}.index-head .arc-col .arc-log .w b{color:var(--yellow)}' +
-    '.arc-say{display:flex;border-top:1px solid var(--red)}' +
-    '.arc-say input{flex:1;min-width:0;font:11px Verdana,Tahoma,sans-serif;border:0;padding:3px 5px;background:var(--blue);color:#fff;border-radius:0;outline:none}' +
-    '.arc-say input::placeholder{color:rgba(255,255,255,.55)}' +
-    '.arc-say button{font:11px Verdana,Tahoma,sans-serif;color:#fff;background:none;border:0;border-left:1px solid var(--red);padding:0 6px;cursor:pointer;border-radius:0}' +
-    '.arc-say button:hover,.arc-say button:focus-visible{color:var(--yellow);outline:none}' +
-    '.arc-err{font:italic 11px Verdana,Tahoma,sans-serif;color:#fff;padding:1px 5px 3px}' +
+    '.index-head .arc-col .arc-log b{color:var(--yellow);font-weight:bold}' +
+    '.arc-log .w{color:var(--yellow)}' +
+    '.arc-say{display:flex;align-items:flex-end;gap:6px;padding:2px 6px 5px;border-top:2px solid var(--red)}' +
+    '.arc-say input{flex:1;min-width:0;font:13px "Times New Roman",Times,serif;border:0;border-bottom:1px solid #fff;padding:2px 1px 1px;background:transparent;color:#fff;caret-color:#fff;border-radius:0;outline:none}' +
+    '.arc-say input:focus{border-bottom-color:var(--yellow)}' +
+    '.arc-say input::placeholder{color:rgba(255,255,255,.6)}' +
+    '.arc-say button{flex:none;font:13px "Times New Roman",Times,serif;color:#fff;background:none;border:0;padding:2px 0 1px;cursor:pointer;border-radius:0}' +
+    '.arc-say button:hover,.arc-say button:focus-visible{text-decoration:underline;text-underline-offset:3px;color:var(--yellow);outline:none}' +
+    '.arc-err{font:italic 12px "Times New Roman",Times,serif;color:#fff;padding:0 6px 4px}' +
     '.arc-err:empty{display:none}' +
     // the chat bubble, beside the music note above the header line (the same size of box); lit (and counting) while
     // someone's waiting
@@ -120,7 +123,6 @@
     [].forEach.call(tabs.children, function (b) { var on = b.getAttribute('data-g') === g; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     if (window.ZIP_PAUSE) window.ZIP_PAUSE.set('tab', g !== 'zip');
     if (A.onTab) A.onTab(g);
-    fit();
     if (!first) try { history.replaceState(null, '', location.pathname + (g === 'zip' ? '' : '?game=' + g)); } catch (e) {}
     if (document.activeElement && document.activeElement.blur && document.activeElement.classList.contains('arc-tab')) document.activeElement.blur();   // (arrow keys back to the game)
   }
@@ -131,22 +133,13 @@
   /* ---------- the column ---------- */
   var head = document.querySelector('main .index-head');
   var col = document.createElement('div'); col.className = 'arc-col' + (phone ? ' ph' : '');
-  // a title in red, drawn small and blown up without smoothing: the low-res arcade look (title bars only)
-  function pixTitle(text) {
-    var c = document.createElement('canvas'), x = c.getContext('2d'), k = 2, f = 'bold 6px Georgia, serif';
-    x.font = f; var w = Math.ceil(x.measureText(text).width) + 2;
-    c.width = w; c.height = 8; x.font = f; x.fillStyle = RED; x.textBaseline = 'alphabetic'; x.fillText(text, 1, 6.5);
-    c.style.width = w * k + 'px'; c.style.height = 8 * k + 'px';
-    return c;
-  }
   function section(key, title, onBar) {
     var el = document.createElement('div'); el.className = 'arc-sec';
-    var bar = document.createElement('button'); bar.type = 'button'; bar.className = 'arc-bar'; bar.setAttribute('aria-label', title);
-    bar.appendChild(pixTitle(title)); bar.appendChild(document.createElement('i'));
+    var bar = document.createElement('button'); bar.type = 'button'; bar.className = 'arc-bar'; bar.innerHTML = '<span></span><i></i>'; bar.firstChild.textContent = title;
     var body = document.createElement('div'); body.className = 'arc-body';
     el.appendChild(bar); el.appendChild(body); col.appendChild(el);
     bar.addEventListener('click', onBar);
-    return { el: el, bar: bar, body: body, set: function (open) { el.classList.toggle('fold', !open); bar.lastChild.textContent = open ? '▾' : '▸'; bar.setAttribute('aria-expanded', open); fit(); } };
+    return { el: el, bar: bar, body: body, set: function (open) { el.classList.toggle('fold', !open); bar.lastChild.textContent = open ? '▾' : '▸'; bar.setAttribute('aria-expanded', open); } };
   }
   var secMusic = phone ? null : section('music', 'MUSIC', function () { var b = document.querySelector('.mu-btn'); if (b) b.click(); });
   var secChat = section('chat', phone ? 'LOBBY & CHAT' : 'LOBBY & CHAT', function () { chatOpen(!chatIsOpen); });
@@ -161,19 +154,7 @@
     if (fits && col.parentNode !== head) { col.classList.remove('under'); head.appendChild(col); }
     else if (!fits && col.parentNode === head) { col.classList.add('under'); (lbBox || gameBox).parentNode.insertBefore(col, (lbBox || gameBox).nextSibling); }
   }
-  roomy(); window.addEventListener('resize', function () { roomy(); fit(); });
-  // (the user) the column never runs lower than the leaderboard box's bottom, so it never sets the page's bottom:
-  // the chat gives up lines first (7 down to 3), then the column scrolls in itself
-  var LOG_H = 105, LOG_MIN = 45;
-  function fit() {
-    if (!log) return;
-    log.style.height = LOG_H + 'px'; col.style.maxHeight = ''; col.classList.remove('capped');
-    if (phone || !lbBox || col.parentNode !== head) return;
-    var room = lbBox.getBoundingClientRect().bottom - col.getBoundingClientRect().top, over = col.offsetHeight - room;
-    if (over > 0 && chatIsOpen) { var h = Math.max(LOG_MIN, LOG_H - over); over -= LOG_H - h; log.style.height = h + 'px'; log.scrollTop = log.scrollHeight; }
-    if (over > 0) { col.style.maxHeight = Math.max(60, room) + 'px'; col.classList.add('capped'); }
-  }
-  if (window.ResizeObserver) { var ro = new ResizeObserver(function () { fit(); }); [gameBox, lbBox].forEach(function (e) { if (e) ro.observe(e); }); }
+  roomy(); window.addEventListener('resize', roomy);
   // the music player: moved into its section once js/music.js has made it; its bar follows it open and shut
   var musicDone = false, collDone = false;   // (each moved in and watched once)
   function musicIn() {
@@ -204,12 +185,12 @@
 
   /* ---------- the chat bubble (beside the music note) ---------- */
   var bub = document.createElement('button'); bub.type = 'button'; bub.className = 'arc-bub'; bub.title = 'Lobby and chat'; bub.setAttribute('aria-label', 'Lobby and chat');
-  // (a classic filled chat bubble: rounded, a small tail at the bottom left, as plain as the music note)
-  bub.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8a6 6 0 0 1 6 6v2a6 6 0 0 1-6 6h-6l-6 4.5 1.6-5.4A6 6 0 0 1 2 11V9a6 6 0 0 1 6-6z" fill="currentColor"/></svg><span class="n"></span>';
+  // (a classic filled chat bubble: round, a pronounced tail at the bottom left, as plain as the music note)
+  bub.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 2 5.7 2 10.3c0 2.7 1.5 5 3.9 6.6L3.5 22.5l6.3-3.5c.7.1 1.4.2 2.2.2 5.5 0 10-3.8 10-8.4S17.5 2 12 2z" fill="currentColor"/></svg><span class="n"></span>';
   bub.addEventListener('click', function () { chatOpen(!chatIsOpen); });
-  // (the user) the collection's toggle, a tiny filled yoyo on its string, beside the bubble (it opens and folds its box)
+  // (the user) the collection's toggle: the butterfly yoyo seen side on, as on the old button in the game (it opens and folds its box)
   var yoBtn = document.createElement('button'); yoBtn.type = 'button'; yoBtn.className = 'arc-bub arc-yo'; yoBtn.title = 'YQYQ Collection'; yoBtn.setAttribute('aria-label', 'YQYQ Collection');
-  yoBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 0h2v6h-2z" fill="currentColor"/><path fill-rule="evenodd" d="M12 5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zm0 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill="currentColor"/></svg>';
+  yoBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 8.2L21 2.5v19l-7.4-5.7zM10.4 8.2L3 2.5v19l7.4-5.7z" fill="currentColor"/></svg>';
   yoBtn.addEventListener('click', function () { if (window.ZIP_COLL) window.ZIP_COLL.toggle(); });
   function bubbleIn() {
     if (phone || bub.parentNode) return;
@@ -241,7 +222,7 @@
       send({ t: 'say', name: myName(), text: v }); inp.value = '';
     });
   }
-  function placeholder() { if (sayBox) sayBox.firstChild.placeholder = myName() ? 'Say something' : 'Type a username first'; }
+  function placeholder() { if (sayBox) sayBox.firstChild.placeholder = myName() ? 'Say something' : 'Pick a username'; }
   placeholder();
   var chatIsOpen = (function () { try { return localStorage.getItem('arcChat') !== '0'; } catch (e) { return true; } })();
   function chatOpen(on) { chatIsOpen = on; secChat.set(on); bub.classList.toggle('on', on); try { localStorage.setItem('arcChat', on ? '1' : '0'); } catch (e) {} if (on) log.scrollTop = log.scrollHeight; }
@@ -278,7 +259,7 @@
     if (asking) lob.appendChild(el('p', '', 'Asking ' + asking + ' to play…'));
     if (!queue.length && !asking) lob.appendChild(el('p', '', 'Nobody waiting'));
     if (!myQid && !asking && !phone) {
-      var p2 = el('p'), w = el('button', 'arc-link', 'wait for Buddha 1v1'); w.type = 'button'; w.style.marginLeft = '0';
+      var p2 = el('p'), w = el('button', 'arc-wait', 'Wait for Buddha 1v1'); w.type = 'button';
       w.addEventListener('click', function () {
         if (!myName()) { chatOpen(true); err.textContent = 'Type a username in the chat box first'; if (sayBox) sayBox.firstChild.focus(); return; }
         queueUp('buddha', myName(), yoyo());

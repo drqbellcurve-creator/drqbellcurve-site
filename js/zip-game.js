@@ -2340,10 +2340,10 @@ var COLL_BTN = { x: W - 22 - 92, y: H - 58, w: 92, h: 46 }, coll = null;
 // the box's layout, in page pixels: where the places start, each row's height, a place's size (its height follows)
 var COLL_TOP = 24, COLL_ROW = 38, COLL_BOX = 34;   // (no names under them now: the rows sit closer)
 var COLL_FOOT = 24;   // the foot of the box, for what unlocks the yoyo under the pointer
-// (the user) in the arcade's column the box hugs the yoyos: no title or foot inside it (the clue shows as a tooltip)
-function cTop() { return coll && coll.inCol ? 4 : COLL_TOP; }
-function cFoot() { return coll && coll.inCol ? 0 : COLL_FOOT; }
-function collHeight() { return cTop() + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + cFoot() + (coll && coll.inCol ? 0 : 2 + 4); }   // (and its frame)
+// (the user) in the arcade's column: no title inside the box (its title bar says it), so the grid starts near the top;
+// the foot with the yoyo's name or its clue stays, as before
+function cTop() { return coll && coll.inCol ? 6 : COLL_TOP; }
+function collHeight() { return cTop() + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + COLL_FOOT + (coll && coll.inCol ? 0 : 2 + 4); }   // (and its frame)
 // the butterfly yoyo side on: two halves flaring out from a thin axle
 function butterfly(x, y, r, col) {
   g.fillStyle = col; g.beginPath();
@@ -2475,21 +2475,19 @@ function collRefresh() {
       if (ready(img)) { var s2 = (box - 2) / Math.max(img.naturalWidth, img.naturalHeight), w2 = img.naturalWidth * s2, h2 = img.naturalHeight * s2; x.drawImage(img, cx - w2 / 2, cy - h2 / 2, w2, h2); }
       // with the pointer on it: its corners, and its name at the foot
       if (i === coll.hover) { collCorners(x, cx, cy, box); note = yoyoName(n); }
-      else if (coll.inCol && n === yoyoNow()) collCorners(x, cx, cy, box, COL.red);   // (the column: the one you've picked, in red)
     } else {
       // a blur of what's to come, behind the question mark
       var ti = n && teaseImg[n];
       if (ti && ready(ti)) { var s3 = (box - 2) / Math.max(ti.naturalWidth, ti.naturalHeight); x.globalAlpha = 0.85; x.drawImage(ti, cx - ti.naturalWidth * s3 / 2, cy - ti.naturalHeight * s3 / 2, ti.naturalWidth * s3, ti.naturalHeight * s3); x.globalAlpha = 1; }
       // hollow: just the corners, in yellow, and a question mark (a blur's corners only while the pointer's on it)
       var teased = !!(ti && ready(ti)), hov = i === coll.hover;
-      if (!teased || hov) collCorners(x, cx, cy, box, coll.inCol && !hov ? '#ffffff' : null);   // (the column: white, yellow only to highlight)
-      t('?', cx, cy + 7, 18, coll.inCol ? '#ffffff' : null);
+      if (!teased || hov) collCorners(x, cx, cy, box);
+      t('?', cx, cy + 7, 18);
       if (teased && hov && TEASE_HOW[n]) note = TEASE_HOW[n];
     }
   }
   // at the foot: the name of the yoyo under the pointer, or what unlocks the blur under it: one line if it fits, else two, smaller if need be
-  if (coll.inCol) coll.cv.title = note;   // (the column's box: the name or clue as a tooltip)
-  if (note && !coll.inCol) {
+  if (note) {
     var fy = ch - COLL_FOOT, fsz = 10, lines = [note];
     x.font = 'bold ' + fsz + 'px ' + FONT;
     if (x.measureText(note).width > cw - 8) {

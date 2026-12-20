@@ -1,5 +1,5 @@
 /* The arcade's trick showrooms (zip.html, the RANCID MILK and YUUKI SLACK tabs; the user, 2026-12-20): the character
-   in ZIP's trick view, the yoyo picked in the collection, and ↑ throws the trick once (Yuuki Slack: 7 reps). ↑ again
+   in ZIP's trick view, the yoyo picked in the collection, and ↑ throws the trick once (Yuuki Slack: 5 reps). ↑ again
    throws it again straight away; a yoyo picked meanwhile is used from the next throw. No menus.
    The tricks are ZIP's own, baked: js/zip-rancid.js (window.ZIP_RANCID) and js/zip-yuuki.js (window.ZIP_YUUKI); the
    yoyo pictures come from js/zip-game.js (window.ZIP_YOYO). Needs <canvas class="arc-show" data-trick="rancid|yuuki">. */
@@ -11,11 +11,11 @@
   var W = 1045, H = 640, PIX = 2 / 1.2;   // drawn small and blown up, as ZIP is
   var COL = { blue: (window.matchMedia && matchMedia('(color-gamut: p3)').matches ? 'rgb(20, 36, 186)' : 'rgb(0, 10, 168)'), yellow: 'rgb(255, 229, 41)', string: 'rgb(228, 228, 222)' };
   // ZIP's picture and trick view (js/zip-game.js: PIC, SPRITE, FEET, the 1.5 zoom; TRAPEZE and its strings)
-  var PIC = { x: 402, y: 320, s: 4 / 15, w: 896, h: 1200 }, SPRITE = { w: 178, h: 194 }, Z = 1.5;
+  var PIC = { x: 402, y: 320, s: 4 / 15, w: 896, h: 1200 }, SPRITE = { w: 178, h: 194 }, Z = 1.7;   // (a bit closer than ZIP's 1.5)
   var FEET = { x: PIC.x + PIC.w * PIC.s / 2, y: PIC.y + PIC.h * PIC.s };
   var TRAPEZE = { x: 484 + SPRITE.w / 2, y: 704 + SPRITE.h / 2 };
   var REST = [[{ x: 240, y: 641 }, { x: TRAPEZE.x, y: TRAPEZE.y + 4 }, { x: 786, y: 598 }], [{ x: TRAPEZE.x + 4, y: TRAPEZE.y - 3 }, { x: 789, y: 584 }]];
-  var REPS = 7, HOLD = 0.7;   // Yuuki Slack's reps; how long the end of a throw stays before he's back at rest
+  var REPS = 5, HOLD = 0.7;   // Yuuki Slack's reps (the user: 5); how long the end of a throw stays before he's back at rest
   var NAMES = { rancid: 'RANCID MILK', yuuki: 'YUUKI SLACK' };
   function pt(p) { return { x: FEET.x + (PIC.x + p.x * PIC.s - FEET.x) * Z, y: FEET.y + (PIC.y + p.y * PIC.s - FEET.y) * Z }; }
   function ready(i) { return i && i.complete && i.naturalWidth > 0; }
@@ -76,8 +76,8 @@
     // the title and the hint: plain yellow
     g.fillStyle = COL.yellow; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     g.font = 'bold ' + Math.round(48 * k) + 'px Georgia, serif'; g.fillText(NAMES[sh.kind], W / 2 * k, 64 * k);
-    if (!sh.run || Math.floor(Date.now() / 450) % 2) { g.font = 'bold ' + Math.round(30 * k) + 'px Georgia, serif'; g.fillText(sh.run ? 'Press ↑ to throw again' : 'Press ↑ to throw', W / 2 * k, 104 * k); }
-    if (sh.run && sh.kind === 'yuuki' && sh.run.rep) { g.font = 'bold ' + Math.round(24 * k) + 'px Georgia, serif'; g.fillText('Rep ' + sh.run.rep + ' of ' + REPS, W / 2 * k, 138 * k); }
+    // (the user) the hint only while nothing's playing
+    if (!sh.run) { g.font = 'bold ' + Math.round(30 * k) + 'px Georgia, serif'; g.fillText('Press ↑ to throw', W / 2 * k, 104 * k); }
     // him, zoomed in as in ZIP's trick view
     if (ready(pic)) { var tl = pt({ x: 0, y: 0 }); g.drawImage(pic, tl.x * k, tl.y * k, PIC.w * PIC.s * Z * k, PIC.h * PIC.s * Z * k); }
     var sc = scene(sh);

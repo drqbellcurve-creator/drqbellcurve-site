@@ -239,7 +239,8 @@
   // to just him, his strings and the yoyo
   var heroCv = null;
   function hero() {
-    if (heroCv) return heroCv;
+    var hy = yoyoOf(me);   // (the arcade: him with the yoyo you've picked in the collection)
+    if (heroCv && heroCv.yo === hy) return heroCv;
     if (!ready(pic) || !ready(redYoyo)) return null;
     var tt = TK_M15 + 0.001, si = TK.stepAt(tt), st = TK.STEPS[si], u = clamp((tt - TK.starts[si]) / st.dur, 0, 1), Y = TK.posAt(tt);
     var lines = st.str(u, Y).map(function (L) { return L.map(tkPt); }), yo = tkPt(Y);
@@ -253,7 +254,9 @@
     var tl = zoomPt({ x: PIC.x, y: PIC.y }, ZOOM); g.drawImage(pic, tl.x, tl.y, PIC.w * PIC.s * ZOOM, PIC.h * PIC.s * ZOOM);
     g.strokeStyle = COL.string; g.lineWidth = 2 * ZOOM; g.lineJoin = 'round'; g.lineCap = 'round';
     lines.forEach(function (L) { g.beginPath(); L.forEach(function (q, j) { if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.stroke(); });
-    g.drawImage(redYoyo, yo.x - yw / 2, yo.y - yh / 2, yw, yh);
+    if (hy !== redYoyo && hy !== yellowYoyo) { var hk = Math.min(yw / hy.naturalWidth, yh / hy.naturalHeight) * 1.05; yw = hy.naturalWidth * hk; yh = hy.naturalHeight * hk; }
+    g.drawImage(hy, yo.x - yw / 2, yo.y - yh / 2, yw, yh);
+    c.yo = hy;
     return (heroCv = c);
   }
 
@@ -337,7 +340,7 @@
     return { x: x0, y: top, w: x1 - x0, h: H - top };
   })();
   // (the arcade: a thin bar, no title picture: the tab says which game it is)
-  var TOP = window.ARCADE ? 46 : 84, GAP = 6, SC = 0.8, PW = Math.round(CROP.w * SC), PH = Math.round(CROP.h * SC), CW = 2 * PW + GAP, CH = TOP + PH;
+  var TOP = window.ARCADE ? 60 : 84, GAP = 6, SC = 0.8, PW = Math.round(CROP.w * SC), PH = Math.round(CROP.h * SC), CW = 2 * PW + GAP, CH = TOP + PH;
   cv.width = CW; cv.height = CH;
   var ctx = cv.getContext('2d');
   var me = new Board('YOU', true), them = new Board('OPPONENT', false);
@@ -573,21 +576,21 @@
     function t(str, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = align || 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color || COL.yellow; ctx.fillText(str, x, y); }
     var solo = M.solo && M.mode !== 'title' && M.mode !== 'name';
     var bo3 = M.solo === 'practice' ? 'Practice' : M.solo === 'take' && M.chal ? M.chal.name + '’s Best of 3' : 'Your Best of 3';
-    t(solo ? (M.game && M.solo !== 'practice' ? bo3 + '  ·  game ' + M.game + ' of ' + (M.of || 3) : bo3) : M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 27, 15);
+    t(solo ? (M.game && M.solo !== 'practice' ? bo3 + '  ·  game ' + M.game + ' of ' + (M.of || 3) : bo3) : M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 34, 19);
     [[me, 16, 'left', 1], [them, CW - 16, 'right', -1]].forEach(function (s) {
       var b = s[0], x = s[1], al = s[2], dir = s[3];
-      if (solo && b === them && (M.solo === 'practice' || M.solo === 'post')) { t(M.solo === 'practice' ? 'PRACTICE' : 'POSTING', x, 27, 17, COL.yellow, al); return; }
+      if (solo && b === them && (M.solo === 'practice' || M.solo === 'post')) { t(M.solo === 'practice' ? 'PRACTICE' : 'POSTING', x, 32, 22, COL.yellow, al); return; }
       var nm = b === them && !M.online && !solo && M.mode === 'title' ? 'OPPONENT' : b.name;
-      t(nm, x, 24, 17, COL.yellow, al);
-      ctx.font = 'bold 17px ' + FONT; var nx = x + dir * ctx.measureText(nm).width;
+      t(nm, x, 30, 22, COL.yellow, al);
+      ctx.font = 'bold 22px ' + FONT; var nx = x + dir * ctx.measureText(nm).width;
       // their yoyo, tiny, beside the name
       var yi = yoyoOf(b);
-      if (ready(yi)) { var ih = 17, iw = ih * yi.naturalWidth / yi.naturalHeight; ctx.drawImage(yi, dir > 0 ? nx + 6 : nx - 6 - iw, 10, iw, ih); nx += dir * (iw + 6); }
+      if (ready(yi)) { var ih = 24, iw = ih * yi.naturalWidth / yi.naturalHeight; ctx.drawImage(yi, dir > 0 ? nx + 8 : nx - 8 - iw, 10, iw, ih); nx += dir * (iw + 8); }
       if (!(solo && (M.solo === 'post' || M.solo === 'practice')))
-        for (var i = 0; i < (solo ? 2 : 3); i++) { ctx.beginPath(); ctx.arc(nx + dir * (14 + i * 16), 18, 5, 0, Math.PI * 2); ctx.fillStyle = i < b.wins ? COL.red : 'rgba(255,255,255,.25)'; ctx.fill(); }
-      if (M.game) t((solo && b === them ? 'To beat: ' : '') + 'Round ' + b.round + '  ·  ' + fmt(b.pts), x, 40, 12, COL.yellow, al);
+        for (var i = 0; i < (solo ? 2 : 3); i++) { ctx.beginPath(); ctx.arc(nx + dir * (18 + i * 20), 22, 7, 0, Math.PI * 2); ctx.fillStyle = i < b.wins ? COL.red : 'rgba(255,255,255,.25)'; ctx.fill(); }
+      if (M.game) t((solo && b === them ? 'To beat: ' : '') + 'Round ' + b.round + '  ·  ' + fmt(b.pts), x, 52, 14, COL.yellow, al);
     });
-    ctx.fillStyle = COL.red; ctx.fillRect(0, TOP - 2, CW, 2);
+    ctx.fillStyle = COL.red; ctx.fillRect(0, TOP - 3, CW, 3);
     if (!(M.solo && M.mode !== 'title' && M.mode !== 'name')) ctx.fillRect(PW + GAP / 2 - 1.5, TOP, 3, PH);
   }
   function strip() {
@@ -618,21 +621,10 @@
   // the screens over the boards, in ZIP's style (but sharp): bold yellow Georgia, no outline, the "Press" lines blinking (as
   // ZIP's start screen does), red for bad news
   var findBtn = null;   // (the arcade's Find a match button, where it was last drawn)
-  // (the arcade) the title and the wait: a plain button in the middle (red, white letters: Find a match; while you're
-  // in the queue, yellow: Waiting... cancel), how many are waiting under it, and the other ways to play below
-  function arcFind(waiting) {
-    var cx = CW / 2, cy = TOP + PH * 0.42, f = 'bold 20px ' + FONT;
-    function t(str, y, size, color) { ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color || COL.yellow; ctx.fillText(str, cx, y); }
-    var label = waiting ? (M.ask ? 'Asking ' + M.ask + '... cancel' : 'Waiting... cancel') : 'Find a match';
-    ctx.font = f; var bw = Math.max(200, ctx.measureText(label).width + 48), bh = 44;
-    findBtn = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
-    ctx.fillStyle = waiting ? COL.yellow : COL.red; ctx.fillRect(findBtn.x, findBtn.y, bw, bh);
-    ctx.font = f; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = waiting ? COL.red : '#ffffff'; ctx.fillText(label, cx, cy + 1);
-    ctx.textBaseline = 'alphabetic';
+  // (the arcade) the line under its Find a match button: how many are waiting in the lobby (not counting you)
+  function lobbyCount() {
     var q = (arc().queueList() || []).filter(function (e) { return e.game === 'buddha' && !e.mine; }), n = q.length;
-    t(n ? n + (n === 1 ? ' player waiting' : ' players waiting') + ' in the lobby' : 'No one waiting in the lobby right now', cy + bh / 2 + 24, 14, 'rgba(255, 255, 255, .85)');
-    if (waiting) t(M.note2 || 'You can play ZIP meanwhile: you’ll get a banner when someone wants to play', cy + bh / 2 + 46, 14, 'rgba(255, 255, 255, .7)');
-    else t('Press ↓ to leave a Best of 3   ·   → to beat one   ·   ← to practise', cy + bh / 2 + 74, 17, 'rgba(255, 229, 41, .75)');
+    return n ? n + (n === 1 ? ' player waiting' : ' players waiting') + ' in the lobby' : 'No one waiting in the lobby right now';
   }
   function overlay() {
     function t(str, y, size, color) {
@@ -645,15 +637,15 @@
     if (M.mode === 'count') back(100, M.solo ? 46 : 0);
     else if (M.mode === 'between' && M.solo === 'practice' && M.t > 0.3) back(70, 34);
     else if (M.mode === 'between' && M.t > 0.6) back(70);
-    function shade() { ctx.fillStyle = COL.blue.replace('rgb', 'rgba').replace(')', ', .86)'); ctx.fillRect(0, TOP, CW, PH); }
+    // (the arcade's title: a lighter blue over the two ghosts, so the other player's yellow still shows through)
+    function shade() { ctx.fillStyle = COL.blue.replace('rgb', 'rgba').replace(')', arc() && (M.mode === 'title' || (M.mode === 'lobby' && M.viaArc)) ? ', .74)' : ', .86)'); ctx.fillRect(0, TOP, CW, PH); }
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
     findBtn = null;
-    if (M.mode === 'title') {
+    var arcWait = M.mode === 'lobby' && M.viaArc;   // (the arcade: waiting in its queue shows the title, its button saying so)
+    if (M.mode === 'title' || arcWait) {
       shade();
       // the title, the line under it, then him and the menu side by side as one block, centred under them: the menu's
       // lines all start on one left edge
-      if (arc()) arcFind(false);
-      else {
       var tw2 = Math.min(CW * 0.6, 480), th2 = ready(titleImg) ? tw2 * titleImg.naturalHeight / titleImg.naturalWidth : 50, ty = TOP + 16;
       if (ready(titleImg)) ctx.drawImage(titleImg, CW / 2 - tw2 / 2, ty, tw2, th2);
       else t("BUDDHA'S REVENGE 1v1", ty + 44, 44);
@@ -673,7 +665,7 @@
       }
       // the menu's rows: [text, size, colour, gap above]
       var rows = [
-        [arc() ? 'FIND A MATCH' : 'Press ↑ to play someone online', arc() ? 24 : 21, null, 0, arc() ? 'find' : 'up'], [arc() ? 'Click it or press ↑: battle someone live' : 'Battle someone live', 15, dim, arc() ? 24 : 19],
+        [arc() ? (arcWait ? (M.ask ? 'Asking ' + M.ask + '... cancel' : 'Waiting... cancel') : 'Find a match') : 'Press ↑ to play someone online', 21, null, 0, arc() ? 'find' : 'up'], [arc() ? lobbyCount() : 'Battle someone live', 15, dim, arc() ? 30 : 19],
         ['Press ↓ to leave a Best of 3', 21, null, 30], ['Set 3 scores for anyone to beat', 15, dim, 19],
         ['Press → to beat a Best of 3', 21, null, 30], ['', 15, dim, 19, 'badge'],
         ['Press ← to practise', 21, null, 30], ['Play on your own: the score isn’t kept', 15, dim, 19]
@@ -681,7 +673,7 @@
       if (ml) rows.push([ml, 15, 'rgba(255, 229, 41, .85)', 36]);
       var waitName = lobby.name;
       if (arc()) { var q = (arc().queueList() || []).filter(function (e) { return e.game === 'buddha' && !e.mine; }); waitName = q.length ? q[0].name + (q.length > 1 ? ' and ' + (q.length - 1) + ' more' : '') : ''; }
-      if (waitName) rows.push([waitName + ' is waiting', 19, null, ml ? 26 : 36, 'wait']);
+      if (waitName && !arc()) rows.push([waitName + ' is waiting', 19, null, ml ? 26 : 36, 'wait']);
       var bw = 0, bh = 0, r, wd;
       function rowW(r) {
         if (r[4] === 'badge') { ctx.font = 'bold 15px ' + FONT; var w = ctx.measureText(badgeA).width + ctx.measureText(badgeB).width; if (n) { ctx.font = 'bold 13px ' + FONT; w += Math.max(19, ctx.measureText(num).width + 10); } return w; }
@@ -699,11 +691,11 @@
         r = rows[ri]; if (ri) yy += r[3];
         ctx.font = 'bold ' + r[1] + 'px ' + FONT; ctx.fillStyle = r[2] || COL.yellow; ctx.textAlign = 'left';
         if (r[4] === 'up') { if (blink) ctx.fillText(r[0], bx, yy); }
-        else if (r[4] === 'find') {   // (the arcade) a big button: yellow, red letters
-          var fw = Math.max(bw, ctx.measureText(r[0]).width + 40), fh = 40;
-          findBtn = { x: bx - 4, y: yy - 30, w: fw, h: fh };
-          ctx.fillStyle = COL.yellow; ctx.fillRect(findBtn.x, findBtn.y, fw, fh);
-          ctx.fillStyle = COL.red; ctx.textAlign = 'center'; ctx.fillText(r[0], findBtn.x + fw / 2, yy - 2); ctx.textAlign = 'left';
+        else if (r[4] === 'find') {   // (the arcade) a plain button: red, white letters (yellow, red letters while waiting)
+          var fw = ctx.measureText(r[0]).width + 36, fh = 34;
+          findBtn = { x: bx - 2, y: yy - 25, w: fw, h: fh };
+          ctx.fillStyle = arcWait ? COL.yellow : COL.red; ctx.fillRect(findBtn.x, findBtn.y, fw, fh);
+          ctx.fillStyle = arcWait ? COL.red : '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(r[0], findBtn.x + fw / 2, yy - 2); ctx.textAlign = 'left';
         }
         else if (r[4] === 'badge') {
           var wa = ctx.measureText(badgeA).width; ctx.fillText(badgeA, bx, yy);
@@ -722,7 +714,6 @@
         } else ctx.fillText(r[0], bx, yy);
       }
       ctx.textAlign = 'center';
-      }
       // someone has played one of your Best of 3s since you were last here: the result, once, over the title
       var nw = M.mode === 'title' && news();
       if (nw) {
@@ -759,8 +750,7 @@
       shade(); t('Connecting' + dots, mid, 32);
     } else if (M.mode === 'lobby') {
       shade();
-      if (M.viaArc) arcFind(true);
-      else {
+      {
       t('Waiting for an opponent' + dots, mid - 10, 34);
       t('The match starts as soon as someone else comes to play', mid + 24, 19);
       }
