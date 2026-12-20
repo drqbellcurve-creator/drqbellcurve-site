@@ -606,7 +606,7 @@ function trickLook() { var u = COLLECTION.filter(function (n) { return unlocked[
 // as the others (where its game is here). (the user, 2026-12-19) The trick games have their own simple pictures, not
 // yoyos: a Buddha face (kind 'buddha') starts Buddha's Revenge, a glass of milk with the milk sloshing in it (kind
 // 'milk') starts Rancid Milk. (The flying yoyo, kind 'gold', isn't sent out now.)
-function specialKinds() { var k = faceKinds(); if (TK) k.push('buddha'); if (RK) k.push('milk'); return k; }
+function specialKinds() { var k = faceKinds(); if (TK) k.push('gold'); if (RK) k.push('milk'); return k; }   // (the user: back to the yoyo for Buddha's Revenge; the Buddha face, kind 'buddha', isn't sent out)
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 // Jens, Escolar or the Hitman yoyo, coming in from one side and weaving across the top of the sky
 function special(kind) {
@@ -1817,7 +1817,7 @@ function drawFlyingMilk(t) {
   g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(-gw, gh);
   for (var x = -gw / 2 - 4; x <= gw / 2 + 4; x += 3) g.lineTo(x, lvl + Math.tan(sl) * x + Math.sin(x * 0.25 + now * 8) * 2.2);
   g.lineTo(gw, gh); g.closePath(); g.fill(); g.restore();
-  g.strokeStyle = COL.yellow; g.lineWidth = 3; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(255, 255, 255, 0.85)'; g.lineWidth = 2.5; g.lineJoin = 'round';   // (the user: no yellow)
   g.beginPath(); g.moveTo(-gw / 2, -gh / 2); g.lineTo(-gw / 2 + 5, gh / 2); g.lineTo(gw / 2 - 5, gh / 2); g.lineTo(gw / 2, -gh / 2); g.stroke();
   g.restore();
 }
