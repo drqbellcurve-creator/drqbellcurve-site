@@ -579,7 +579,7 @@
     function t(str, x, size, color, align) { ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color || COL.yellow; ctx.fillText(str, x, my + 1); }
     var solo = M.solo && M.mode !== 'title' && M.mode !== 'name';
     var bo3 = M.solo === 'practice' ? 'Practice' : M.solo === 'take' && M.chal ? M.chal.name + '’s Best of 3' : 'Your Best of 3';
-    t(solo ? (M.game && M.solo !== 'practice' ? bo3 + '  ·  game ' + M.game + ' of ' + (M.of || 3) : bo3) : M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 16);
+    t(solo ? (M.game && M.solo !== 'practice' ? bo3 + '  ·  game ' + M.game + ' of ' + (M.of || 3) : bo3) : M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 18);
     [[me, 16, 'left', 1], [them, CW - 16, 'right', -1]].forEach(function (s) {
       var b = s[0], x = s[1], al = s[2], dir = s[3];
       if (solo && b === them && (M.solo === 'practice' || M.solo === 'post')) { t(M.solo === 'practice' ? 'PRACTICE' : 'POSTING', x, 22, COL.yellow, al); return; }
@@ -654,7 +654,7 @@
       if (ready(titleImg)) ctx.drawImage(titleImg, CW / 2 - tw2 / 2, ty, tw2, th2);
       else t("BUDDHA'S REVENGE 1v1", ty + 44, 44);
       var introY = ty + th2 + 22;
-      t('Press each arrow as its ring closes. The higher round wins each game.', introY, 19);
+      t('Press each arrow as the ring closes around it.', introY, 21);
       var dim = 'rgba(255, 229, 41, .62)', n = lobby.chals, num = n > 9 ? '9+' : String(n);
       var badgeA = 'Take on someone’s 3 scores   ·   ', badgeB = n ? (n === 1 ? ' game waiting' : ' games waiting') : 'none waiting right now';
       // what's happening to yours: how many wait, someone playing one now, or the latest result
@@ -979,10 +979,23 @@
     wrap.style.width = on ? 'min(' + CW + 'px, 96vw, calc(94vh * ' + (CW / CH).toFixed(3) + '))' : '';
   }
   // the corner button: four corner marks, bright while full-window play is on
-  var SIZE_BTN = { w: 34, h: 26 };
+  // (the arcade: ZIP's PRESS F button, its corners and its words, in the same bottom-right corner; F does it too)
+  var SIZE_BTN = window.ARCADE ? { w: 74, h: 42 } : { w: 34, h: 26 };
   function sizeBtn() { return { x: CW - SIZE_BTN.w - 8, y: CH - SIZE_BTN.h - 8, w: SIZE_BTN.w, h: SIZE_BTN.h }; }
   function drawSizeBtn() {
     if (!sitePage) return;
+    if (window.ARCADE) {
+      var bb = sizeBtn(), a = bigNow ? 9 : 13;
+      ctx.strokeStyle = COL.yellow; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+      [[bb.x, bb.y, 1, 1], [bb.x + bb.w, bb.y, -1, 1], [bb.x, bb.y + bb.h, 1, -1], [bb.x + bb.w, bb.y + bb.h, -1, -1]].forEach(function (q) {
+        var cx = q[0], cy = q[1], dx = q[2], dy = q[3];
+        if (!bigNow) { ctx.moveTo(cx + dx * a, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy * a); }
+        else { var ix = cx + dx * a, iy = cy + dy * a; ctx.moveTo(cx, iy); ctx.lineTo(ix, iy); ctx.lineTo(ix, cy); }
+      });
+      ctx.stroke();
+      ctx.font = 'bold 13px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = COL.yellow; ctx.fillText('PRESS F', bb.x + bb.w / 2, bb.y + bb.h / 2 + 1); ctx.textBaseline = 'alphabetic';
+      return;
+    }
     var b = sizeBtn(), c = 9;
     ctx.globalAlpha = bigNow ? 1 : 0.55; ctx.strokeStyle = COL.yellow; ctx.lineWidth = 3; ctx.lineCap = 'square';
     ctx.beginPath();
@@ -1057,6 +1070,8 @@
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // (typing in the arcade's chat)
     if (M.mode === 'name') { if (nameKey(e)) e.preventDefault(); return; }
     if (e.key === 'Escape' && bigNow) { setBigPref(false); bigNow = null; return; }
+    // (the arcade: F, as in ZIP, turns the big screen on and off)
+    if (window.ARCADE && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); setBigPref(!bigNow); bigNow = null; return; }
     var k = MAP[e.key] || (e.key === 'Enter' && M.mode === 'chals' ? 'right' : null);   // (enter takes a challenge too)
     if (!k) return;
     e.preventDefault();

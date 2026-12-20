@@ -1,4 +1,4 @@
-/* The arcade's lobby, on every page (desktop): a red count on the menu's ZIP logo while anyone is waiting for a live
+/* The arcade's lobby, on every page (desktop): a red "!" on the menu's ZIP logo while anyone is waiting for a live
    1v1 in the arcade (zip.html). It reads the one shared queue the arcade keeps on the game server (the buddha-1v1
    Worker, GET /status -> queue: [{ qid, name, game, busy }]), when the page opens and every POLL seconds while it's
    open and showing; with js/nav.js swapping pages it carries on, and marks each new page's menu.
@@ -27,7 +27,7 @@
       if (n && !b) { b = document.createElement('span'); b.className = 'arc-n'; a.appendChild(b); }
       if (!n && b) b.remove();
       if (n) {
-        b.textContent = n > 9 ? '9+' : String(n);
+        b.textContent = '!';   // (the user: a "!" means a live player waiting; numbers are only for Best of 3s waiting for you)
         a.title = list.length === 1 ? list[0].name + ' is waiting for ' + (NAMES[list[0].game] || 'a 1v1') : n + ' players are waiting for a 1v1';
       } else a.removeAttribute('title');
     });

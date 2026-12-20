@@ -22,6 +22,24 @@
   // their speeds as ZIP plays them: Buddha's Revenge at its first round's; Green Triangle at Escolar's, the swing in the
   // 1.5 mount at Buddha's first-round pace (eased between the two)
   var B_RATE = 1.1;
+  // (the user) each trick's card, under the game box: who invented it, who animated it, and a line about it. A trick
+  // made in the Trick Laboratory will carry its maker as its animation credit
+  var INFO = {
+    rancid: { by: 'Spencer Berry', credit: 'Tiberius', about: 'A thousand years in the making, most of them spent curdling. Best served at room temperature.' },
+    yuuki: { by: 'Yuuki Spencer', credit: 'Tiberius', about: 'The string goes slack. The yoyo does not panic. Repeat until enlightened.' },
+    green: { by: 'Paul Escolar', credit: 'Tiberius', about: 'Three sides, all of them green. It existed in the aether long before the string did.' },
+    buddha: { by: 'Mick Lunzer', credit: 'Tiberius', about: 'The yoyo leaves, reflects, and returns with no attachments. Except the string.' }
+  };
+  var card = document.querySelector('.arc-lb[data-g="library"] .arc-info');
+  function drawCard(k) {
+    if (!card) return;
+    var i = INFO[k] || {};
+    card.innerHTML = '<h3></h3><p class="by">Invented by <b></b></p><p class="by">Animation credit: <b></b></p><p class="about"></p>';
+    card.querySelector('h3').textContent = LABELS[k] || '';
+    card.querySelectorAll('b')[0].textContent = i.by || 'unknown';
+    card.querySelectorAll('b')[1].textContent = i.credit || 'unknown';
+    card.querySelector('.about').textContent = i.about || '';
+  }
   function pt(p) { return { x: FEET.x + (PIC.x + p.x * PIC.s - FEET.x) * Z, y: FEET.y + (PIC.y + p.y * PIC.s - FEET.y) * Z }; }
   function ready(i) { return i && i.complete && i.naturalWidth > 0; }
   var pic = new Image(); pic.src = 'assets/zip-character-cutout.png';
@@ -112,6 +130,7 @@
       g.drawImage(img, -w / 2 * k, -h / 2 * k, w * k, h * k); g.restore();
     }
     strings(g, sc.front);
+    drawBtn(g, k);
     // blown up, chunky
     sh.ctx.imageSmoothingEnabled = false; sh.ctx.drawImage(sh.buf, 0, 0, sh.cv.width, sh.cv.height);
   }
@@ -126,29 +145,73 @@
   function frame(ts) {
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; last = ts;
     var tab = window.ARCADE && window.ARCADE.tab;
-    shows.forEach(function (sh) { if (tab === TAB) { step(sh, dt); draw(sh); } else if (sh.run) sh.run = null; });
+    shows.forEach(function (sh) { if (tab === TAB) { step(sh, dt); draw(sh); } else { if (sh.run) sh.run = null; if (big) setBig(sh, false); } });
     requestAnimationFrame(frame);
   }
   pic.onload = red.onload = function () { shows.forEach(draw); };
   requestAnimationFrame(frame);
+  var BTN = { w: 74, h: 42 }, big = false, back = null;
+  function btnBox() { return { x: W - BTN.w - 14, y: H - BTN.h - 14, w: BTN.w, h: BTN.h }; }
+  function drawBtn(g, k) {
+    var b = btnBox(), a = big ? 9 : 13, x0 = b.x * k, y0 = b.y * k, w = b.w * k, h = b.h * k; a *= k;
+    g.strokeStyle = COL.yellow; g.lineWidth = 3 * k; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+    [[x0, y0, 1, 1], [x0 + w, y0, -1, 1], [x0, y0 + h, 1, -1], [x0 + w, y0 + h, -1, -1]].forEach(function (q) {
+      var cx = q[0], cy = q[1], dx = q[2], dy = q[3];
+      if (!big) { g.moveTo(cx + dx * a, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + dy * a); }
+      else { var ix = cx + dx * a, iy = cy + dy * a; g.moveTo(cx, iy); g.lineTo(ix, iy); g.lineTo(ix, cy); }
+    });
+    g.stroke();
+    g.font = 'bold ' + Math.round(13 * k) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = COL.yellow;
+    g.fillText('PRESS F', (b.x + b.w / 2) * k, (b.y + b.h / 2 + 1) * k); g.textBaseline = 'alphabetic';
+  }
+  function setBig(sh, on) {
+    var scr = sh.cv.parentNode;
+    if (on === big || !scr) return;
+    big = on;
+    if (scr.parentNode) scr.parentNode.style.minHeight = on ? scr.parentNode.offsetHeight + 'px' : '';   // (nothing below jumps up)
+    if (on) {
+      var w = Math.min(2 * sh.cv.clientWidth, window.innerWidth - 32, (window.innerHeight - 32) * W / H);
+      if (!back) { back = document.createElement('div'); back.className = 'zip-backdrop'; back.addEventListener('click', function () { shows.forEach(function (x) { setBig(x, false); }); }); document.body.appendChild(back); }
+      scr.style.width = Math.round(w) + 'px';
+    } else scr.style.width = '';
+    scr.classList.toggle('zip-big', on);
+    document.documentElement.classList.toggle('zip-big-open', on);
+    draw(sh);
+  }
+  shows.forEach(function (sh) {
+    function over(e) { var r = sh.cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H, b = btnBox(); return x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; }
+    sh.cv.addEventListener('click', function (e) { if (over(e)) setBig(sh, !big); });
+    sh.cv.addEventListener('mousemove', function (e) { sh.cv.style.cursor = over(e) ? 'pointer' : ''; });
+  });
+  window.addEventListener('keydown', function (e) {
+    if (!window.ARCADE || window.ARCADE.tab !== TAB || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
+    if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); shows.forEach(function (x) { setBig(x, !big); }); }
+    else if (e.key === 'Escape' && big) shows.forEach(function (x) { setBig(x, false); });
+  });
+  window.addEventListener('resize', function () { if (big) shows.forEach(function (x) { setBig(x, false); setBig(x, true); }); });
   function have(k) { return k === 'rancid' ? !!RK : k === 'yuuki' ? !!YK : k === 'buddha' || k === 'green' ? !!TK : false; }
   // the trick dropdown: plain yellow "Rancid Milk ▼" in the box's top-left corner; a click lists the tricks
   function setTrick(sh, k) {
     if (!NAMES[k]) return;
-    sh.kind = k; sh.run = null; sh.label.textContent = LABELS[k] + ' ▾'; draw(sh);
+    sh.kind = k; sh.run = null; sh.label.textContent = LABELS[k] + ' ▾'; draw(sh); drawCard(k);
     if (window.ARCADE && window.ARCADE.tab === TAB) try { history.replaceState(null, '', location.pathname + '?game=library&trick=' + k); } catch (e) {}
   }
   var css = document.createElement('style');
-  css.textContent = '.arc-pick{position:absolute;left:8px;top:6px;z-index:5;font:bold 14px Georgia,serif}' +
+  css.textContent = '.arc-picked:not(.zip-big){position:relative}.arc-pick{position:absolute;left:8px;top:6px;z-index:5;font:bold 14px Georgia,serif}' +
     '.arc-pick>button{font:inherit;color:var(--yellow);background:transparent;border:0;padding:2px 4px;cursor:pointer;border-radius:0}' +
     '.arc-pick>button:hover,.arc-pick>button:focus-visible,.arc-pick.open>button{text-decoration:underline;text-underline-offset:3px;outline:none}' +
     '.arc-pick ul{display:none;list-style:none;margin:0;padding:2px 0 0;background:var(--blue)}' +
     '.arc-pick.open ul{display:block}' +
     '.arc-pick li button{display:block;text-align:left;font:normal 13px Georgia,serif;color:rgba(255,229,41,.72);background:transparent;border:0;padding:2px 4px;cursor:pointer;white-space:nowrap;border-radius:0}' +
-    '.arc-pick li button:hover,.arc-pick li button:focus-visible{color:var(--yellow);text-decoration:underline;text-underline-offset:3px;outline:none}';
+    '.arc-pick li button:hover,.arc-pick li button:focus-visible{color:var(--yellow);text-decoration:underline;text-underline-offset:3px;outline:none}' +
+    // the card (in the leaderboard box's place: its thick red frame; yellow and white)
+    '.arc-info{padding:14px 20px 16px;color:#fff;font:16px/1.35 "Times New Roman",Times,serif}' +
+    '.arc-info h3{margin:0 0 6px;font:bold 24px Georgia,serif;color:var(--yellow)}' +
+    '.arc-info p{margin:0 0 3px}.arc-info .by b{color:var(--yellow);font-weight:bold}' +
+    '.arc-info .about{margin-top:8px;font-style:italic}';
   document.head.appendChild(css);
   shows.forEach(function (sh) {
-    var box = sh.cv.parentNode; if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+    var box = sh.cv.parentNode; box.classList.add('arc-picked');   // (relative, by the stylesheet, so full screen can still fix it in place)
     var pk = document.createElement('div'); pk.className = 'arc-pick';
     var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-haspopup', 'listbox'); pk.appendChild(b); sh.label = b;
     var ul = document.createElement('ul'); ul.setAttribute('role', 'listbox');
@@ -162,6 +225,7 @@
     b.addEventListener('click', function (e) { e.stopPropagation(); pk.classList.toggle('open'); });
     document.addEventListener('click', function (e) { if (!pk.contains(e.target)) pk.classList.remove('open'); });
     b.textContent = LABELS[sh.kind] + ' ▾';
+    drawCard(sh.kind);
   });
   window.ARCADE_SHOW = { shows: shows, throwIt: throwIt, trick: function () { return shows[0] ? shows[0].kind : 'rancid'; }, setTrick: function (k) { if (shows[0]) setTrick(shows[0], k); } };
 })();

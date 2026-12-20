@@ -6,8 +6,9 @@
    - The Collection: every yoyo there is to have, drawn as ZIP draws it; a yoyo you've got is picked with a click (it's
      the one used in every game). On the arcade (zip.html) ZIP uses this one (window.DRQside) instead of its own.
    - Lobby & Chat: one connection to the game server (the buddha-1v1 Worker) for who's waiting for a live 1v1 and the
-     chat. On the arcade it also carries a live match (js/arcade.js takes the arcade's messages, ARCADE.onNet);
-     elsewhere Join and the lobby button go to the arcade and do it there (zip.html?game=buddha&join=... / &wait=1).
+     chat. On the arcade it also carries a live match (js/arcade.js takes the arcade's messages, ARCADE.onNet). You can wait
+     from any page and keep browsing (a page change holds your place); an offer shows a banner, and Accept goes to the
+     arcade's Buddha tab (zip.html?game=buddha&accept=...). Joining someone from another page goes to the arcade (&join=...).
    Owner-only for now, like the arcade (CLOSED: keep it in step with js/arcade.js, js/zip-game.js and js/lobby.js);
    everyone else keeps just the music player as before. Phones: only the arcade's read-only lobby and chat.
    Stays running when js/nav.js swaps pages (its KEEP list), and moves into each new page's header (reattach). */
@@ -24,7 +25,8 @@
   var GAME_NAMES = { buddha: 'Buddha 1v1' };
   var YEL = 'rgb(255, 229, 41)', BLUE = (window.matchMedia && matchMedia('(color-gamut: p3)').matches ? 'rgb(20, 36, 186)' : 'rgb(0, 10, 168)');
   var head = document.querySelector('main .index-head');
-  if (!head && !phone) return;
+  function gif() { return !document.querySelector('main .index-head') && document.querySelector('.entrance main .gif'); }
+  if (!head && !gif() && !phone) return;
   var S = window.DRQside = {};
 
   /* ---------- looks ---------- */
@@ -43,7 +45,6 @@
     '.arc-lobpart{border-bottom:2px solid var(--red)}' +
     // the music player and the collection, inside it (not hung on their own)
     'html .arc-col .mu-panel{position:relative!important;left:auto!important;right:auto!important;top:auto!important;width:100%;border:0;clip-path:none!important;visibility:visible!important;transition:none!important}' +
-    'html .arc-col .mu-panel:not(.open){display:none}' +
     'html .arc-col .zip-coll{position:relative!important;left:auto!important;top:auto!important;width:100%!important;border:0;clip-path:none!important;visibility:visible!important;transition:none!important}' +
     'html .arc-col .zip-coll:not(.open){display:none}' +
     // lobby & chat, plain like the Guest Book: Times on the blue, names in yellow, what they say in white
@@ -92,6 +93,13 @@
     '.arc-me{font:12px "Times New Roman",Times,serif;color:var(--yellow);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:0}' +
     '.arc-me:hover,.arc-me:focus-visible{color:#fff;outline:none}' +
     '.arc-log b.mine{cursor:pointer}.arc-log b.mine:hover{text-decoration:underline}' +
+    // the red "!" (a live player waiting), as on the menu's ZIP logo
+    '.arc-bang{display:inline-block;width:13px;height:13px;margin:0 4px 0 0;border-radius:50%;background:var(--red);color:#fff;font:bold 10px/13px Georgia,serif;text-align:center;vertical-align:1px}' +
+    // an offer away from the arcade: a banner at the top of the window
+    '.arc-offer{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2000;background:var(--blue);border:3px solid var(--yellow);box-shadow:0 0 0 4px var(--red);padding:10px 18px 12px;text-align:center;font:15px "Times New Roman",Times,serif;color:#fff}' +
+    '.arc-offer b{display:block;font:bold 20px Georgia,serif;color:var(--yellow);margin:0 0 6px}' +
+    '.arc-offer button{font:bold 14px Georgia,serif;margin:8px 5px 0;padding:3px 12px;cursor:pointer;border-radius:0;color:var(--blue);background:var(--yellow);border:2px outset var(--yellow)}' +
+    '.arc-offer button.no{color:#fff;background:transparent;border:2px solid #fff}' +
     // opening and closing: the box is clipped while it moves (see show())
     '.arc-sec.moving{overflow:hidden}';
   document.head.appendChild(css);
@@ -130,6 +138,15 @@
   function place() {
     if (phone) return;
     head = document.querySelector('main .index-head');
+    var gf = gif();
+    if (!head && gf) {   // (the entrance: beside its GIF, from the GIF's top)
+      var host = gf.parentNode;
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      col.classList.remove('under', 'inside'); col.style.top = gf.offsetTop + 'px';
+      if (col.parentNode !== host) host.appendChild(col);
+      return;
+    }
+    col.style.top = '';
     if (!head) { col.remove(); return; }
     if (getComputedStyle(head).position === 'static') head.style.position = 'relative';
     var lb = document.querySelector('.lbbox'), r = head.getBoundingClientRect(), fits = r.right + 12 + 160 + 8 <= document.documentElement.clientWidth;
@@ -346,8 +363,7 @@
   }
   function wait() {
     if (!myName()) { chatOpen(true); say('Type a username in the chat box first'); if (sayBox) sayBox.firstChild.focus(); return; }
-    if (!arcade()) { location.href = 'zip.html?game=buddha&wait=1'; return; }
-    queueUp('buddha', myName(), yoyo());
+    queueUp('buddha', myName(), yoyo());   // (from any page: keep browsing; when someone wants to play, a banner)
   }
   function joinBtn(qid) { var b = el('button', 'arc-link', 'join'); b.type = 'button'; b.addEventListener('click', function () { join(qid); }); return b; }
   function drawLobby() {
@@ -355,7 +371,7 @@
     if (!connected) { lob.appendChild(el('p', '', 'Connecting to the lobby…')); return; }
     var others = queue.filter(function (e) { return e.qid !== myQid; });
     queue.forEach(function (e) {
-      var p = el('p', e.qid === myQid ? 'me' : ''); p.appendChild(el('b', '', e.qid === myQid ? 'You' : e.name)); p.appendChild(document.createTextNode((e.qid === myQid ? ': waiting for ' : ' · ') + (GAME_NAMES[e.game] || e.game)));
+      var p = el('p', e.qid === myQid ? 'me' : ''); if (e.qid !== myQid && !e.busy) p.appendChild(el('span', 'arc-bang', '!')); p.appendChild(el('b', '', e.qid === myQid ? 'You' : e.name)); p.appendChild(document.createTextNode((e.qid === myQid ? ': waiting for ' : ' · ') + (GAME_NAMES[e.game] || e.game)));
       if (e.qid === myQid) { var lv = el('button', 'arc-link', 'leave'); lv.type = 'button'; lv.addEventListener('click', function () { unqueue(); }); p.appendChild(lv); }
       else if (!phone) { if (e.busy) p.appendChild(document.createTextNode(' (asked)')); else p.appendChild(joinBtn(e.qid)); }
       lob.appendChild(p);
@@ -369,7 +385,7 @@
     if (phone) lob.appendChild(el('p', '', 'Play on a computer to join'));
     // the bubble: lit, with how many are waiting (not counting you)
     var n = others.filter(function (e) { return !e.busy; }).length;
-    bub.classList.toggle('lit', n > 0); bub.lastChild.textContent = n ? (n > 9 ? '9+' : String(n)) : '';
+    bub.classList.toggle('lit', n > 0); bub.lastChild.textContent = n ? '!' : '';
     bub.title = n ? n + (n === 1 ? ' player waiting' : ' players waiting') + ' for a 1v1' : 'Lobby and chat';
   }
   function drawLine(m) {
@@ -394,10 +410,11 @@
   }
 
   /* ---------- the connection ---------- */
-  var ws = null, pingT = 0, retry = 1000, pending = null;
+  var ws = null, pingT = 0, retry = 1000, pending = null, acceptOid = 0;
   // (arrived from another page's Join or lobby button: do it once connected, then tidy the address)
   (function () {
-    var j = /[?&]join=(\d+)/.exec(location.search), w = /[?&]wait=1/.test(location.search);
+    var j = /[?&]join=(\d+)/.exec(location.search), w = /[?&]wait=1/.test(location.search), ac = /[?&]accept=(\d+)/.exec(location.search);
+    if (arcade() && ac) { acceptOid = +ac[1]; try { history.replaceState(null, '', location.pathname + '?game=buddha'); } catch (e) {} }
     if (arcade() && (j || w)) { pending = j ? { t: 'qjoin', qid: +j[1] } : { t: 'queue', game: 'buddha' }; try { history.replaceState(null, '', location.pathname + '?game=buddha'); } catch (e) {} }
   })();
   function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
@@ -420,7 +437,10 @@
     if (m.t === 'qerr') { asking = ''; say(m.why === 'banned' ? 'You can’t play online right now' : m.why === 'busy' ? 'Someone has already asked them' : 'They’re not waiting any more'); drawLobby(); }
     if (m.t === 'badname') { asking = ''; say('Please pick a different username'); try { localStorage.removeItem('b1v1Name'); localStorage.removeItem('zipName'); } catch (e) {} placeholder(); drawLobby(); }
     if (m.t === 'offergone') say('They’ve gone');
-    if (m.t === 'match') { myQid = 0; asking = ''; drawLobby(); }
+    if (m.t === 'match') { myQid = 0; asking = ''; drawLobby(); offerClose(); }
+    if (m.t === 'offer' && acceptOid && m.oid === acceptOid) { acceptOid = 0; send({ t: 'accept', oid: m.oid }); return; }   // (accepted on the page before)
+    if (m.t === 'offer' && !arcade()) { offerShow(m); return; }
+    if (m.t === 'offergone' || m.t === 'declined') offerClose();
     toArcade(m);   // (the arcade: offers, the banner, a match and its games)
   }
   function connect() {
@@ -431,7 +451,25 @@
     ws.onclose = function () { if (ws !== mine) return; connected = false; clearInterval(pingT); myQid = 0; asking = ''; toArcade({ t: 'closed' }); drawLobby(); later(); };
   }
   function later() { setTimeout(function () { if (!document.hidden) connect(); else document.addEventListener('visibilitychange', function again() { if (!document.hidden) { document.removeEventListener('visibilitychange', again); connect(); } }); }, retry); retry = Math.min(retry * 2, 30000); }
-  window.addEventListener('pagehide', function () { if (ws) { try { ws.send(JSON.stringify({ t: 'leave' })); ws.close(); } catch (e) {} } });
+  // leaving the page: waiting, your place is held a moment for the next page (the server's 'move'); else out
+  window.addEventListener('pagehide', function () { if (ws) { try { if (myQid) ws.send(JSON.stringify({ t: 'move' })); ws.send(JSON.stringify({ t: 'leave' })); ws.close(); } catch (e) {} } });
+  // someone wants to play you while you're elsewhere on the site: Accept takes you to the arcade's Buddha tab, where
+  // the match starts (your place and their offer are held while the page changes)
+  var offerEl = null;
+  function offerShow(m) {
+    offerClose();
+    var left = 20, box = el('div', 'arc-offer'), sub = el('div', '', 'Buddha 1v1  ·  answer in ' + left + ' s');
+    box.appendChild(el('b', '', m.name + ' wants to play'));
+    box.appendChild(sub);
+    var yes = el('button', '', 'Accept'), no = el('button', 'no', 'Decline'); yes.type = no.type = 'button';
+    yes.addEventListener('click', function () { send({ t: 'move' }); offerClose(); location.href = 'zip.html?game=buddha&accept=' + m.oid; });
+    no.addEventListener('click', function () { send({ t: 'decline', oid: m.oid }); offerClose(); });
+    box.appendChild(yes); box.appendChild(no);
+    document.body.appendChild(box); offerEl = box;
+    box.tick = setInterval(function () { left--; sub.textContent = 'Buddha 1v1  ·  answer in ' + Math.max(0, left) + ' s'; if (left <= 0) offerClose(); }, 1000);
+    yes.focus();
+  }
+  function offerClose() { if (!offerEl) return; clearInterval(offerEl.tick); offerEl.remove(); offerEl = null; }
   S.send = send; S.queueUp = queueUp; S.unqueue = unqueue; S.say = say;
   S.queueList = function () { return queue.map(function (e) { return { qid: e.qid, name: e.name, game: e.game, busy: e.busy, mine: e.qid === myQid }; }); };
 
