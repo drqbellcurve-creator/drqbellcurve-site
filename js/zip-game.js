@@ -602,13 +602,15 @@ function faceKinds() { var k = ['jens']; if (TK) k.push('escolar'); if (YK && yu
 // (the user) the trick games (Buddha's Revenge, Rancid Milk) come from hitting a yoyo, not a face: it looks like one of
 // the yoyos unlocked so far, at random (the Hitman picture until any are), and which trick game it starts is random
 function trickLook() { var u = COLLECTION.filter(function (n) { return unlocked[n]; }); return u.length ? pick(u) : ''; }
-function trickGame() { return 'buddha'; }   // (the user: Rancid Milk comes from the glass of milk instead)
-// what can come out on Jens's turn: the faces, the trick yoyo, and the glass of milk (each where its game is here)
-function specialKinds() { var k = faceKinds(); if (TK) k.push('gold'); if (RK) k.push('milk'); return k; }
+// what can come out on Jens's turn (the user): Jens, Escolar, Yuuki, Buddha's Revenge and Rancid Milk, each as likely
+// as the others (where its game is here). The two trick games both come as a flying yoyo, so yoyos turn up more often
+// than any one face; the yoyo knows which of the two it starts. (The glass of milk, kind 'milk', isn't sent out now.)
+function specialKinds() { var k = faceKinds(); if (TK) k.push('buddha'); if (RK) k.push('rancid'); return k; }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 // Jens, Escolar or the Hitman yoyo, coming in from one side and weaving across the top of the sky
 function special(kind) {
-  var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
+  var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t, game = '';
+  if (kind === 'buddha' || kind === 'rancid') { game = kind; kind = 'gold'; }   // a trick game: the flying yoyo
   if (kind === 'milk')   // (the user) a glass of milk, floating across with the milk sloshing in it: Rancid Milk
     t = { kind: 'milk', r: GOLD.r, x: side < 0 ? -50 : W + 50, y0: rand(90, 260), vx: -side * rand(240, 310) * (1 + p * 0.3),
       vy: 0, amp: rand(20, 45), fr: rand(2, 3.2), ph: rand(0, 6) };
@@ -618,13 +620,13 @@ function special(kind) {
   else
     t = { kind: kind, r: JENS.r, x: side < 0 ? -50 : W + 50, y0: rand(70, 250), vx: -side * rand(330, 430) * (1 + p * 0.3),
       vy: 0, amp: rand(30, 70), fr: rand(3, 5), ph: rand(0, 6) };
-  t.y = t.y0; t.age = 0; t.frame0 = Math.floor(rand(0, PRIM.frames));
+  t.y = t.y0; t.age = 0; t.frame0 = Math.floor(rand(0, PRIM.frames)); if (game) t.game = game;
   s.targets.push(t);
 }
 function spawn() {
   var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
   var already = anySpecial();
-  // Jens, Escolar, Yuuki and the Hitman yoyo: all as likely as each other (the user), one roll for them all
+  // Jens, Escolar, Yuuki, Buddha's Revenge and Rancid Milk: all as likely as each other (the user), one roll for them all
   if (!already && Math.random() < JENS.chance + GOLD.chance) { special(pick(specialKinds())); return; }
   if (Math.random() < 0.3) {
     // primordial rising from below, beside him rather than through him
@@ -673,7 +675,7 @@ function hit(t) {
   if (t.kind === 'jens') startCombo();
   else if (t.kind === 'escolar') startTrick('escolar');
   else if (t.kind === 'yuuki') startTrick('yuuki');
-  else if (t.kind === 'gold') startTrick(trickGame());
+  else if (t.kind === 'gold') startTrick(t.game || 'buddha');
   else if (t.kind === 'milk') startTrick('rancid');
 }
 
@@ -2428,7 +2430,7 @@ function frame(ts) {
 newState('title');
 if (PRACTICE) { newState('play'); s.practiceWait = true; }
 // for testing (a page that sets window.ZIP_TEST): the game's state
-if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, trickGame: trickGame, unlocked: unlocked };
+if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, specialKinds: specialKinds, unlocked: unlocked };
 boardsBox();
 lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
 setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
