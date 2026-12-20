@@ -113,7 +113,7 @@ var YOYO_KEY = 'zipYoyo';
 function yoyoList() { return ['red'].concat(Object.keys(UNLOCKS).filter(function (n) { return unlocked[n]; })); }
 function anyUnlocked() { return yoyoList().length > 1; }
 var yoyoPick = (function () { try { var v = window.localStorage.getItem(YOYO_KEY); return UNLOCKS[v] ? v : 'red'; } catch (e) { return 'red'; } })();
-function pickYoyo(name) { yoyoPick = name; try { window.localStorage.setItem(YOYO_KEY, name); } catch (e) {} collRefresh(); }
+function pickYoyo(name) { yoyoPick = name; try { window.localStorage.setItem(YOYO_KEY, name); } catch (e) {} collRefresh(); if (window.ZIP_YOYO) window.ZIP_YOYO.onPick.forEach(function (f) { f(name); }); }
 function yoyoNow() { return unlocked[yoyoPick] ? yoyoPick : 'red'; }
 // The public leaderboard (a Cloudflare Worker, see zip-leaderboard/worker.js). Empty = no leaderboard.
 var LB_URL = 'https://zip-leaderboard.tyler-vno.workers.dev/scores';
@@ -2258,18 +2258,18 @@ function overSoundBtn(e) {
 // centred over a dimmed page; the same button (now arrows pointing in), Esc, or a click outside puts it back.
 // (beside the sound button, on the left; F does it too)
 var SIZE_BTN = { x: 84, y: H - 66, w: 92, h: 54 }, big = false, backdrop = null;
-// (the user) the pause button: beside PRESS F, the same yellow and size; two bars while it's going, a play triangle
-// while it's paused (whatever paused it); only while a round's on
-var PAUSE_BTN = { x: 178, y: H - 66, w: 54, h: 54 };
-function pauseBtnOn() { return OPEN && !PRACTICE && s.mode === 'play'; }
+// (the user) the pause button: beside PRESS F, the sound button's size and look (a plain yellow sign, no box); two
+// bars while it's going, a play triangle while it's paused (whatever paused it). Always there; it works in a round
+var PAUSE_BTN = { x: 176, y: H - 50, w: 52, h: 36 };
+function pauseBtnOn() { return OPEN && !PRACTICE; }
 function drawPauseBtn() {
   if (!pauseBtnOn()) return;
   g.save(); btnShrink(PAUSE_BTN);
   var x = PAUSE_BTN.x, y = PAUSE_BTN.y, w = PAUSE_BTN.w, h = PAUSE_BTN.h;
-  g.strokeStyle = g.fillStyle = COL.yellow; g.lineWidth = 4; g.lineJoin = 'round';
-  g.strokeRect(x + 2, y + 2, w - 4, h - 4);
-  if (isPaused()) { g.beginPath(); g.moveTo(x + w * 0.38, y + h * 0.27); g.lineTo(x + w * 0.38, y + h * 0.73); g.lineTo(x + w * 0.72, y + h * 0.5); g.closePath(); g.fill(); }
-  else { g.fillRect(x + w * 0.31, y + h * 0.27, w * 0.13, h * 0.46); g.fillRect(x + w * 0.56, y + h * 0.27, w * 0.13, h * 0.46); }
+  var cy = y + h / 2, bh = 34, bw = 10;
+  g.fillStyle = COL.yellow;
+  if (isPaused()) { g.beginPath(); g.moveTo(x + 12, cy - bh / 2); g.lineTo(x + 12, cy + bh / 2); g.lineTo(x + 12 + bh * 0.85, cy); g.closePath(); g.fill(); }
+  else { g.fillRect(x + 10, cy - bh / 2, bw, bh); g.fillRect(x + 10 + bw + 9, cy - bh / 2, bw, bh); }
   g.restore();
   // paused (not under the arcade's banner, which says its own): the word, in the middle
   if (isPaused() && !pauseWhy.banner) { text('PAUSED', W / 2, 250, 56, 'center'); text('Click the play button to carry on', W / 2, 290, 22, 'center'); }
@@ -2338,7 +2338,10 @@ var COLL_BTN = { x: W - 22 - 92, y: H - 58, w: 92, h: 46 }, coll = null;
 // the box's layout, in page pixels: where the places start, each row's height, a place's size (its height follows)
 var COLL_TOP = 24, COLL_ROW = 38, COLL_BOX = 34;   // (no names under them now: the rows sit closer)
 var COLL_FOOT = 24;   // the foot of the box, for what unlocks the yoyo under the pointer
-function collHeight() { return COLL_TOP + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + COLL_FOOT + 2 + 4; }   // (and its frame)
+// (the user) in the arcade's column the box hugs the yoyos: no title or foot inside it (the clue shows as a tooltip)
+function cTop() { return coll && coll.inCol ? 4 : COLL_TOP; }
+function cFoot() { return coll && coll.inCol ? 0 : COLL_FOOT; }
+function collHeight() { return cTop() + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + cFoot() + (coll && coll.inCol ? 0 : 2 + 4); }   // (and its frame)
 // the butterfly yoyo side on: two halves flaring out from a thin axle
 function butterfly(x, y, r, col) {
   g.fillStyle = col; g.beginPath();
@@ -2395,8 +2398,8 @@ function collBuild() {
   // the pointer over a place: which one (by the box's own layout)
   function hoverAt(e) {
     var r = coll.cv.getBoundingClientRect(), k = coll.cv.clientWidth / (r.width || 1), px = (e.clientX - r.left) * k, py = (e.clientY - r.top) * k;
-    var col = Math.floor(px / (coll.cv.clientWidth / 3)), row = Math.floor((py - COLL_TOP) / COLL_ROW), i = row * 3 + col;
-    return py >= COLL_TOP && row < Math.ceil(COLL_SLOTS / 3) && col >= 0 && col < 3 && i < COLL_SLOTS ? i : -1;
+    var col = Math.floor(px / (coll.cv.clientWidth / 3)), row = Math.floor((py - cTop()) / COLL_ROW), i = row * 3 + col;
+    return py >= cTop() && row < Math.ceil(COLL_SLOTS / 3) && col >= 0 && col < 3 && i < COLL_SLOTS ? i : -1;
   }
   coll.cv.addEventListener('mousemove', function (e) {
     var i = hoverAt(e); if (i !== coll.hover) { coll.hover = i; collRefresh(); }
@@ -2437,11 +2440,12 @@ function collPlace() {
   coll.el.style.height = collHeight() + 'px';
 }
 // a place you can pick from: a yoyo you have, while no game (or trick) is going on
-function collPickable(i) { var n = COLLECTION[i]; return i >= 0 && !!n && haveYoyo(n) && s.mode !== 'play' && !s.trick && !s.combo; }
+// (the arcade: on another tab ZIP is held, so a yoyo can be picked then too: it's the one used in every game)
+function collPickable(i) { var n = COLLECTION[i]; return i >= 0 && !!n && haveYoyo(n) && ((s.mode !== 'play' && !s.trick && !s.combo) || (window.ARCADE && window.ARCADE.tab !== 'zip')); }
 // a place's hollow yellow corners
-function collCorners(x, cx, cy, box) {
+function collCorners(x, cx, cy, box, col) {
   var hb = box / 2 - 2, a = 7;
-  x.strokeStyle = COL.yellow; x.lineWidth = 2; x.lineCap = 'square'; x.beginPath();
+  x.strokeStyle = col || COL.yellow; x.lineWidth = 2; x.lineCap = 'square'; x.beginPath();
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
     var px = cx + d[0] * hb, py = cy + d[1] * hb;
     x.moveTo(px - d[0] * a, py); x.lineTo(px, py); x.lineTo(px, py - d[1] * a);
@@ -2461,7 +2465,7 @@ function collRefresh() {
   x.fillStyle = COL.blue; x.fillRect(0, 0, cw, ch);
   function t(str, tx, ty, size, color) { x.font = 'bold ' + size + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = color || COL.yellow; x.fillText(str, tx, ty); }
   if (!coll.inCol) t('YQYQ COLLECTION', cw / 2, 17, 12);   // (in the arcade's column its title bar says it)
-  var cols = 3, colW = cw / cols, top = COLL_TOP, rowH = COLL_ROW, box = COLL_BOX, note = '';
+  var cols = 3, colW = cw / cols, top = cTop(), rowH = COLL_ROW, box = COLL_BOX, note = '';
   for (var i = 0; i < COLL_SLOTS; i++) {
     var n = COLLECTION[i], cx = colW * (i % cols + 0.5), cy = top + rowH * Math.floor(i / cols) + box / 2 + 2;
     if (n && haveYoyo(n)) {
@@ -2469,19 +2473,21 @@ function collRefresh() {
       if (ready(img)) { var s2 = (box - 2) / Math.max(img.naturalWidth, img.naturalHeight), w2 = img.naturalWidth * s2, h2 = img.naturalHeight * s2; x.drawImage(img, cx - w2 / 2, cy - h2 / 2, w2, h2); }
       // with the pointer on it: its corners, and its name at the foot
       if (i === coll.hover) { collCorners(x, cx, cy, box); note = yoyoName(n); }
+      else if (coll.inCol && n === yoyoNow()) collCorners(x, cx, cy, box, COL.red);   // (the column: the one you've picked, in red)
     } else {
       // a blur of what's to come, behind the question mark
       var ti = n && teaseImg[n];
       if (ti && ready(ti)) { var s3 = (box - 2) / Math.max(ti.naturalWidth, ti.naturalHeight); x.globalAlpha = 0.85; x.drawImage(ti, cx - ti.naturalWidth * s3 / 2, cy - ti.naturalHeight * s3 / 2, ti.naturalWidth * s3, ti.naturalHeight * s3); x.globalAlpha = 1; }
       // hollow: just the corners, in yellow, and a question mark (a blur's corners only while the pointer's on it)
       var teased = !!(ti && ready(ti)), hov = i === coll.hover;
-      if (!teased || hov) collCorners(x, cx, cy, box);
-      t('?', cx, cy + 7, 18);
+      if (!teased || hov) collCorners(x, cx, cy, box, coll.inCol && !hov ? '#ffffff' : null);   // (the column: white, yellow only to highlight)
+      t('?', cx, cy + 7, 18, coll.inCol ? '#ffffff' : null);
       if (teased && hov && TEASE_HOW[n]) note = TEASE_HOW[n];
     }
   }
   // at the foot: the name of the yoyo under the pointer, or what unlocks the blur under it: one line if it fits, else two, smaller if need be
-  if (note) {
+  if (coll.inCol) coll.cv.title = note;   // (the column's box: the name or clue as a tooltip)
+  if (note && !coll.inCol) {
     var fy = ch - COLL_FOOT, fsz = 10, lines = [note];
     x.font = 'bold ' + fsz + 'px ' + FONT;
     if (x.measureText(note).width > cw - 8) {
@@ -2507,7 +2513,7 @@ window.addEventListener('resize', function () { if (big) bigLayout(); });
 cv.addEventListener('click', function (e) {
   if (overSoundBtn(e)) { SFX.toggle(); SFX.wake(); SFX.press(); }
   else if (overSizeBtn(e)) { setBig(!big); SFX.wake(); SFX.press(); }
-  else if (overPauseBtn(e)) { if (isPaused()) { pauseWhy.button = pauseWhy.tab = false; } else setPause('button', true); SFX.wake(); SFX.press(); }
+  else if (overPauseBtn(e) && s.mode === 'play') { if (isPaused()) { pauseWhy.button = pauseWhy.tab = false; } else setPause('button', true); SFX.wake(); SFX.press(); }
   else if (overCollBtn(e)) {   // (silent: the user wanted no sound for it)
     var on = !(coll && coll.open); collOpen(on);
     try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e2) {}
@@ -2520,6 +2526,8 @@ if (OPEN) (function () {
   coll.el.classList.add('zq'); collOpen(true);
   setTimeout(function () { coll.el.classList.remove('zq'); }, 600);
 })();
+// (the arcade's other games: the yoyo picked, and any yoyo's picture by name)
+window.ZIP_YOYO = { now: function () { return yoyoNow(); }, img: function (n) { return n && n !== 'red' ? yoyoImgOf(n) : yoyoImg; }, ready: ready, onPick: [] };
 // (the arcade column's title bar opens and folds it, as the button in the game does)
 window.ZIP_COLL = { toggle: function () { var on = !(coll && coll.open); collOpen(on); try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e) {} }, isOpen: function () { return !!(coll && coll.open); } };
 cv.addEventListener('mouseleave', function () { collHover = false; });

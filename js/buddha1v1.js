@@ -227,6 +227,13 @@
   var pic = loadImg('assets/zip-character-cutout.png'), yellowPic = loadImg('assets/buddha-yellow-cutout.png'), titleImg = loadImg('assets/buddhasrevenge1v1.png'),
     redYoyo = loadImg('assets/zip-yoyo.png'), yellowYoyo = loadImg('assets/zip-yoyo-yellow.png'), hitmanYoyo = loadImg('assets/hitman.png');
   // the player's own yoyo: the Hitman if they've unlocked it in ZIP and chosen it there
+  // a board's yoyo picture: its player's own (a collection yoyo by name), else the Hitman, else red here and yellow there
+  function yoyoOf(b) {
+    var Z = window.ZIP_YOYO, n = b.yoyo;
+    if (Z && n && n !== 'red') { var im = Z.img(n); if (ready(im)) return im; }
+    return b.hitman && ready(hitmanYoyo) ? hitmanYoyo : !b.local && ready(yellowYoyo) ? yellowYoyo : redYoyo;
+  }
+  function myYoyo() { return window.ZIP_YOYO ? window.ZIP_YOYO.now() : mineHitman ? 'hitman' : 'red'; }
   var mineHitman = (function () { try { return localStorage.getItem('zipHitman') === '1' && localStorage.getItem('zipYoyo') === 'hitman'; } catch (e) { return false; } })();
   // the start screen's picture: him (red) holding his yoyo still in the 1.5 mount, drawn once at full resolution and cut
   // to just him, his strings and the yoyo
@@ -295,10 +302,11 @@
     }
     // the yoyo, with its trail
     // the yoyo: the Hitman if that player chose it (in ZIP); otherwise red for this player, yellow for the other
-    var img = b.hitman && ready(hitmanYoyo) ? hitmanYoyo : !b.local && ready(yellowYoyo) ? yellowYoyo : redYoyo;
+    // (the arcade: the yoyo that player picked in the collection, whichever it is: a flex if it's one you haven't got)
+    var img = yoyoOf(b);
     if (ready(img)) {
       var w = SPRITE.w * PIC.s * ZOOM, h = SPRITE.h * PIC.s * ZOOM;
-      if (img === hitmanYoyo) { var kk = Math.min(w / img.naturalWidth, h / img.naturalHeight) * 1.05; w = img.naturalWidth * kk; h = img.naturalHeight * kk; }
+      if (img !== redYoyo && img !== yellowYoyo) { var kk = Math.min(w / img.naturalWidth, h / img.naturalHeight) * 1.05; w = img.naturalWidth * kk; h = img.naturalHeight * kk; }
       for (var i = 0; i < b.trail.length; i++) { g.globalAlpha = 0.08 + 0.3 * (i / b.trail.length); g.drawImage(img, b.trail[i].x - w / 2, b.trail[i].y - h / 2, w, h); }
       g.globalAlpha = 1;
       g.save(); g.translate(b.yo.x, b.yo.y); if (b.phase === 'run') g.rotate(Math.sin(Date.now() / 22) * 0.12); g.drawImage(img, -w / 2, -h / 2, w, h); g.restore();
@@ -328,7 +336,8 @@
     var top = Math.max(0, Math.min(y0 - BR.disc - 8, a.y - 8, HEAD.y - HEAD.size - 6));
     return { x: x0, y: top, w: x1 - x0, h: H - top };
   })();
-  var TOP = 84, GAP = 6, SC = 0.8, PW = Math.round(CROP.w * SC), PH = Math.round(CROP.h * SC), CW = 2 * PW + GAP, CH = TOP + PH;
+  // (the arcade: a thin bar, no title picture: the tab says which game it is)
+  var TOP = window.ARCADE ? 46 : 84, GAP = 6, SC = 0.8, PW = Math.round(CROP.w * SC), PH = Math.round(CROP.h * SC), CW = 2 * PW + GAP, CH = TOP + PH;
   cv.width = CW; cv.height = CH;
   var ctx = cv.getContext('2d');
   var me = new Board('YOU', true), them = new Board('OPPONENT', false);
@@ -368,6 +377,9 @@
   // the name the other player sees: the one saved in ZIP's leaderboard, if any
   var myName = (function () { try { var n = (localStorage.getItem('zipName') || '').trim(); return /^[A-Za-z0-9 ._!?-]{1,12}$/.test(n) ? n : ''; } catch (e) { return ''; } })() || 'PLAYER';
   me.hitman = mineHitman;
+  // (the arcade: the yoyo picked in the collection, changed there whenever no game's on)
+  me.yoyo = myYoyo();
+  if (window.ZIP_YOYO) window.ZIP_YOYO.onPick.push(function (n) { if (!busy()) me.yoyo = n; });
 
   // practice: this player's board alone (as when leaving a Best of 3), one game, and the score isn't sent anywhere
   function practice() { M.online = false; M.solo = 'practice'; M.chal = null; M.target = null; M.sdone = null; M.of = 1; me.name = savedName() || myName; me.wins = 0; them.wins = 0; them.name = 'PRACTICE'; M.game = 0; nextGame(); SFX.start(); }
@@ -400,7 +412,7 @@
       M.online = true; M.mode = 'connecting'; M.t = 0; me.wins = 0; them.wins = 0; M.game = 0; them.name = '...'; them.hitman = false;
       me.name = myName; M.lapRes = null; M.lapper = null; M.ask = '';
       me.reset(1); them.reset(1);
-      arc().queue('buddha', myName, mineHitman ? 'hitman' : 'red');
+      me.yoyo = myYoyo(); arc().queue('buddha', myName, me.yoyo);
       return;
     }
     M.solo = how === 'live' ? null : how; M.chal = null; M.sres = null; M.sdone = null; M.target = null;
@@ -458,6 +470,7 @@
     else if (m.t === 'badname') { leave(); M.online = false; M.mode = 'name'; M.t = 0; M.nameErr = 2; }
     else if (m.t === 'match') {
       them.name = String(m.opp && m.opp.name || 'PLAYER').slice(0, 12); them.hitman = m.opp && m.opp.yoyo === 'hitman';
+      them.yoyo = m.opp && /^[a-z0-9]{1,16}$/.test(m.opp.yoyo || '') ? m.opp.yoyo : 'red'; me.yoyo = myYoyo();
       me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.overNext = false; SFX.start();
     }
     else if (m.t === 'game') { if (m.n === 1) { me.wins = 0; them.wins = 0; } startGame(m.n, m.seed >>> 0); }
@@ -553,7 +566,32 @@
     } else if (M.mode === 'gone' && M.t > 3.5) { M.mode = 'title'; M.t = 0; }
   }
 
+  // the arcade's bar: thin, one row each side (name, a tiny picture of their yoyo, the games won), round and points
+  // small under it, and the game in the middle
+  function stripArc() {
+    ctx.fillStyle = COL.blue; ctx.fillRect(0, 0, CW, TOP);
+    function t(str, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = align || 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color || COL.yellow; ctx.fillText(str, x, y); }
+    var solo = M.solo && M.mode !== 'title' && M.mode !== 'name';
+    var bo3 = M.solo === 'practice' ? 'Practice' : M.solo === 'take' && M.chal ? M.chal.name + '’s Best of 3' : 'Your Best of 3';
+    t(solo ? (M.game && M.solo !== 'practice' ? bo3 + '  ·  game ' + M.game + ' of ' + (M.of || 3) : bo3) : M.game ? 'Game ' + M.game + '  ·  best of 5' : 'Best of 5', CW / 2, 27, 15);
+    [[me, 16, 'left', 1], [them, CW - 16, 'right', -1]].forEach(function (s) {
+      var b = s[0], x = s[1], al = s[2], dir = s[3];
+      if (solo && b === them && (M.solo === 'practice' || M.solo === 'post')) { t(M.solo === 'practice' ? 'PRACTICE' : 'POSTING', x, 27, 17, COL.yellow, al); return; }
+      var nm = b === them && !M.online && !solo && M.mode === 'title' ? 'OPPONENT' : b.name;
+      t(nm, x, 24, 17, COL.yellow, al);
+      ctx.font = 'bold 17px ' + FONT; var nx = x + dir * ctx.measureText(nm).width;
+      // their yoyo, tiny, beside the name
+      var yi = yoyoOf(b);
+      if (ready(yi)) { var ih = 17, iw = ih * yi.naturalWidth / yi.naturalHeight; ctx.drawImage(yi, dir > 0 ? nx + 6 : nx - 6 - iw, 10, iw, ih); nx += dir * (iw + 6); }
+      if (!(solo && (M.solo === 'post' || M.solo === 'practice')))
+        for (var i = 0; i < (solo ? 2 : 3); i++) { ctx.beginPath(); ctx.arc(nx + dir * (14 + i * 16), 18, 5, 0, Math.PI * 2); ctx.fillStyle = i < b.wins ? COL.red : 'rgba(255,255,255,.25)'; ctx.fill(); }
+      if (M.game) t((solo && b === them ? 'To beat: ' : '') + 'Round ' + b.round + '  ·  ' + fmt(b.pts), x, 40, 12, COL.yellow, al);
+    });
+    ctx.fillStyle = COL.red; ctx.fillRect(0, TOP - 2, CW, 2);
+    if (!(M.solo && M.mode !== 'title' && M.mode !== 'name')) ctx.fillRect(PW + GAP / 2 - 1.5, TOP, 3, PH);
+  }
   function strip() {
+    if (window.ARCADE) { stripArc(); return; }
     ctx.fillStyle = COL.blue; ctx.fillRect(0, 0, CW, TOP);
     function t(str, x, y, size, color, align) { ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = align || 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color || COL.yellow; ctx.fillText(str, x, y); }
     // the title picture (its lettering, if it hasn't loaded)
@@ -579,7 +617,23 @@
   }
   // the screens over the boards, in ZIP's style (but sharp): bold yellow Georgia, no outline, the "Press" lines blinking (as
   // ZIP's start screen does), red for bad news
-  var findBtn = null;   // (the arcade's FIND A MATCH button, where it was last drawn)
+  var findBtn = null;   // (the arcade's Find a match button, where it was last drawn)
+  // (the arcade) the title and the wait: a plain button in the middle (red, white letters: Find a match; while you're
+  // in the queue, yellow: Waiting... cancel), how many are waiting under it, and the other ways to play below
+  function arcFind(waiting) {
+    var cx = CW / 2, cy = TOP + PH * 0.42, f = 'bold 20px ' + FONT;
+    function t(str, y, size, color) { ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = color || COL.yellow; ctx.fillText(str, cx, y); }
+    var label = waiting ? (M.ask ? 'Asking ' + M.ask + '... cancel' : 'Waiting... cancel') : 'Find a match';
+    ctx.font = f; var bw = Math.max(200, ctx.measureText(label).width + 48), bh = 44;
+    findBtn = { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+    ctx.fillStyle = waiting ? COL.yellow : COL.red; ctx.fillRect(findBtn.x, findBtn.y, bw, bh);
+    ctx.font = f; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = waiting ? COL.red : '#ffffff'; ctx.fillText(label, cx, cy + 1);
+    ctx.textBaseline = 'alphabetic';
+    var q = (arc().queueList() || []).filter(function (e) { return e.game === 'buddha' && !e.mine; }), n = q.length;
+    t(n ? n + (n === 1 ? ' player waiting' : ' players waiting') + ' in the lobby' : 'No one waiting in the lobby right now', cy + bh / 2 + 24, 14, 'rgba(255, 255, 255, .85)');
+    if (waiting) t(M.note2 || 'You can play ZIP meanwhile: you’ll get a banner when someone wants to play', cy + bh / 2 + 46, 14, 'rgba(255, 255, 255, .7)');
+    else t('Press ↓ to leave a Best of 3   ·   → to beat one   ·   ← to practise', cy + bh / 2 + 74, 17, 'rgba(255, 229, 41, .75)');
+  }
   function overlay() {
     function t(str, y, size, color) {
       ctx.font = 'bold ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -598,6 +652,8 @@
       shade();
       // the title, the line under it, then him and the menu side by side as one block, centred under them: the menu's
       // lines all start on one left edge
+      if (arc()) arcFind(false);
+      else {
       var tw2 = Math.min(CW * 0.6, 480), th2 = ready(titleImg) ? tw2 * titleImg.naturalHeight / titleImg.naturalWidth : 50, ty = TOP + 16;
       if (ready(titleImg)) ctx.drawImage(titleImg, CW / 2 - tw2 / 2, ty, tw2, th2);
       else t("BUDDHA'S REVENGE 1v1", ty + 44, 44);
@@ -666,6 +722,7 @@
         } else ctx.fillText(r[0], bx, yy);
       }
       ctx.textAlign = 'center';
+      }
       // someone has played one of your Best of 3s since you were last here: the result, once, over the title
       var nw = M.mode === 'title' && news();
       if (nw) {
@@ -702,14 +759,13 @@
       shade(); t('Connecting' + dots, mid, 32);
     } else if (M.mode === 'lobby') {
       shade();
-      if (M.ask) { t('Asking ' + M.ask + ' to play' + dots, mid - 10, 34); t('The match starts as soon as they say yes', mid + 24, 19); }
-      else if (M.viaArc) { t('Waiting for an opponent' + dots, mid - 10, 34); t(M.note2 || 'Play ZIP while you wait: you’ll get a banner when someone wants to play', mid + 24, 19); }
+      if (M.viaArc) arcFind(true);
       else {
       t('Waiting for an opponent' + dots, mid - 10, 34);
       t('The match starts as soon as someone else comes to play', mid + 24, 19);
       }
-      if (blink) t('Press ← to stop waiting', mid + 62, 22);
-      t('No one online? Press ↓ to leave a Best of 3 instead', mid + 104, 19, 'rgba(255, 229, 41, .8)');
+      if (!M.viaArc) { if (blink) t('Press ← to stop waiting', mid + 62, 22);
+      t('No one online? Press ↓ to leave a Best of 3 instead', mid + 104, 19, 'rgba(255, 229, 41, .8)'); }
     } else if (M.mode === 'matched') {
       shade(); if (M.viaArc) t('OPPONENT FOUND', mid - 52, 30); t(me.name + '  vs  ' + them.name, mid, 44); t('Game 1 is coming up', mid + 38, 22);
     } else if (M.mode === 'again') {
@@ -950,9 +1006,12 @@
   }
   cv.addEventListener('click', function (e) {
     if (overSizeBtn(e)) { setBigPref(!bigNow); bigNow = null; return; }
-    if (findBtn && M.mode === 'title' && !news()) {   // (the arcade's FIND A MATCH)
+    if (findBtn && (M.mode === 'title' || M.mode === 'lobby') && !news()) {   // (the arcade's Find a match / Waiting... cancel)
       var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * CW / r.width, y = (e.clientY - r.top) * CH / r.height;
-      if (x >= findBtn.x && x <= findBtn.x + findBtn.w && y >= findBtn.y && y <= findBtn.y + findBtn.h) { M.after = { how: 'live' }; M.mode = 'name'; M.t = 0; M.nameBuf = savedName(); M.nameErr = 0; }
+      if (x >= findBtn.x && x <= findBtn.x + findBtn.w && y >= findBtn.y && y <= findBtn.y + findBtn.h) {
+        if (M.mode === 'lobby') gone('');
+        else { M.after = { how: 'live' }; M.mode = 'name'; M.t = 0; M.nameBuf = savedName(); M.nameErr = 0; }
+      }
     }
   });   // (works on every screen, menus included)
   // a click on the see-through blue around the full-window game (anywhere off the game box) turns it off, as Esc does
