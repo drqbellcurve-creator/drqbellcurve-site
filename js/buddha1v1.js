@@ -491,7 +491,7 @@
     }
     else if (m.t === 'lapdone') {
       M.lapRes = m; if (m.boards) scores.data = m.boards;
-      if (m.counted) LB.mine = { name: m.name, score: m.score };   // marked on the leaderboard under the game
+      if (m.mine && m.mine.counted) LB.mine = { name: m.mine.name, score: m.mine.score };   // (your best game) marked on the leaderboard under the game
       if (M.lapper === them && them.phase === 'run') them.queue.push({ tt: them.tt, snag: true, why: '' });
       M.lapper = null;
       M.mode = 'between'; M.t = 2.6 - 1.2;   // a moment to see the snag, then the match's end
@@ -737,7 +737,7 @@
       // what's coming, under the slots
       var how = M.after && M.after.how, tn = how === 'take' && chalName(M.after.id);
       t(how === 'post' ? 'Play 3 games: your 3 scores wait for anyone to beat' : how === 'take' ? 'Play their 3 games with the same discs: beat more of their scores to win'
-        : 'Win the match and your victory lap round counts toward the leaderboard', mid + 102, 16, 'rgba(255, 229, 41, .8)');
+        : 'Your best round of the match goes on the leaderboard', mid + 102, 16, 'rgba(255, 229, 41, .8)');
       var cw = 28, x0 = CW / 2 - NAME_MAX * cw / 2, ny = mid + 22, on = Math.floor(Date.now() / 300) % 2, nm = M.nameBuf || '';
       for (var i = 0; i < NAME_MAX; i++) {
         var sx = x0 + i * cw + cw / 2, cur = i === Math.min(nm.length, NAME_MAX - 1);
@@ -777,9 +777,8 @@
     } else if (M.mode === 'lap') {
       // over the winner's board: VICTORY LAP (flashing), and that it counts
       var lx = (M.lapper === me ? 0 : PW + GAP) + PW / 2, ly = TOP + 34;
-      var lt = M.lapper === me ? 'VICTORY LAP!' : them.name + '’S VICTORY LAP';
+      var lt = M.lapper === me ? 'Victory lap: set a high score' : them.name + '’s victory lap';
       ctx.font = 'bold 26px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = blink ? COL.yellow : COL.red; ctx.fillText(lt, lx, ly);
-      ctx.font = 'bold 15px ' + FONT; ctx.fillStyle = COL.yellow; ctx.fillText('Every point counts for the leaderboard', lx, ly + 22);
     } else if (M.mode === 'over' && M.solo && M.sdone) {
       // a challenge's end: posted (your three scores), or taken (who won, and the winner's best game, which counts)
       shade();
@@ -825,12 +824,12 @@
       var top0 = TOP + 50;
       t(M.winner === me ? 'YOU WIN THE MATCH!' : them.name + ' WINS THE MATCH', top0, 40, M.winner === me ? COL.yellow : COL.red);
       t(me.wins + ' – ' + them.wins, top0 + 40, 30);
-      var lr = M.lapRes;
-      if (lr) {
-        var who = lr.who === 'you' ? 'Your' : lr.name + '’s';
-        t(who + ' victory lap: ' + fmt(lr.score) + ' points  ·  round ' + lr.round, top0 + 82, 22);
-        t(lr.counted ? (lr.rank <= 10 ? '#' + lr.rank + ' on the leaderboard!' : 'On the leaderboard at #' + lr.rank) : 'It didn’t count for the leaderboard', top0 + 110, 18, lr.counted ? null : COL.red);
-        drawBoardList(scores.data && scores.data.all, CW / 2, top0 + 146, 5, lr.counted ? lr.name : '', lr.score);
+      // (the user, 2026-12-20) your best game of the match is your score (the winner's last game with its victory lap)
+      var lr = M.lapRes, mn = lr && lr.mine;
+      if (mn) {
+        t(mn.score ? 'Your best: ' + fmt(mn.score) + ' points  ·  game ' + mn.game + ', round ' + mn.round : 'No score this match', top0 + 82, 22);
+        t(mn.counted ? (mn.rank <= 10 ? '#' + mn.rank + ' on the leaderboard!' : 'On the leaderboard at #' + mn.rank) : 'It didn’t count for the leaderboard', top0 + 110, 18, mn.counted ? null : COL.red);
+        drawBoardList(scores.data && scores.data.all, CW / 2, top0 + 146, 5, mn.counted ? mn.name : '', mn.score);
       }
       if (M.t > 1 && blink) t('Press ↑ for a rematch   ·   ← to leave', TOP + PH - 22, 22);
     }
@@ -898,7 +897,7 @@
     })(LW - 70 - 410, 410);
     if (!d) t(scores.err ? 'Leaderboard offline' : 'Loading…', LW / 2, 400, 18, 'center');
     // where the scores come from
-    t('Scores come from the victory lap: whoever wins a match plays on for their final round', LW / 2, LH - 28, 19, 'center');
+    t('Scores come from your best round.', LW / 2, LH - 28, 19, 'center');
     var W2 = Math.round(cw * dpr), H2 = Math.round(cw * LH / LW * dpr);
     if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
     var o = c.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(bf, 0, 0, bw, bh, 0, 0, W2, H2);

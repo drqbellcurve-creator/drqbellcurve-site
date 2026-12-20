@@ -17,7 +17,7 @@
       '<h3>ALL-TIME TOP 10 LEADERBOARD</h3><ol class="zipm-list" data-board="all"></ol>' +
       '<h3>RECENT MATCHES</h3><ol class="zipm-list b1m-matches" data-board="recent"></ol>' +
       '<p class="zipm-note"></p>' +
-      '<p class="b1m-lap">Scores come from the victory lap: whoever wins a match plays on for their final round</p>' +
+      '<p class="b1m-lap">Scores come from your best round.</p>' +
       '</div>' +
       '<img class="zipm-char" src="assets/buddha-yellow-cutout.png" alt="">' +
       '<canvas class="zipm-txt" aria-hidden="true"></canvas>' +

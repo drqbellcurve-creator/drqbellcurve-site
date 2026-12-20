@@ -1,9 +1,9 @@
 /* The arcade (zip.html): every live game in one page (the user's plan, 2026-12-20).
    - Tabs on the game box's top edge: ZIP, BUDDHA 1v1, RANCID MILK (coming soon). A tab swaps the game and the
-     leaderboard box under it, without a reload; zip.html?game=buddha (or zip, rancid) opens one.
-   - A column on the right, hanging from the header line: MUSIC (the site's player, opened by its note), LOBBY & CHAT
-     (one panel, opened by the chat bubble next to the note) and YQYQ COLLECTION (ZIP's, on the ZIP tab). Each folds
-     to its title bar.
+     leaderboard box under it, without a reload; zip.html?game=buddha (or zip, rancid, yuuki) opens one.
+   - A column on the right, hanging from the header line: the music player, LOBBY & CHAT (one box: Lobby above a red
+     line, Chat below) and the YQYQ COLLECTION. No title bars or toggles of their own: the three icons in the header
+     (the yoyo, the chat bubble, the music note) open and close them. It grows as tall as it needs, never scrolling.
    - One connection to the game server (the buddha-1v1 Worker) for the shared lobby queue, the chat and a live 1v1
      match (js/buddha1v1.js sends and gets its match through window.ARCADE). Waiting players get a banner over the game
      box when someone wants to play (it pauses ZIP); on the Buddha tab the match just starts.
@@ -53,20 +53,17 @@
     // (it hangs from the header, whose own b, span and img looks mustn't reach in)
     '.index-head .arc-col b,.index-head .arc-col span{display:inline;font-size:inherit;line-height:inherit;font-family:inherit;color:inherit}' +
     // a box: the music player's thick red frame; inside, yellow and white only
-    '.arc-sec{border:2px solid var(--red);background:var(--blue);flex:none}' +
-    // its title bar: plain, the title in yellow, a small arrow to fold it
-    '.arc-bar{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;background:transparent;border:0;border-bottom:2px solid var(--red);padding:3px 6px 2px;cursor:pointer;border-radius:0;font:bold 12px Georgia,serif;color:var(--yellow);letter-spacing:.03em;text-align:left}' +
-    '.arc-sec.fold .arc-bar{border-bottom:0}' +
-    '.arc-bar i{font-style:normal;font-size:9px;line-height:1;color:var(--yellow)}' +
-    '.arc-bar:hover,.arc-bar:focus-visible{color:#fff;outline:none}.arc-bar:hover i,.arc-bar:focus-visible i{color:#fff}' +
-    '.arc-sec.fold .arc-body{display:none}' +
+    '.arc-sec{border:2px solid var(--red);background:var(--blue);flex:none}.arc-sec[hidden]{display:none}' +
+    // the lobby & chat box's two titles: yellow, plain; the one red line inside it is under the lobby part
+    '.arc-h{font:bold 13px Georgia,serif;color:var(--yellow);padding:4px 6px 1px;letter-spacing:.02em}' +
+    '.arc-lobpart{border-bottom:2px solid var(--red)}' +
     // the music player and the collection, inside it (not hung on their own)
     'html .arc-col .mu-panel{position:relative!important;left:auto!important;right:auto!important;top:auto!important;width:100%;border:0;clip-path:none!important;visibility:visible!important;transition:none!important}' +
     'html .arc-col .mu-panel:not(.open){display:none}' +
     'html .arc-col .zip-coll{position:relative!important;left:auto!important;top:auto!important;width:100%!important;border:0;clip-path:none!important;visibility:visible!important;transition:none!important}' +
     'html .arc-col .zip-coll:not(.open){display:none}' +
     // lobby & chat, plain like the Guest Book: Times on the blue, names in yellow, what they say in white
-    '.arc-lobby{padding:4px 6px 5px;border-bottom:2px solid var(--red);font:13px/1.3 "Times New Roman",Times,serif;color:#fff}' +
+    '.arc-lobby{padding:1px 6px 5px;font:13px/1.3 "Times New Roman",Times,serif;color:#fff}' +
     '.arc-lobby p{margin:0 0 2px}.arc-lobby p:last-child{margin:0}' +
     '.index-head .arc-col .arc-lobby b{color:var(--yellow);font-weight:bold}' +
     '.arc-lobby p.me{color:var(--yellow)}' +
@@ -75,12 +72,14 @@
     // Wait for Buddha 1v1: a real button, yellow (blue letters)
     '.arc-wait{display:inline-block;white-space:nowrap;margin:3px 0 1px;font:bold 11px Georgia,serif;color:var(--blue);background:var(--yellow);border:2px outset var(--yellow);padding:1px 5px;cursor:pointer;border-radius:0}' +
     '.arc-wait:hover,.arc-wait:focus-visible{background:#fff;border-color:#fff;outline:none}.arc-wait:active{border-style:inset}' +
-    '.arc-log{height:105px;overflow-y:auto;padding:3px 6px;font:13px/15px "Times New Roman",Times,serif;color:#fff;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}' +
-    '.arc-log::-webkit-scrollbar{width:4px}.arc-log::-webkit-scrollbar-track{background:transparent}.arc-log::-webkit-scrollbar-thumb{background:rgba(255,255,255,.45)}' +
+    '.arc-log{height:105px;overflow-y:auto;padding:1px 6px 3px;font:13px/15px "Times New Roman",Times,serif;color:#fff}' +
+    // (Chrome, Edge, Safari: drawn bars, no arrows; Firefox: its thin bar in the same colours)
+    '@supports not selector(::-webkit-scrollbar){.arc-log{scrollbar-width:thin;scrollbar-color:var(--yellow) rgba(255,229,41,.22)}}' +
+    '.arc-log::-webkit-scrollbar{width:4px}.arc-log::-webkit-scrollbar-button{display:none;height:0}.arc-log::-webkit-scrollbar-track{background:rgba(255,229,41,.22)}.arc-log::-webkit-scrollbar-thumb{background:var(--yellow)}' +
     '.arc-log p{margin:0;overflow-wrap:anywhere}' +
     '.index-head .arc-col .arc-log b{color:var(--yellow);font-weight:bold}' +
     '.arc-log .w{color:var(--yellow)}' +
-    '.arc-say{display:flex;align-items:flex-end;gap:6px;padding:2px 6px 5px;border-top:2px solid var(--red)}' +
+    '.arc-say{display:flex;align-items:flex-end;gap:6px;padding:2px 6px 5px}' +
     '.arc-say input{flex:1;min-width:0;font:13px "Times New Roman",Times,serif;border:0;border-bottom:1px solid #fff;padding:2px 1px 1px;background:transparent;color:#fff;caret-color:#fff;border-radius:0;outline:none}' +
     '.arc-say input:focus{border-bottom-color:var(--yellow)}' +
     '.arc-say input::placeholder{color:rgba(255,255,255,.6)}' +
@@ -133,17 +132,17 @@
   /* ---------- the column ---------- */
   var head = document.querySelector('main .index-head');
   var col = document.createElement('div'); col.className = 'arc-col' + (phone ? ' ph' : '');
-  function section(key, title, onBar) {
-    var el = document.createElement('div'); el.className = 'arc-sec';
-    var bar = document.createElement('button'); bar.type = 'button'; bar.className = 'arc-bar'; bar.innerHTML = '<span></span><i></i>'; bar.firstChild.textContent = title;
+  // (the user) a box: no title bar, no toggle of its own; it's there while it's open, and the three icons in the
+  // header (the yoyo, the chat bubble, the music note) open and close them
+  function section(key) {
+    var el = document.createElement('div'); el.className = 'arc-sec arc-' + key;
     var body = document.createElement('div'); body.className = 'arc-body';
-    el.appendChild(bar); el.appendChild(body); col.appendChild(el);
-    bar.addEventListener('click', onBar);
-    return { el: el, bar: bar, body: body, set: function (open) { el.classList.toggle('fold', !open); bar.lastChild.textContent = open ? '▾' : '▸'; bar.setAttribute('aria-expanded', open); } };
+    el.appendChild(body); col.appendChild(el);
+    return { el: el, body: body, set: function (open) { el.hidden = !open; } };
   }
-  var secMusic = phone ? null : section('music', 'MUSIC', function () { var b = document.querySelector('.mu-btn'); if (b) b.click(); });
-  var secChat = section('chat', phone ? 'LOBBY & CHAT' : 'LOBBY & CHAT', function () { chatOpen(!chatIsOpen); });
-  var secColl = phone ? null : section('coll', 'YQYQ COLLECTION', function () { if (window.ZIP_COLL) window.ZIP_COLL.toggle(); });
+  var secMusic = phone ? null : section('music');
+  var secChat = section('chat');
+  var secColl = phone ? null : section('coll');
   if (secColl) { var slot = document.createElement('div'); slot.id = 'arc-coll'; secColl.body.appendChild(slot); }
   if (phone) (lbBox || gameBox).parentNode.insertBefore(col, (lbBox || gameBox).nextSibling);
   else if (head) { if (getComputedStyle(head).position === 'static') head.style.position = 'relative'; head.appendChild(col); }
@@ -204,7 +203,11 @@
   var lob = document.createElement('div'); lob.className = 'arc-lobby';
   var log = document.createElement('div'); log.className = 'arc-log'; log.setAttribute('aria-live', 'polite');
   var err = document.createElement('div'); err.className = 'arc-err';
-  secChat.body.appendChild(lob); secChat.body.appendChild(log); secChat.body.appendChild(err);
+  var hLob = document.createElement('div'); hLob.className = 'arc-h'; hLob.textContent = 'Lobby';
+  var hChat = document.createElement('div'); hChat.className = 'arc-h'; hChat.textContent = 'Chat';
+  var lobPart = document.createElement('div'); lobPart.className = 'arc-part arc-lobpart';
+  lobPart.appendChild(hLob); lobPart.appendChild(lob);
+  secChat.body.appendChild(lobPart); secChat.body.appendChild(hChat); secChat.body.appendChild(log); secChat.body.appendChild(err);
   var sayBox = null;
   if (!phone) {
     sayBox = document.createElement('form'); sayBox.className = 'arc-say';

@@ -2340,9 +2340,8 @@ var COLL_BTN = { x: W - 22 - 92, y: H - 58, w: 92, h: 46 }, coll = null;
 // the box's layout, in page pixels: where the places start, each row's height, a place's size (its height follows)
 var COLL_TOP = 24, COLL_ROW = 38, COLL_BOX = 34;   // (no names under them now: the rows sit closer)
 var COLL_FOOT = 24;   // the foot of the box, for what unlocks the yoyo under the pointer
-// (the user) in the arcade's column: no title inside the box (its title bar says it), so the grid starts near the top;
-// the foot with the yoyo's name or its clue stays, as before
-function cTop() { return coll && coll.inCol ? 6 : COLL_TOP; }
+// (the user) in the arcade's column it looks as it used to: its yellow title over the yoyos, their names and clues at the foot
+function cTop() { return COLL_TOP; }
 function collHeight() { return cTop() + COLL_ROW * Math.ceil(COLL_SLOTS / 3) + COLL_FOOT + (coll && coll.inCol ? 0 : 2 + 4); }   // (and its frame)
 // the butterfly yoyo side on: two halves flaring out from a thin axle
 function butterfly(x, y, r, col) {
@@ -2466,7 +2465,7 @@ function collRefresh() {
   x.setTransform(gk, 0, 0, gk, 0, 0); x.imageSmoothingEnabled = true;
   x.fillStyle = COL.blue; x.fillRect(0, 0, cw, ch);
   function t(str, tx, ty, size, color) { x.font = 'bold ' + size + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = color || COL.yellow; x.fillText(str, tx, ty); }
-  if (!coll.inCol) t('YQYQ COLLECTION', cw / 2, 17, 12);   // (in the arcade's column its title bar says it)
+  t('YQYQ COLLECTION', cw / 2, 17, 12);
   var cols = 3, colW = cw / cols, top = cTop(), rowH = COLL_ROW, box = COLL_BOX, note = '';
   for (var i = 0; i < COLL_SLOTS; i++) {
     var n = COLLECTION[i], cx = colW * (i % cols + 0.5), cy = top + rowH * Math.floor(i / cols) + box / 2 + 2;
