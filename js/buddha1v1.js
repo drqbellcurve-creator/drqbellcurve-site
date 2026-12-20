@@ -752,7 +752,7 @@
         var ch = nm.charAt(i);
         if (ch && ch !== ' ') { ctx.font = 'bold 28px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = COL.yellow; ctx.fillText(ch, sx, ny); }
       }
-      t(M.nameErr === 2 ? 'Please pick a different username' : M.nameErr ? 'Type a name first' : (M.after && M.after.how === 'post' ? 'Enter to start your Best of 3' : M.after && M.after.how === 'take' ? 'Enter to beat ' + (tn ? tn + '’s' : 'their') + ' Best of 3' : 'Enter to join the lobby') + '   ·   ← to go back', ny + 42, 18, M.nameErr ? COL.red : null);
+      t(M.nameErr === 2 ? 'Please pick a different username' : M.nameErr ? 'Type a name first' : (M.after && M.after.how === 'post' ? 'Press Enter or ↑ to start your Best of 3' : M.after && M.after.how === 'take' ? 'Press Enter or ↑ to beat ' + (tn ? tn + '’s' : 'their') + ' Best of 3' : 'Press Enter or ↑ to join the lobby') + '   ·   ← to go back', ny + 42, 18, M.nameErr ? COL.red : null);
     } else if (M.mode === 'connecting') {
       shade(); t('Connecting' + dots, mid, 32);
     } else if (M.mode === 'lobby') {
@@ -1057,7 +1057,8 @@
   var NAME_MAX = 12, NAME_CH = /^[A-Za-z0-9 ._!?-]$/;
   function savedName() { try { return (localStorage.getItem('b1v1Name') || localStorage.getItem('zipName') || '').slice(0, NAME_MAX); } catch (e) { return ''; } }
   function nameKey(e) {
-    if (e.key === 'Enter') {
+    if ((e.key === 'ArrowUp' || e.key === 'Up') && (e.repeat || M.t < 0.3)) return true;   // (not the ↑ still held from the title)
+    if (e.key === 'Enter' || e.key === 'ArrowUp' || e.key === 'Up') {   // (↑ too, as everywhere else in the game)
       var n = M.nameBuf.replace(/\s+/g, ' ').trim();
       if (!n) { M.nameErr = 1; return; }
       myName = n; try { localStorage.setItem('b1v1Name', n); localStorage.setItem('zipName', n); } catch (x) {}   // (one username for ZIP, Buddha 1v1 and the chat)
