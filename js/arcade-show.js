@@ -25,24 +25,28 @@
   // (the user) Buddha's Revenge here: a little quicker than ZIP's first round, and one last move: from the 1.5 mount it
   // swings back over between the hands and lands in the trapeze he starts in
   var BUD_RATE = 1.35, LAND_T = 0.85, LAND_TOP = { x: 513, y: 360 };
-  // (for the user's approval: "Rancid Milk (fixed)") in its last two moves, string ends left in mid-air (at no hand,
-  // not at the yoyo, not on another string) are trimmed back: the stray lines that shoot out. Nothing else changes:
-  // the same yoyo, the same timing, every string that's anchored at both ends as it was
-  var RK_FIX_FROM = 8.5, HANDS = [[190, 700], [240, 641], [291, 712], [786, 593], [789, 584], [786, 598]];
+  // (for the user's approval: "Rancid Milk (fixed)") in its last two moves the yoyo runs ahead of the strings tied to it,
+  // so a string's end is left in the air for a frame or two. Here every string is kept, and an end that has fallen
+  // behind (at no hand, not on another string, further from the yoyo than the 72 the trick ties them at) is put back
+  // where the others are: on the yoyo's edge, the same way out from its middle, hidden behind it. Nothing else changes:
+  // the same yoyo path, timing and length
+  var RK_FIX_FROM = 8.5, TIE = 72, HANDS = [[190, 700], [240, 641], [291, 712], [786, 593], [789, 584], [786, 598]];
   function unstray(A, t) {
     if (t < RK_FIX_FROM) return A.strs;
-    var S = A.strs.map(function (L) { var o = L.slice(); o.front = L.front; return o; });
+    var S = A.strs.map(function (L) { var o = L.map(function (p) { return { x: p.x, y: p.y }; }); o.front = L.front; return o; });
     function d(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
-    function anchored(p, k, e) {
-      if (HANDS.some(function (h) { return Math.hypot(h[0] - p.x, h[1] - p.y) < 25; }) || d(A.yo, p) < 70) return true;
-      return S.some(function (M, kk) { return M.some(function (q, qi) { return (kk !== k || Math.abs(qi - e) > 1) && d(q, p) < 8; }); });
-    }
     S.forEach(function (L, k) {
-      while (L.length > 1 && !anchored(L[L.length - 1], k, L.length - 1)) L.pop();
-      while (L.length > 1 && !anchored(L[0], k, 0)) L.shift();
+      [0, L.length - 1].forEach(function (e) {
+        var p = L[e];
+        if (HANDS.some(function (h) { return Math.hypot(h[0] - p.x, h[1] - p.y) < 25; })) return;
+        if (A.strs.some(function (M, kk) { return M.some(function (q, qi) { return (kk !== k || Math.abs(qi - e) > 1) && d(q, p) < 8; }); })) return;
+        var r = d(A.yo, p);
+        if (r > TIE && r < 400) { p.x = A.yo.x + (p.x - A.yo.x) * TIE / r; p.y = A.yo.y + (p.y - A.yo.y) * TIE / r; }
+      });
     });
-    return S.filter(function (L) { return L.length > 1; });
+    return S;
   }
+
   // (the user) each trick's card, under the game box: its name, who invented it, and the animation credit. A trick made
   // in the Trick Laboratory will carry its maker's username as its credit (credit, per trick). Descriptions: the user's, later
   var INFO = {
