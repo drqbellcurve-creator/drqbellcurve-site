@@ -102,7 +102,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
-  peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Quins: Yuuki x3, Escolar x2, Jens x1', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
+  peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max: Yuuki x3, Escolar x2, Jens x1', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
 var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=5', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
   darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
   addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
@@ -2242,10 +2242,10 @@ function overSoundBtn(e) {
 // An expand symbol in the bottom-right corner opens the game at twice its size (as wide as the window allows),
 // centred over a dimmed page; the same button (now arrows pointing in), Esc, or a click outside puts it back.
 // (beside the sound button, on the left; F does it too)
-var SIZE_BTN = { x: 84, y: H - 50, w: 64, h: 36 }, big = false, backdrop = null;
+var SIZE_BTN = { x: 84, y: H - 66, w: 92, h: 54 }, big = false, backdrop = null;
 function drawSizeBtn() { g.save(); btnShrink(SIZE_BTN); drawSizeBtn0(); g.restore(); }
 function drawSizeBtn0() {
-  var x = SIZE_BTN.x, y = SIZE_BTN.y, w = SIZE_BTN.w, h = SIZE_BTN.h, a = big ? 9 : 13;   // (shorter pointing in: clear of PRESS F)
+  var x = SIZE_BTN.x, y = SIZE_BTN.y, w = SIZE_BTN.w, h = SIZE_BTN.h, a = big ? 13 : 18;   // (shorter pointing in: clear of PRESS F)
   g.strokeStyle = COL.yellow; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
   // four corner brackets: pointing out to expand, pointing in to shrink back
   var corners = [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]];
@@ -2257,7 +2257,7 @@ function drawSizeBtn0() {
   });
   g.stroke();
   // (the user) PRESS F inside it, F being the key that does the same
-  text('PRESS F', x + w / 2, y + h / 2 + 5, 13, 'center');   // (one line, through the gap between the corners)
+  text('PRESS F', x + w / 2, y + h / 2 + 7, 18, 'center');   // (one line, through the gap between the corners)
 }
 function overSizeBtn(e) {
   var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
