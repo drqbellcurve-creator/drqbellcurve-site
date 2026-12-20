@@ -339,6 +339,7 @@ var TK = window.ZIP_TRICK || null;
 // him starts Yuuki Slack. w / h: his face's size (assets/yuuki.png, cropped to the face: crop; he only turns up once
 // it has loaded)
 var YK = window.ZIP_YUUKI || null;
+var RK = window.ZIP_RANCID || null;   // Rancid Milk (js/zip-rancid.js, baked from zip-lab/rancid-lab.html)
 var YUUKI = { pts: JENS.pts, w: 50, h: 72, crop: { x: 73, y: 10, w: 164, h: 235 } };
 // lift: how far the zoomed-in view rises (none: he's the same size and in the same place as in the Jens combo)
 // result: seconds the title stays up before he zooms back out (it stays on through the zoom out too, fading at its end)
@@ -405,6 +406,14 @@ var SFX = (function () {
     press: function () { tone(1300, 0.05, { type: 'square', vol: 0.3 }); },
     loop: function () { whoosh(0.3, 500, 2600, 0.45); },
     land: function () { tone(190, 0.14, { type: 'sine', to: 70, vol: 0.6 }); tone(900, 0.04, { type: 'square', vol: 0.15 }); },
+    // the milk game: a soft plip for milk; a fizz, a tang, a sour twang and a plop for the sour things; splashes
+    plip: function () { tone(900, 0.07, { type: 'sine', to: 1500, vol: 0.35 }); },
+    fizz: function () { whoosh(0.35, 3000, 7000, 0.35); tone(700, 0.12, { type: 'sine', to: 1400, vol: 0.18 }); },
+    tang: function () { tone(1750, 0.09, { type: 'square', to: 1100, vol: 0.2 }); tone(2600, 0.05, { type: 'triangle', vol: 0.15, delay: 0.03 }); },
+    twang: function () { tone(330, 0.18, { type: 'sawtooth', to: 220, vol: 0.18 }); },
+    plop: function () { tone(260, 0.12, { type: 'sine', to: 120, vol: 0.45 }); },
+    splash: function () { whoosh(0.18, 1800, 600, 0.3); },
+    splat: function () { whoosh(0.15, 900, 200, 0.4); tone(140, 0.1, { type: 'sine', to: 60, vol: 0.4 }); },
     win: function (wraps) { // a bigger fanfare for a bigger trick
       var scale = [523, 659, 784, 1047, 1319, 1568], list = scale.slice(0, wraps + 1);
       notes(list, 0.09, { type: 'square', vol: 0.22, dur: 0.16 });
@@ -587,16 +596,25 @@ function recall() { if (s.yoState === 'out') s.yoState = 'back'; }
 
 /* ---------- targets ---------- */
 function progress() { return clamp(1 - s.time / ROUND, 0, 1); }
-function anySpecial() { return s.targets.some(function (x) { return !x.dead && (x.kind === 'jens' || x.kind === 'escolar' || x.kind === 'yuuki' || x.kind === 'gold'); }); }
+function anySpecial() { return s.targets.some(function (x) { return !x.dead && (x.kind === 'jens' || x.kind === 'escolar' || x.kind === 'yuuki' || x.kind === 'gold' || x.kind === 'milk'); }); }
 // the faces that share Jens's turn: Jens, and Escolar and Yuuki where their games are here (Yuuki once his picture is)
 function faceKinds() { var k = ['jens']; if (TK) k.push('escolar'); if (YK && yuukiImg && ready(yuukiImg)) k.push('yuuki'); return k; }
+// (the user) the trick games (Buddha's Revenge, Rancid Milk) come from hitting a yoyo, not a face: it looks like one of
+// the yoyos unlocked so far, at random (the Hitman picture until any are), and which trick game it starts is random
+function trickLook() { var u = COLLECTION.filter(function (n) { return unlocked[n]; }); return u.length ? pick(u) : ''; }
+function trickGame() { return 'buddha'; }   // (the user: Rancid Milk comes from the glass of milk instead)
+// what can come out on Jens's turn: the faces, the trick yoyo, and the glass of milk (each where its game is here)
+function specialKinds() { var k = faceKinds(); if (TK) k.push('gold'); if (RK) k.push('milk'); return k; }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 // Jens, Escolar or the Hitman yoyo, coming in from one side and weaving across the top of the sky
 function special(kind) {
   var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
-  if (kind === 'gold')   // the Hitman yoyo: a little slower than Jens
+  if (kind === 'milk')   // (the user) a glass of milk, floating across with the milk sloshing in it: Rancid Milk
+    t = { kind: 'milk', r: GOLD.r, x: side < 0 ? -50 : W + 50, y0: rand(90, 260), vx: -side * rand(240, 310) * (1 + p * 0.3),
+      vy: 0, amp: rand(20, 45), fr: rand(2, 3.2), ph: rand(0, 6) };
+  else if (kind === 'gold')   // the Hitman yoyo: a little slower than Jens
     t = { kind: 'gold', r: GOLD.r, x: side < 0 ? -50 : W + 50, y0: rand(90, 260), vx: -side * rand(260, 340) * (1 + p * 0.3),
-      vy: 0, amp: rand(25, 55), fr: rand(2.5, 4), ph: rand(0, 6) };
+      vy: 0, amp: rand(25, 55), fr: rand(2.5, 4), ph: rand(0, 6), look: trickLook() };
   else
     t = { kind: kind, r: JENS.r, x: side < 0 ? -50 : W + 50, y0: rand(70, 250), vx: -side * rand(330, 430) * (1 + p * 0.3),
       vy: 0, amp: rand(30, 70), fr: rand(3, 5), ph: rand(0, 6) };
@@ -607,7 +625,7 @@ function spawn() {
   var p = progress(), side = Math.random() < 0.5 ? -1 : 1, t;
   var already = anySpecial();
   // Jens, Escolar, Yuuki and the Hitman yoyo: all as likely as each other (the user), one roll for them all
-  if (!already && Math.random() < JENS.chance + GOLD.chance) { special(pick(TK ? faceKinds().concat(['gold']) : faceKinds())); return; }
+  if (!already && Math.random() < JENS.chance + GOLD.chance) { special(pick(specialKinds())); return; }
   if (Math.random() < 0.3) {
     // primordial rising from below, beside him rather than through him
     var bx = rand(50, W - 50);
@@ -624,7 +642,7 @@ function spawn() {
 function moveTarget(t, dt) {
   t.age += dt;
   t.x += t.vx * dt;
-  if (t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'yuuki' || t.kind === 'gold') t.y = t.y0 + Math.sin(t.age * t.fr + t.ph) * t.amp;
+  if (t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'yuuki' || t.kind === 'gold' || t.kind === 'milk') t.y = t.y0 + Math.sin(t.age * t.fr + t.ph) * t.amp;
   else { t.y += t.vy * dt; t.y += Math.sin(t.age * 1.8 + t.ph) * 14 * dt; }
 }
 function offscreen(t) { return t.x < -140 || t.x > W + 140 || t.y < -110; }
@@ -637,8 +655,8 @@ function hit(t) {
   // primordials in the same zip: 100, then 400, 800, 1,600 ... (the 2nd is x4, and each one after doubles)
   // Jens and Escolar keep their own multiplier; the Hitman yoyo has none
   var m = s.shotHits, face = t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'yuuki';
-  var mult = face ? m : t.kind === 'gold' ? 1 : (m > 1 ? Math.pow(2, m) : 1);
-  var pts = face ? JENS.pts * mult : t.kind === 'gold' ? GOLD.pts : PRIM.pts * mult;
+  var mult = face ? m : t.kind === 'gold' || t.kind === 'milk' ? 1 : (m > 1 ? Math.pow(2, m) : 1);
+  var pts = face ? JENS.pts * mult : t.kind === 'gold' || t.kind === 'milk' ? GOLD.pts : PRIM.pts * mult;
   s.score += pts;
   floatText('+' + fmt(pts) + (mult > 1 ? '  ×' + mult : ''), t.x, t.y);
   if (m === 2) s.banner = { text: 'DOUBLE ZIP!', t: 0 };
@@ -646,16 +664,17 @@ function hit(t) {
   else if (m > 3) s.banner = { text: 'ZIP ×' + m + '!', t: 0 };
   if (m >= PROJECT.zip && !unlocked.project && !PRACTICE) toUnlock('project');
   burst(t);
-  if (face || t.kind === 'gold') SFX.jens(); else SFX.pop(m);
+  if (face || t.kind === 'gold' || t.kind === 'milk') SFX.jens(); else SFX.pop(m);
   // a TRIPLE ZIP (or more) of primordials brings out Jens, Escolar or the Hitman yoyo (one at random), if none is
   // on the way already
   if (m === 3 && t.kind === 'prim' && !s.combo && !s.trick && s.mode === 'play' && !anySpecial())
-    special(pick(TK ? faceKinds().concat(['gold']) : faceKinds()));
+    special(pick(specialKinds()));
   if (s.combo || s.trick) return;
   if (t.kind === 'jens') startCombo();
   else if (t.kind === 'escolar') startTrick('escolar');
   else if (t.kind === 'yuuki') startTrick('yuuki');
-  else if (t.kind === 'gold') startTrick('buddha');
+  else if (t.kind === 'gold') startTrick(trickGame());
+  else if (t.kind === 'milk') startTrick('rancid');
 }
 
 // a yoyo won: announced as soon as no trick is on (in the order they came)
@@ -812,7 +831,7 @@ var EIFFEL_NAMES = { 3: 'DOUBLE!', 4: 'TRIPLE!', 5: 'QUADRUPLE!' };
 var ESC_TIME = { 2: 1, 3: 2, 4: 3, 5: 4 };   // (from the first bar only: double 1 s up to quintuple 4 s, as the user set)
 // practice: a page that sets window.ZIP_TRICK_ONLY to 'escolar' or 'buddha' (zip-lab/minigame.html, zip-lab/buddha.html)
 // plays only that mini game, again and again
-var PRACTICE = (TK && (window.ZIP_TRICK_ONLY === 'escolar' || window.ZIP_TRICK_ONLY === 'buddha')) || (YK && window.ZIP_TRICK_ONLY === 'yuuki') ? window.ZIP_TRICK_ONLY : '';
+var PRACTICE = (TK && (window.ZIP_TRICK_ONLY === 'escolar' || window.ZIP_TRICK_ONLY === 'buddha')) || (YK && window.ZIP_TRICK_ONLY === 'yuuki') || (RK && window.ZIP_TRICK_ONLY === 'rancid') ? window.ZIP_TRICK_ONLY : '';
 // the stretches of the tricks' own time: the breakaway into the 1.5 mount, the rest of Buddha's Revenge (back into 1.5),
 // Green Triangle, Eiffel Tower
 var TK_M15 = 0;
@@ -838,6 +857,7 @@ function startTrick(type) {
   s.trick = { type: type, phase: 'run', seg: type === 'escolar' || type === 'yuuki' ? 'trapeze' : 'hold', t: 0, grow: 0, from: { x: s.yo.x, y: s.yo.y }, lt: LEAVE,
     tt: 0, bar: false, bt: 0, level: 0, stopped: -1, st: 0, wraps: -1, title: '', sub: '', ann: null, pts: 0, round: 1 };
   if (type === 'buddha') { s.trick.hits = bHits(1); s.trick.hit = 0; s.trick.next = bHits(2, s.trick.hits, 1); }
+  if (type === 'rancid') { s.trick.hits = rHits(1); s.trick.hit = 0; s.trick.next = RMODE === 'drops' ? [] : rHits(2, s.trick.hits, 1); s.trick.flaw = false; s.trick.glass = 0; }
   s.yoState = 'combo';
   SFX.combo();
 }
@@ -1171,19 +1191,23 @@ function bHits(n, before, nb) {
   return hs.map(function (h) { h.key = headingKey(h.t); return h; });
 }
 function bKey(k) {
-  var c = s.trick, R = bRound(c.round), h = c.hits[c.hit];
+  var c = s.trick, R = (c.type === 'rancid' ? rRound : bRound)(c.round), h = c.hits[c.hit];
   if (!h || c.seg !== 'loop') return;
   var d = (h.t - c.tt) / R.rate;          // seconds until its ring closes (negative: it has)
-  if (d > R.good) { if (d <= BR.early) { floatText('TOO EARLY', s.yo.x, s.yo.y - 30); bOver(); } return; }
-  if (k !== h.key) { floatText('WRONG WAY', s.yo.x, s.yo.y - 30); bOver(); return; }
-  var perfect = Math.abs(d) <= R.good * BR.perfect, p = perfect ? R.perfect : R.ok;
+  var milk = c.type === 'rancid' && RMODE === 'drops';
+  if (d > R.good) { if (d <= BR.early) { floatText(milk ? 'SPILLED' : 'TOO EARLY', s.yo.x, s.yo.y - 30); if (milk) { milkFall(h); c.hit++; c.flaw = true; } else bOver(); } return; }
+  if (k !== h.key) { floatText(milk ? 'SPILLED' : 'WRONG WAY', s.yo.x, s.yo.y - 30); if (milk) { milkFall(h); c.hit++; c.flaw = true; } else bOver(); return; }
+  var perfect = Math.abs(d) <= R.good * BR.perfect, p = h.ing ? (perfect ? SOUR_PTS.perfect : SOUR_PTS.good) : perfect ? R.perfect : R.ok;
+  if (!perfect) c.flaw = true;
+  if (milk) { c.glass += perfect ? MG.perfect : MG.good; milkFly(h, perfect ? MG.perfect : MG.good); }
   c.pts += p; s.score += p; c.hit++;
-  var q = tkPt(h.at); floatText((perfect ? 'PERFECT +' : 'GOOD +') + fmt(p), q.x, q.y - 20);
-  SFX.loop();
+  var q = tkPt(h.at); floatText((h.ing ? h.ing.name + (perfect ? '! +' : ' +') : perfect ? 'PERFECT +' : 'GOOD +') + fmt(p), q.x, q.y - 20);
+  if (milk) SFX[h.ing ? h.ing.snd : 'plip'](); else SFX.loop();
 }
-// the end: a second on the clock for every round got past (reach round N, get N - 1 seconds)
+// the end: a second on the clock for every round got past (reach round N, get N - 1 seconds), at most BR_TIME_MAX (the user: 7)
+var BR_TIME_MAX = 7;
 function bOver() {
-  var c = s.trick, extra = c.round - 1;
+  var c = s.trick, extra = Math.min(BR_TIME_MAX, c.round - 1);
   if (extra > 0 && !PRACTICE) s.time += extra;
   trickSnag('SNAGGED!', 'Round ' + c.round + '   ·   ' + fmt(c.pts) + ' points' + (extra > 0 ? '   ·   +' + extra + ' sec' : ''));
 }
@@ -1209,6 +1233,139 @@ function updateBuddha(dt) {
   }
 }
 
+/* -- Rancid Milk -- */
+// its rounds (the user): the trick never gets faster; each round has two more discs (to RR.max), the same press window
+// MILK GLASS (a page setting window.ZIP_RANCID_MODE = 'drops'; the user's pick): the disc game, but the discs are milk
+// drops with rings, and they fill a glass of milk: a PERFECT is a big splash (MG.perfect), a GOOD a small one; a miss, a
+// wrong arrow or an early press just spills that drop (no snag). One round; a full glass earns a second round (more
+// drops, a fresh glass), and that's the end.
+var RMODE = window.ZIP_RANCID_MODE === 'discs' ? 'discs' : 'drops';   // the milk glass game (the discs version only on its lab page)
+var MG = { perfect: 2, good: 1, drops: [10, 12], cap: [16, 20] };
+// (the user) a full glass in round 1: round 2's drops are sour things to turn the milk rancid, each worth a lot more
+// (the user: the colours vibrant)
+// (the user: vibrant, but still the colour of the thing)
+var SOUR = [{ name: 'ORANGE JUICE', col: 'rgb(255, 140, 0)' }, { name: 'VINEGAR', col: 'rgb(222, 160, 50)' },
+  { name: 'LEMON JUICE', col: 'rgb(255, 232, 30)' }, { name: 'PICKLE JUICE', col: 'rgb(165, 210, 30)' }, { name: 'SOUR CREAM', col: 'rgb(255, 246, 214)' }];
+var SOUR_PTS = { perfect: 750, good: 300 };
+// (the user) a rancid milk should score at least as much as a quintuple (Jens x5: 15,000): turning the milk fully
+// rancid adds this, so even the barest rancid run (a just-full glass, then just enough sour) makes about 15,500
+var RANCID_BONUS = 6000;
+var RANCID_TIME = { full: 2, rancid: 5 };   // seconds on the clock: a full glass (round 2 reached), a rancid milk (in all)
+SOUR.forEach(function (x) { x.snd = 'fizz'; });   // (the user: all the sour things make the orange juice's fizz)
+// the glass on screen (its top middle, where milk lands), and the flying milk
+var GLASS = { x: W - 120, y: 150, w: 52, h: 90 };
+function milkFly(h, amt) {
+  var c = s.trick, q = tkPt(h.at); c.mfx = c.mfx || [];
+  c.mfx.push({ k: 'arc', x0: q.x, y0: q.y, x1: GLASS.x + GLASS.w / 2, y1: GLASS.y + 8, t: 0, dur: 0.45, col: h.ing ? h.ing.col : '#ffffff', amt: amt });
+}
+function milkFall(h) {
+  var c = s.trick, q = tkPt(h.at); c.mfx = c.mfx || [];
+  c.mfx.push({ k: 'fall', x: q.x, y: q.y, vy: 0, t: 0, col: h.ing ? h.ing.col : '#ffffff' });
+}
+function updateMilkFx(dt) {
+  var c = s.trick; if (!c.mfx) c.mfx = [];
+  if (c.shown === undefined) c.shown = 0;
+  c.slosh = (c.slosh || 0) * Math.exp(-dt * 2.6);
+  var keep = [];
+  c.mfx.forEach(function (e) {
+    e.t += dt;
+    if (e.k === 'arc') {
+      if (e.t < e.dur) { keep.push(e); return; }
+      c.shown += e.amt; c.slosh = Math.min(1.6, c.slosh + 1); SFX.splash();
+      for (var i = 0; i < 6; i++) keep.push({ k: 'drip', x: e.x1 + (Math.random() - 0.5) * 20, y: e.y1, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 110, t: 0, col: e.col });
+    } else if (e.k === 'drip') { e.vy += 520 * dt; e.x += e.vx * dt; e.y += e.vy * dt; if (e.t < 0.45) keep.push(e); }
+    else if (e.k === 'fall') {
+      e.vy += 1300 * dt; e.y += e.vy * dt;
+      if (e.y >= H - 34) { keep.push({ k: 'splat', x: e.x, y: H - 30, t: 0, col: e.col }); SFX.splat(); } else keep.push(e);
+    } else if (e.k === 'splat') { if (e.t < 0.9) keep.push(e); }
+  });
+  c.mfx = keep;
+}
+function drawMilkFx() {
+  var c = s.trick; if (!c.mfx) return;
+  c.mfx.forEach(function (e) {
+    g.fillStyle = e.col;
+    if (e.k === 'arc') {   // milk flying in an arc into the glass
+      var u = e.t / e.dur, x = e.x0 + (e.x1 - e.x0) * u, y = e.y0 + (e.y1 - e.y0) * u - Math.sin(Math.PI * u) * 110;
+      for (var j = 0; j < 4; j++) { var uj = Math.max(0, u - j * 0.04), xj = e.x0 + (e.x1 - e.x0) * uj, yj = e.y0 + (e.y1 - e.y0) * uj - Math.sin(Math.PI * uj) * 110; circle(xj, yj, 6 - j * 1.2); g.fill(); }
+    } else if (e.k === 'drip') { circle(e.x, e.y, 3); g.fill(); }
+    else if (e.k === 'fall') { milkDrop(e.x, e.y, BR.disc * 0.6); }
+    else if (e.k === 'splat') { g.globalAlpha = Math.max(0, 1 - e.t / 0.9); g.beginPath(); g.ellipse(e.x, e.y, 22 + e.t * 18, 5, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
+  });
+}
+function sourHits() { return rHits(2).map(function (h) { h.ing = SOUR[Math.floor(Math.random() * SOUR.length)]; return h; }); }
+var RR = { rate: 1.0, discs: 4, more: 2, max: 24, good: 0.2, lead: 1.0 };
+function rRound(n) { return { rate: RR.rate, discs: RMODE === 'drops' ? MG.drops[Math.min(n, 2) - 1] : Math.min(RR.discs + RR.more * (n - 1), RR.max), good: RR.good, lead: RR.lead, perfect: 100 * n, ok: 50 * n, bonus: 500 * n }; }
+// (the user: Buddha's Revenge's game for it) the same discs, arrows and rings on the yoyo's path, round after round,
+// each faster; but a round is the whole trick, from the breakaway to its last mount, and then it starts again. A round
+// with every press PERFECT is a perfect Rancid Milk: it unlocks the Renegade.
+function rHeading(t) { var a = RK.at(t - 0.03).yo, b = RK.at(t + 0.03).yo, dx = b.x - a.x, dy = b.y - a.y; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
+function rHits(n, before, nb) {
+  var R = rRound(n), t0 = 0.6, t1 = RK.total - 0.35, gap = BR.gap * R.rate, count = R.discs;
+  function spread(k) {
+    var slack = t1 - t0 - (k - 1) * gap, u = [];
+    for (var i = 0; i < k; i++) u.push(Math.random() * slack);
+    u.sort(function (a, b) { return a - b; });
+    return u.map(function (v, i) { var t = t0 + v + i * gap; return { t: t, at: RK.at(t).yo }; });
+  }
+  function apart(hs) {
+    for (var i = 0; i < hs.length; i++) for (var j = i + 1; j < hs.length; j++)
+      if (Math.hypot(hs[i].at.x - hs[j].at.x, hs[i].at.y - hs[j].at.y) < DISC_APART) return false;
+    if (before) for (var p = 0; p < before.length; p++) {
+      if ((RK.total - before[p].t) / rRound(nb).rate > 2) continue;
+      for (var q = 0; q < hs.length; q++) if (hs[q].t / R.rate <= 2 && Math.hypot(before[p].at.x - hs[q].at.x, before[p].at.y - hs[q].at.y) < DISC_APART) return false;
+    }
+    return true;
+  }
+  while (count > 1 && t1 - t0 - (count - 1) * gap < 0) count--;
+  var hs = null;
+  for (var k = count; k >= 1 && !hs; k--) for (var tries = 0; tries < 300; tries++) { var h = spread(k); if (apart(h)) { hs = h; break; } }
+  return hs.map(function (h) { h.key = rHeading(h.t); return h; });
+}
+// milk drops: the yoyo, tilted, on the trick's path; catching drops; a round's end
+function updateRancid(dt) {
+  var c = s.trick, R = rRound(c.round);
+
+  if (c.seg === 'hold') { if (c.grow >= TRICK.grow) { c.seg = 'loop'; c.tt = 0; SFX.loop(); } return; }
+  c.tt += dt * R.rate;
+  s.yo = tkPt(RK.at(Math.min(c.tt, RK.total)).yo);
+  var h = c.hits[c.hit];
+  if (h && (c.tt - h.t) / R.rate > R.good) {
+    if (RMODE === 'drops') { floatText('SPILLED', s.yo.x, s.yo.y - 30); milkFall(h); c.hit++; c.flaw = true; }
+    else { floatText('MISS', s.yo.x, s.yo.y - 30); bOver(); return; }
+  }
+  if (RMODE === 'drops') updateMilkFx(dt);
+  if (RMODE === 'drops' && c.tt >= RK.total) {
+    // the glass: full in round 1 earns round 2; otherwise (or after round 2) that's it
+    var cap = MG.cap[c.round - 1], full = c.glass >= cap, pct = Math.min(100, Math.round(c.glass / cap * 100));
+    if (!c.flaw && !unlocked.renegade) c.unlocks = 'renegade';
+    var bonus = full ? R.bonus + (c.round === 2 ? RANCID_BONUS : 0) : 0; c.pts += bonus; s.score += bonus;
+    if (full && c.round === 1) {
+      pop('FULL GLASS!', 'ROUND 2  +' + fmt(bonus), COL.yellow, 1.3); SFX.win(5);
+      c.round = 2; c.tt -= RK.total; c.hits = sourHits(); c.hit = 0; c.glass = 0; c.shown = 0; c.flaw = false;
+      return;
+    }
+    s.yo = tkPt(RK.at(RK.total).yo);
+    // time on the clock (the user): nothing short of a full glass, 2 s for a full glass, 5 s in all for a rancid milk
+    var secs = c.round === 2 ? (full ? RANCID_TIME.rancid : RANCID_TIME.full) : 0;
+    if (secs && !PRACTICE) s.time += secs;
+    var tsub = secs ? '   ·   +' + secs + ' sec' : '';
+    if (c.round === 2) trickEnd(full ? 'RANCID MILK!' : 'MILK ' + pct + '% SOUR', (full ? 'Rancid bonus +' + fmt(RANCID_BONUS) + '   ·   ' : '') + fmt(c.pts) + ' points' + tsub, full ? 'rgb(160, 205, 70)' : '#ffffff');
+    else trickEnd(full ? 'FULL GLASS!' : 'GLASS ' + pct + '% FULL', fmt(c.pts) + ' points' + tsub, full ? COL.yellow : '#ffffff');
+    SFX.land();
+    return;
+  }
+  if (c.tt >= RK.total) {
+    // the trick done: the round's bonus, a perfect one unlocks the Renegade, and round again from the breakaway, faster
+    c.pts += R.bonus; s.score += R.bonus;
+    if (!c.flaw && !unlocked.renegade) c.unlocks = 'renegade';
+    pop(c.flaw ? 'ROUND ' + (c.round + 1) : 'PERFECT RANCID MILK!', 'RANCID MILK  +' + fmt(R.bonus), c.flaw ? COL.yellow : 'rgb(242, 32, 15)', 1.2);
+    c.round++;
+    SFX.land(); SFX.win(Math.min(5, 1 + c.round));
+    c.tt = c.tt - RK.total; c.hits = c.next; c.hit = 0; c.next = rHits(c.round + 1, c.hits, c.round); c.flaw = false;
+  }
+}
+
 // the arrow keys during a mini game
 function trickKey(k, down) {
   var c = s.trick;
@@ -1230,11 +1387,11 @@ function updateTrick(dt) {
   if (c.phase === 'run' && c.seg === 'trapeze') s.yo = lerpPt(c.from, zoomPt(REST, s.zoom), ease(c.grow / TRICK.grow));
   // Buddha's Revenge: from the first frame the string's straight out, 45 degrees up to the left, the yoyo as high as
   // the top of his head (where the trick starts)
-  if (c.phase === 'run' && c.seg === 'hold') s.yo = tkPt(TK.posAt(0));
-  if (c.phase === 'run') { if (c.type === 'escolar') updateEscolar(dt); else if (c.type === 'yuuki') updateYuuki(dt); else updateBuddha(dt); }
+  if (c.phase === 'run' && c.seg === 'hold') s.yo = c.type === 'rancid' ? tkPt(RK.at(0).yo) : tkPt(TK.posAt(0));
+  if (c.phase === 'run') { if (c.type === 'escolar') updateEscolar(dt); else if (c.type === 'yuuki') updateYuuki(dt); else if (c.type === 'rancid') updateRancid(dt); else updateBuddha(dt); }
   else if (c.phase === 'snag') {
     // the snagged yoyo drops away (in Buddha's Revenge it lands just below his feet, still in view)
-    var fy = c.from.y + 1400 * c.t * c.t, land = c.type === 'buddha' ? H - 34 : 1e9;
+    var fy = c.from.y + 1400 * c.t * c.t, land = c.type === 'buddha' || c.type === 'rancid' ? H - 34 : 1e9;
     s.yo = { x: c.from.x + 60 * Math.min(c.t, c.landT || 9), y: Math.min(fy, land) };
     if (fy >= land && !c.landT) { c.landT = c.t; SFX.land(); }
     if (c.t >= 0.9) trickEnd(c.endTitle, c.endSub, 'rgb(242, 32, 15)');
@@ -1262,7 +1419,7 @@ function puff(t) {
   }
 }
 function burst(t) {
-  var cols = t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'yuuki' || t.kind === 'gold' ? [COL.yellow, '#ffffff', 'rgb(242, 32, 15)'] : ['#ffffff', 'rgb(205, 232, 245)', 'rgb(160, 200, 235)'];
+  var cols = t.kind === 'jens' || t.kind === 'escolar' || t.kind === 'yuuki' || t.kind === 'gold' || t.kind === 'milk' ? [COL.yellow, '#ffffff', 'rgb(242, 32, 15)'] : ['#ffffff', 'rgb(205, 232, 245)', 'rgb(160, 200, 235)'];
   for (var i = 0; i < 14; i++) {
     var a = rand(0, Math.PI * 2), v = rand(120, 360);
     s.parts.push({ x: t.x, y: t.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: rand(0.4, 0.8), t: 0, c: cols[i % cols.length], sz: rand(4, 9) });
@@ -1421,7 +1578,7 @@ function drawTrickStrings() {
   var c = s.trick;
   g.strokeStyle = COL.string; g.lineWidth = 2 * s.zoom; g.lineJoin = 'round'; g.lineCap = 'round';
   var kn = zoomPt(KNOT, s.zoom); kn.y -= s.lift;
-  if (c.phase === 'shrink') { if (c.type === 'buddha') line(kn, s.yo); else drawTrapezeTo(s.yo); return; }   // Buddha's Revenge: just the string from K
+  if (c.phase === 'shrink') { if (c.type === 'buddha' || c.type === 'rancid') line(kn, s.yo); else drawTrapezeTo(s.yo); return; }   // Buddha's Revenge: just the string from K
   if (c.dropped) { line(kn, s.yo); return; }
   if (c.seg === 'bail') { drawTrapezeTo(s.yo); return; }   // Escolar's swing back into the trapeze
   // the Escolar miss: the string across, and from his pointing hand to the yoyo, with the loop round that hand once
@@ -1444,6 +1601,14 @@ function drawTrickStrings() {
     });
     return;
   }
+  // Rancid Milk: its baked strings (the ones over the yoyo are drawn after it, drawTrickFront)
+  if (c.type === 'rancid') {
+    rStrs(c).forEach(function (L) {
+      if (L.front) return;
+      g.beginPath(); L.forEach(function (p, j) { var q = tkPt(p); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.stroke();
+    });
+    return;
+  }
   // Yuuki Slack: its own strings (the slack as the user shaped it, and the yoyo's own string), from the trapeze on
   if (c.type === 'yuuki') {
     YK.at(c.tt, c.later).strs.forEach(function (L) {
@@ -1459,6 +1624,22 @@ function drawTrickStrings() {
     g.beginPath();
     L.forEach(function (p, j) { var q = tkPt(p); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
     g.stroke();
+  });
+}
+// Rancid Milk's strings at the moment, their ends on the yoyo moved with its tilt (milk drops)
+function rStrs(c) {
+  var A = RK.at(c.seg === 'hold' ? 0 : Math.min(c.tt, RK.total)), ox = c.ox || 0;
+  if (!ox) return A.strs;
+  return A.strs.map(function (L) { var o = L.map(function (p) { return Math.hypot(p.x - A.yo.x, p.y - A.yo.y) < 45 ? { x: p.x + ox, y: p.y } : p; }); o.front = L.front; return o; });
+}
+// Rancid Milk's strings the yoyo passes behind
+function drawTrickFront() {
+  var c = s.trick;
+  if (!c || c.type !== 'rancid' || c.phase !== 'run' || c.dropped) return;
+  g.strokeStyle = COL.string; g.lineWidth = 2 * s.zoom; g.lineJoin = 'round'; g.lineCap = 'round';
+  rStrs(c).forEach(function (L) {
+    if (!L.front) return;
+    g.beginPath(); L.forEach(function (p, j) { var q = tkPt(p); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.stroke();
   });
 }
 function drawStrings() {
@@ -1518,8 +1699,15 @@ function drawTarget(t) {
     g.save(); g.translate(t.x, t.y); g.rotate(Math.sin(t.age * 6) * 0.18);
     g.drawImage(yuukiImg, yc.x, yc.y, yc.w, yc.h, -YUUKI.w / 2, -YUUKI.h / 2, YUUKI.w, YUUKI.h);
     g.restore();
+  } else if (t.kind === 'milk') {
+    drawFlyingMilk(t);
   } else if (t.kind === 'gold') {
     // the Hitman yoyo, rocking like Jens's and Escolar's faces
+    var li = t.look ? yoyoImgOf(t.look) : null;
+    if (li && ready(li)) {   // one of the unlocked yoyos, fitted to the same size
+      var sc = Math.min(GOLD.w / li.naturalWidth, GOLD.h / li.naturalHeight), lw = li.naturalWidth * sc, lh = li.naturalHeight * sc;
+      g.save(); g.translate(t.x, t.y); g.rotate(Math.sin(t.age * 6) * 0.18); g.drawImage(li, -lw / 2, -lh / 2, lw, lh); g.restore(); return;
+    }
     if (!ready(hitmanImg)) return;
     var hc = GOLD.crop;
     g.save(); g.translate(t.x, t.y); g.rotate(Math.sin(t.age * 6) * 0.18);
@@ -1528,6 +1716,21 @@ function drawTarget(t) {
   }
 }
 
+// the glass of milk flying by: tipping as it bobs, the milk sloshing against the tilt
+function drawFlyingMilk(t) {
+  var gw = 46, gh = 64, tilt = Math.sin(t.age * t.fr + t.ph + 1.2) * 0.22, now = t.age;
+  g.save(); g.translate(t.x, t.y); g.rotate(tilt);
+  g.beginPath(); g.moveTo(-gw / 2, -gh / 2); g.lineTo(-gw / 2 + 5, gh / 2); g.lineTo(gw / 2 - 5, gh / 2); g.lineTo(gw / 2, -gh / 2); g.closePath();
+  g.fillStyle = 'rgba(255, 255, 255, 0.18)'; g.fill(); g.save(); g.clip();
+  // the surface stays roughly level (against the glass's tilt), with a wave running across it
+  var lvl = -gh / 2 + 18, sl = -tilt * 0.9;
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(-gw, gh);
+  for (var x = -gw / 2 - 4; x <= gw / 2 + 4; x += 3) g.lineTo(x, lvl + Math.tan(sl) * x + Math.sin(x * 0.25 + now * 8) * 2.2);
+  g.lineTo(gw, gh); g.closePath(); g.fill(); g.restore();
+  g.strokeStyle = COL.yellow; g.lineWidth = 3; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(-gw / 2, -gh / 2); g.lineTo(-gw / 2 + 5, gh / 2); g.lineTo(gw / 2 - 5, gh / 2); g.lineTo(gw / 2, -gh / 2); g.stroke();
+  g.restore();
+}
 // a yoyo's picture
 function yoyoImgOf(n) { return n === 'hitman' ? hitmanYoyo : n === 'freehand' ? freehandYoyo : n === 'marmot' ? marmotYoyo : n === 'peak' ? peakYoyo : n === 'darkmagic' ? darkYoyo : n === 'project' ? projectYoyo : n === 'genesis' ? genesisYoyo : n === 'grind' ? grindYoyo : n === 'goodevil' ? goodEvilYoyo : n === 'y888' ? y888Yoyo : n === 'renegade' ? renegadeYoyo : moreYoyo[n] || yoyoImg; }
 // his yoyo: the red one he starts with, or one he's unlocked (drawn in the same space, keeping its shape)
@@ -1653,23 +1856,75 @@ function tText(str, x, y, size, color) {
 // Buddha's Revenge's discs, under the yoyo so it runs over them: red with a white arrow, and a red ring closing on
 // the next one; the ones after it faint
 var ARROWS = { left: '←', right: '→', up: '↑', down: '↓' };
+// a thick arrow (a shaft and a head), size s across, pointing left, right, up or down
+function fatArrow(x, y, s, dir, col) {
+  var ang = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[dir];
+  g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = col; g.beginPath();
+  g.moveTo(-s, -s * 0.22); g.lineTo(s * 0.1, -s * 0.22); g.lineTo(s * 0.1, -s * 0.6); g.lineTo(s, 0); g.lineTo(s * 0.1, s * 0.6); g.lineTo(s * 0.1, s * 0.22); g.lineTo(-s, s * 0.22); g.closePath(); g.fill(); g.restore();
+}
+// a ring that's round with a gentle peak at the top, its tip rounded
+function peakRing(x, y, r) {
+  var a0 = -140 * Math.PI / 180, a1 = -40 * Math.PI / 180, A = { x: x + r * Math.cos(a0), y: y + r * Math.sin(a0) }, B = { x: x + r * Math.cos(a1), y: y + r * Math.sin(a1) };
+  g.beginPath(); g.moveTo(A.x, A.y); g.arcTo(x, y - r * 1.38, B.x, B.y, r * 0.3); g.lineTo(B.x, B.y); g.arc(x, y, r, a1, a0 + 2 * Math.PI); g.closePath();
+}
+function dropPath(x, y, r) {   // a milk drop's outline, its round end's middle at (x, y)
+  g.beginPath(); g.moveTo(x, y - r * 2.1); g.quadraticCurveTo(x + r * 1.1, y - r * 0.5, x + r, y); g.arc(x, y, r, 0, Math.PI); g.quadraticCurveTo(x - r * 1.1, y - r * 0.5, x, y - r * 2.1); g.closePath();
+}
+function milkDrop(x, y, r) { dropPath(x, y, r); g.fill(); }
+function drawGlass() {
+  var c = s.trick, gx = GLASS.x, gy = GLASS.y, gw = GLASS.w, gh = GLASS.h, cap = MG.cap[Math.min(c.round, 2) - 1];
+  // (the user) round 2 keeps round 1's full glass of milk: the sour things don't fill it, they turn it: sourness
+  var sour = c.round === 2, sf = Math.min(1, (c.shown || 0) / cap), fill = sour ? 1 : sf, now = Date.now() / 1000;
+  var lvl = gy + gh - 3 - (gh - 6) * fill, amp = 3.5 * (c.slosh || 0);
+  // the milk: white; in round 2 going green and lumpy as it sours
+  var col = sour ? 'rgb(' + Math.round(255 - 90 * sf) + ', ' + Math.round(255 - 53 * sf) + ', ' + Math.round(255 - 170 * sf) + ')' : '#ffffff';
+  if (fill > 0) {
+    g.save(); g.beginPath(); g.moveTo(gx + 3, gy); g.lineTo(gx + 7, gy + gh - 2); g.lineTo(gx + gw - 7, gy + gh - 2); g.lineTo(gx + gw - 3, gy); g.closePath(); g.clip();
+    g.fillStyle = col; g.beginPath(); g.moveTo(gx, gy + gh);
+    for (var x = 0; x <= gw; x += 4) g.lineTo(gx + x, lvl + Math.sin(x * 0.22 + now * 9) * amp);
+    g.lineTo(gx + gw, gy + gh); g.closePath(); g.fill();
+    if (sour) {   // curds floating in it
+      g.fillStyle = 'rgba(255, 252, 230, 0.9)';
+      for (var k = 0; k < 14 * sf; k++) { var cx2 = gx + 9 + ((k * 37) % (gw - 18)), cy2 = lvl + 6 + ((k * 23) % Math.max(6, gy + gh - lvl - 10)) + Math.sin(now * 2 + k) * 1.5; circle(cx2, cy2, 2 + (k % 3)); g.fill(); }
+      if (sf >= 1) {   // rancid: bubbling
+        g.strokeStyle = 'rgba(255, 255, 255, 0.8)'; g.lineWidth = 1.5;
+        for (var b = 0; b < 5; b++) { var ph = (now * 0.8 + b * 0.37) % 1; circle(gx + 10 + b * 8, gy + gh - 6 - ph * (gh - 10), 2.5); g.stroke(); }
+      }
+    }
+    g.restore();
+  }
+  g.strokeStyle = COL.yellow; g.lineWidth = 3; g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + 5, gy + gh); g.lineTo(gx + gw - 5, gy + gh); g.lineTo(gx + gw, gy); g.stroke();
+  text(sour ? 'SOUR' : 'MILK', gx + gw / 2, gy - 10, 18, 'center');
+  text('ROUND ' + c.round, gx + gw / 2, gy + gh + 24, 16, 'center');
+  drawMilkFx();
+}
 function drawTrickDiscs() {
   var c = s.trick;
-  if (!c || c.type !== 'buddha' || c.phase !== 'run' || c.seg !== 'loop') return;
-  var R = bRound(c.round), Rn = bRound(c.round + 1), RED = 'rgb(242, 32, 15)', toEnd = (TK_T.b - c.tt) / R.rate;
+
+  if (c && c.type === 'rancid' && RMODE === 'drops' && c.phase === 'run') drawGlass();
+  if (!c || (c.type !== 'buddha' && c.type !== 'rancid') || c.phase !== 'run' || c.seg !== 'loop') return;
+  var rk = c.type === 'rancid', RF = rk ? rRound : bRound, R = RF(c.round), Rn = RF(c.round + 1), RED = 'rgb(242, 32, 15)', toEnd = ((rk ? RK.total : TK_T.b) - c.tt) / R.rate;
   // this round's discs still to come, then the next round's (seconds until each ring closes, counting on into the
   // next round at its speed): each shows once it's within the lead, the very next one solid with its ring closing
   var list = [];
   for (var j = c.hit; j < c.hits.length; j++) list.push({ h: c.hits[j], left: (c.hits[j].t - c.tt) / R.rate, lead: R.lead });
-  (c.next || []).forEach(function (h) { list.push({ h: h, left: toEnd + (h.t - TK_M15) / Rn.rate, lead: Rn.lead }); });
+  (c.next || []).forEach(function (h) { list.push({ h: h, left: toEnd + (h.t - (rk ? 0 : TK_M15)) / Rn.rate, lead: Rn.lead }); });
   for (var k = 0; k < list.length; k++) {
     var d = list[k];
     if (d.left > d.lead) break;
     var q = tkPt(d.h.at), now = k === 0;
     g.globalAlpha = now ? 1 : 0.4;
-    g.fillStyle = RED; circle(q.x, q.y, BR.disc); g.fill();
-    text(ARROWS[d.h.key], q.x, q.y + 11, 30, 'center', '#ffffff');
-    if (now) { g.lineWidth = 4; g.strokeStyle = RED; circle(q.x, q.y, BR.disc + BR.ring * Math.max(0, d.left) / d.lead); g.stroke(); }
+    if (rk && RMODE === 'drops') {   // a milk drop, its arrow in it, and a white ring closing on it
+      // (the user) a small milk drop (or, in round 2, a sour one in its own colour), its arrow, and a round ring closing
+      var dr = BR.disc * 0.72, dc = d.h.ing ? d.h.ing.col : '#ffffff';
+      g.fillStyle = dc; milkDrop(q.x, q.y + 6, dr);
+      text(ARROWS[d.h.key], q.x, q.y + 12, 22, 'center', COL.blue);
+      if (now) { g.lineWidth = 4; g.strokeStyle = dc; circle(q.x, q.y, BR.disc + BR.ring * Math.max(0, d.left) / d.lead); g.stroke(); }
+    } else {
+      g.fillStyle = RED; circle(q.x, q.y, BR.disc); g.fill();
+      text(ARROWS[d.h.key], q.x, q.y + 11, 30, 'center', '#ffffff');
+      if (now) { g.lineWidth = 4; g.strokeStyle = RED; circle(q.x, q.y, BR.disc + BR.ring * Math.max(0, d.left) / d.lead); g.stroke(); }
+    }
     g.globalAlpha = 1;
   }
 }
@@ -1694,7 +1949,8 @@ function drawTrick() {
     } else if (c.stopped >= 0 && c.st < 0.6) drawBar(c.stopped, YU_NEED_AT[nd]);
     BAR.cx = bx;
   } else if (c.phase === 'run' && c.round === 1 && c.hit === 0 && !c.ann) {
-    tText("BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size); tText('Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2);
+    if (c.type === 'rancid') { tText('RANCID MILK', cx, HEAD.y, HEAD.size); tText(RMODE === 'drops' ? 'Press each arrow as its ring closes to fill the glass' : 'Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2); }
+    else { tText("BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size); tText('Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2); }
   }
   // a landed trick or a new round, popping up in its colour (the Eiffel Tower's red)
   if (c.ann && c.ann.t < c.ann.len) {
@@ -1746,8 +2002,8 @@ function drawOverlay() {
   var cx = W / 2, blink = Math.floor(Date.now() / 450) % 2;
   if (PRACTICE) {
     if (s.practiceWait && !s.unlock) {   // (not over an unlock announcement)
-      tText(PRACTICE === 'escolar' ? 'ESCOLAR COMBO!' : PRACTICE === 'yuuki' ? 'YUUKI SLACK!' : "BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size);
-      tText(s.score ? 'Last run: ' + fmt(s.score) : PRACTICE === 'escolar' ? 'Stop the bar as close to the top as you can' : PRACTICE === 'yuuki' ? 'Stop each bar above its line for another rep' : 'Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2, '#ffffff');
+      tText(PRACTICE === 'escolar' ? 'ESCOLAR COMBO!' : PRACTICE === 'yuuki' ? 'YUUKI SLACK!' : PRACTICE === 'rancid' ? 'RANCID MILK!' : "BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size);
+      tText(s.score ? 'Last run: ' + fmt(s.score) : PRACTICE === 'escolar' ? 'Stop the bar as close to the top as you can' : PRACTICE === 'yuuki' ? 'Stop each bar above its line for another rep' : PRACTICE === 'rancid' && RMODE === 'drops' ? 'Press each drop\'s arrow as its ring closes: fill the glass' : 'Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2, '#ffffff');
       if (blink) tText('Press ↑ to play', cx, HEAD.y3 + 12, 28);
     }
     return;
@@ -1829,6 +2085,7 @@ function render() {
   drawTrickDiscs();
   drawStrings();
   drawYoyo();
+  drawTrickFront();
   drawFx();
   drawCombo();
   drawTrick();
@@ -2171,7 +2428,7 @@ function frame(ts) {
 newState('title');
 if (PRACTICE) { newState('play'); s.practiceWait = true; }
 // for testing (a page that sets window.ZIP_TEST): the game's state
-if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; } };
+if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, trickGame: trickGame, unlocked: unlocked };
 boardsBox();
 lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
 setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
