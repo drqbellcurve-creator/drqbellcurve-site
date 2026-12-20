@@ -103,7 +103,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
   peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max 3Yuuki 2Escolar 1Jens', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
-var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=5', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
+var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=6', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
   darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
   addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
@@ -1585,7 +1585,7 @@ function loadImg(src) { var i = new Image(); i.onload = function () { if (coll &
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png?v=2'), genesisYoyo = loadImg('assets/genesis-yoyo.png?v=2'), grindYoyo = loadImg('assets/grindmachine2.png'), goodEvilYoyo = loadImg('assets/goodandevil.png?v=2'), y888Yoyo = loadImg('assets/888-yoyo.png?v=2'), renegadeYoyo = loadImg('assets/renegade-yoyo.png'),
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png?v=2'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png?v=2'), genesisYoyo = loadImg('assets/genesis-yoyo.png?v=2'), grindYoyo = loadImg('assets/grindmachine2.png'), goodEvilYoyo = loadImg('assets/goodandevil.png?v=2'), y888Yoyo = loadImg('assets/888-yoyo.png?v=2'), renegadeYoyo = loadImg('assets/renegade-yoyo.png'),
   moreYoyo = { addiction: loadImg('assets/addiction-yoyo.png'), pyro: loadImg('assets/pyro-yoyo.png'), bumblebee: loadImg('assets/bumblebee-yoyo.png'), clashcube: loadImg('assets/clashcube-yoyo.png') }, teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 Object.keys(TEASE).forEach(function (n) { teaseImg[n] = loadImg(TEASE[n]); });
@@ -2266,64 +2266,58 @@ function overSizeBtn(e) {
   var B = btnBox(SIZE_BTN);
   return x >= B.x - 8 && x <= B.x + B.w + 8 && y >= B.y - 8 && y <= B.y + B.h + 8;
 }
-// (the user) full screen with the music player and/or the collection open: they come along, stacked in a column
-// against the screen's right edge (top level with the game), and the game is centred in the room left of it; with
-// neither open the game is centred alone. Both can be closed and opened again while it's full screen (the music note
-// sits in the bottom-right corner then; the collection button stays in the game), and the game makes room or takes
-// it back each time. (They stay as they were left, after.)
-var SIDE_GAP = 12, EDGE = 16, normCvW = 0;   // normCvW: the game's width on the page, before it went full screen
-function sideOpen() {
-  var mu = document.getElementById('mu-panel'), L = [];
-  if (mu && mu.classList.contains('open')) L.push(mu);
-  if (coll && coll.open) L.push(coll.el);
-  return L;
+// (the user) full screen: the game stays centred, and the music player comes along as a tall narrow strip in the
+// right-hand margin (its note, to open and close it, just above it); room for it is kept either way, so opening or
+// closing it never moves the game. The collection isn't in full screen: it closes, and comes back out after if it was.
+var SIDE_GAP = 12, EDGE = 16, STRIP_W = 84, NOTE_H = 26, normCvW = 0, collWasOut = false;
+function tallCss() {
+  if (document.getElementById('zip-tall-css')) return;
+  var css = document.createElement('style'); css.id = 'zip-tall-css';
+  css.textContent =
+    '.mu-panel.mu-tall{width:' + STRIP_W + 'px;height:auto;justify-content:flex-start;gap:8px;padding:8px 6px;clip-path:inset(0 0 100% 0)}' +
+    '.mu-panel.mu-tall.open{clip-path:inset(0 0 0 0)}' +
+    '.mu-panel.mu-tall .mu-ctl{flex-direction:column;align-items:center;gap:4px;padding:0}' +
+    '.mu-panel.mu-tall .mu-vol{position:relative;right:auto;top:auto;margin:0 auto;height:64px;flex:none}' +
+    '.mu-panel.mu-tall .mu-vol-ic{position:static;margin:-4px auto 0;display:block;flex:none}' +
+    '.mu-btn.mu-tallbtn svg{width:22px;height:22px}.mu-btn.mu-tallbtn{padding:2px}';
+  document.head.appendChild(css);
 }
-function sideWidth() { var L = sideOpen(), w = 0; L.forEach(function (el) { w = Math.max(w, el.offsetWidth); }); return L.length ? w + SIDE_GAP : 0; }
 function sidePlace() {
-  var mu = document.getElementById('mu-panel'), mb = document.querySelector('.mu-btn'), els = [mu, coll && coll.el, mb];
-  els.forEach(function (el) { if (el) { el.style.position = ''; el.style.zIndex = ''; el.style.right = ''; if (el !== (coll && coll.el)) { el.style.left = ''; el.style.top = ''; el.style.bottom = ''; } } });
-  if (!big) { collPlace(); return; }
-  var r = cv.parentNode.getBoundingClientRect(), y = r.top, L = sideOpen(), cw = sideWidth() - SIDE_GAP;
-  L.forEach(function (el) {
-    el.style.position = 'fixed'; el.style.zIndex = '1002'; el.style.right = 'auto';
-    el.style.left = Math.round(window.innerWidth - EDGE - cw) + 'px'; el.style.top = Math.round(y) + 'px';
-    y += el.offsetHeight + SIDE_GAP;
-  });
-  if (mb) { mb.style.position = 'fixed'; mb.style.zIndex = '1002'; mb.style.left = 'auto'; mb.style.top = 'auto'; mb.style.right = EDGE + 'px'; mb.style.bottom = EDGE + 'px'; }
+  var mu = document.getElementById('mu-panel'), mb = document.querySelector('.mu-btn');
+  [mu, mb].forEach(function (el) { if (el) { el.style.position = el.style.zIndex = el.style.left = el.style.right = el.style.top = el.style.bottom = ''; } });
+  if (mu) mu.classList.toggle('mu-tall', big);
+  if (mb) mb.classList.toggle('mu-tallbtn', big);
+  if (!big || !mu || !mb) return;
+  var r = cv.parentNode.getBoundingClientRect(), x = Math.round(window.innerWidth - EDGE - STRIP_W);
+  mb.style.position = 'fixed'; mb.style.zIndex = '1002'; mb.style.right = 'auto'; mb.style.bottom = 'auto';
+  mb.style.left = Math.round(x + (STRIP_W - mb.offsetWidth) / 2) + 'px'; mb.style.top = Math.round(r.top) + 'px';
+  mu.style.position = 'fixed'; mu.style.zIndex = '1002'; mu.style.right = 'auto';
+  mu.style.left = x + 'px'; mu.style.top = Math.round(r.top + NOTE_H + 6) + 'px';
 }
-// the full-screen game's size and place, for what's open beside it
+// the full-screen game's size: centred, leaving the strip's room on both sides
 function bigLayout() {
-  var scr = cv.parentNode, side = sideWidth();
-  var w = Math.min(2 * normCvW, window.innerWidth - 2 * EDGE - side, (window.innerHeight - 2 * EDGE) * W / H);
+  var scr = cv.parentNode, room = document.getElementById('mu-panel') ? 2 * (STRIP_W + SIDE_GAP) : 0;
+  var w = Math.min(2 * normCvW, window.innerWidth - 2 * EDGE - room, (window.innerHeight - 2 * EDGE) * W / H);
   scr.style.width = Math.round(w) + 'px';
-  scr.style.left = side ? Math.round((window.innerWidth - side) / 2) + 'px' : '';   // (its middle)
-  sidePlace(); collRefresh();
+  sidePlace();
 }
-var muWatch = null;
 function setBig(on) {
   var scr = cv.parentNode;
   if (on === big || !scr) return;
-  if (on) normCvW = cv.clientWidth;
+  if (on) { normCvW = cv.clientWidth; tallCss(); }
   big = on;
   // hold the game's place on the page while it's lifted out, so nothing below jumps up
   if (scr.parentNode) scr.parentNode.style.minHeight = on ? scr.parentNode.offsetHeight + 'px' : '';
-  if (on) {
-    if (!backdrop) {
-      backdrop = document.createElement('div'); backdrop.className = 'zip-backdrop';
-      backdrop.addEventListener('click', function () { setBig(false); });
-      document.body.appendChild(backdrop);
-    }
-    // the music player opened or closed while full screen: make room or take it back
-    var mu = document.getElementById('mu-panel');
-    if (mu && !muWatch && window.MutationObserver) {
-      var was = mu.classList.contains('open');
-      muWatch = new MutationObserver(function () { var o = mu.classList.contains('open'); if (o !== was) { was = o; if (big) bigLayout(); } });
-      muWatch.observe(mu, { attributes: true, attributeFilter: ['class'] });
-    }
-  } else { scr.style.width = ''; scr.style.left = ''; }
+  if (on && !backdrop) {
+    backdrop = document.createElement('div'); backdrop.className = 'zip-backdrop';
+    backdrop.addEventListener('click', function () { setBig(false); });
+    document.body.appendChild(backdrop);
+  }
+  if (!on) scr.style.width = '';
   scr.classList.toggle('zip-big', on);
   document.documentElement.classList.toggle('zip-big-open', on);
-  if (on) bigLayout(); else { sidePlace(); collRefresh(); }
+  if (on) { collWasOut = !!(coll && coll.open); if (collWasOut) collOpen(false); bigLayout(); }
+  else { sidePlace(); if (collWasOut) collOpen(true); }
 }
 
 /* ---------- the YQYQ collection ---------- */
@@ -2348,6 +2342,7 @@ function butterfly(x, y, r, col) {
 }
 var collHover = false;
 function drawCollBtn() {
+  if (big) return;
   var x = COLL_BTN.x, y = COLL_BTN.y, w = COLL_BTN.w, h = COLL_BTN.h, on = coll && coll.open, RED = 'rgb(242, 32, 15)';
   // like the music note: red on yellow on hover and while open; yellow on red on hover while open
   var bg = on && collHover ? RED : (on || collHover ? COL.yellow : null);
@@ -2361,6 +2356,7 @@ function drawCollBtn() {
   text('COLLECTION', x + w / 2, y + 39, 12, 'center', fg);
 }
 function overCollBtn(e) {
+  if (big) return false;
   var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   return x >= COLL_BTN.x - 4 && x <= COLL_BTN.x + COLL_BTN.w + 4 && y >= COLL_BTN.y - 4 && y <= COLL_BTN.y + COLL_BTN.h + 4;
 }
@@ -2420,7 +2416,6 @@ function collBuild() {
 // in line with the music player: its left edge, and just under it while it's out
 function collPlace() {
   if (!coll) return;
-  if (big) { bigLayout(); return; }   // (full screen: beside the game, which makes room)
   var art = coll.art, ar = art.getBoundingClientRect(), k = art.offsetHeight / (ar.height || 1), mu = document.getElementById('mu-panel'), top = 0;
   if (mu && !mu.classList.contains('mu-inside')) {
     var mr = mu.getBoundingClientRect();
@@ -2432,8 +2427,7 @@ function collPlace() {
   coll.el.style.height = collHeight() + 'px';
 }
 // a place you can pick from: a yoyo you have, while no game (or trick) is going on
-// (the user) and in full screen, mid-game too (not in the middle of a trick)
-function collPickable(i) { var n = COLLECTION[i]; return i >= 0 && !!n && haveYoyo(n) && (s.mode !== 'play' || big) && !s.trick && !s.combo; }
+function collPickable(i) { var n = COLLECTION[i]; return i >= 0 && !!n && haveYoyo(n) && s.mode !== 'play' && !s.trick && !s.combo; }
 // a place's hollow yellow corners
 function collCorners(x, cx, cy, box) {
   var hb = box / 2 - 2, a = 7;
@@ -2449,7 +2443,7 @@ function collRefresh() {
   if (!coll || !coll.open) return;
   var c = coll.cv, cw = c.clientWidth, ch = c.clientHeight;
   if (!cw || !ch) return;
-  var gk = buf.width / ((big && normCvW) || cv.clientWidth || W);   // game pixels per page pixel (on the page: full screen blows the game up, not the box)
+  var gk = buf.width / (cv.clientWidth || W);            // game pixels per page pixel
   var bw = Math.max(1, Math.round(cw * gk)), bh = Math.max(1, Math.round(ch * gk));
   var b = coll.buf || (coll.buf = document.createElement('canvas')); b.width = bw; b.height = bh;
   var x = b.getContext('2d');
