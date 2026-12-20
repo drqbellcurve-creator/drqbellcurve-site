@@ -2133,12 +2133,13 @@ function drawOverlay() {
     else if (lb && lb.phase === 'checking') text('Checking the leaderboard…', cx, 232, 22, 'center');
     else if (lb && lb.phase === 'sending') text('Saving…', cx, 232, 22, 'center');
     else if (s.overT > 1 && blink) text('Press ↑ to play again', cx, 232, 24, 'center');
-    if (anyUnlocked() && s.overT > 1 && !lbBusy()) text('←  yoyo: ' + (UNLOCKS[yoyoNow()] ? UNLOCKS[yoyoNow()].name : 'RED') + '  →', cx, 288, 18, 'center');
-    if (lb && lb.phase === 'error' && s.overT > 1) text('Leaderboard offline', cx, 262, 18, 'center');
+    if (s.hideBoards && anyUnlocked()) drawPicker(cx, 304);   // (the user) ↓: the start screen's yoyo picker, in the boards' place
+    else if (anyUnlocked() && s.overT > 1 && !lbBusy()) text('←  yoyo: ' + (UNLOCKS[yoyoNow()] ? UNLOCKS[yoyoNow()].name : 'RED') + '  →', cx, 288, 18, 'center');
+    if (lb && lb.phase === 'error' && s.overT > 1 && !s.hideBoards) text('Leaderboard offline', cx, 262, 18, 'center');
   }
   // the boards show after a round (where your new place is marked); the start screen keeps clear of them, since the
   // page lists them in their own box below the game
-  // (the user) ↓ takes them off that screen, and ↓ again brings them back
+  // (the user) ↓ takes them off that screen (for the rest of it) and brings up the yoyo picker
   if (s.mode === 'over' && s.overT > 0.4 && boards && !s.hideBoards) {
     var mine = s.mode === 'over' && s.lb && s.lb.mine;
     drawBoard(40, 300, 'ALL-TIME TOP 10', boards.all, 10, mine);
@@ -2501,7 +2502,7 @@ window.addEventListener('keydown', function (e) {
       if (s.combo && s.combo.phase === 'power') judgeCombo();
       else if (s.mode === 'title' || (s.mode === 'over' && s.overT > 1 && !lbBusy())) startRound();
     } else if (k === 'down' && s.mode === 'play' && !s.combo) recall();
-    else if (k === 'down' && s.mode === 'over' && s.overT > 1 && !lbBusy()) { s.hideBoards = !s.hideBoards; SFX.press(); }
+    else if (k === 'down' && s.mode === 'over' && s.overT > 1 && !lbBusy()) { if (!s.hideBoards) { s.hideBoards = true; SFX.press(); } }
     else if ((k === 'left' || k === 'right') && anyUnlocked() && (s.mode === 'title' || (s.mode === 'over' && s.overT > 1 && !lbBusy()))) {
       var L = yoyoList(), at = L.indexOf(yoyoNow()) + (k === 'right' ? 1 : -1);
       pickYoyo(L[(at + L.length) % L.length]); SFX.press();
