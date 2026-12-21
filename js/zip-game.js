@@ -698,7 +698,7 @@ function hit(t) {
   if (t.kind === 'jens') startCombo();
   else if (t.kind === 'escolar') startTrick('escolar');
   else if (t.kind === 'yuuki') startTrick('yuuki');
-  else if (t.kind === 'gold') startTrick(t.game || 'buddha');
+  else if (t.kind === 'gold') { var lg = t.game ? null : pickTrickGame(); if (lg) startTrick('lab', lg); else startTrick(t.game || 'buddha'); }
   else if (t.kind === 'milk') startTrick('rancid');
   else if (t.kind === 'buddha') startTrick('buddha');
 }
@@ -881,12 +881,16 @@ function bRound(n) {
   return R;
 }
 var BR = { early: 0.4, perfect: 0.5, gap: 0.38, disc: 24, ring: 64 };   // perfect: the share of the window that's PERFECT   // early: presses sooner than this before a ring closes don't count
-function startTrick(type) {
+function startTrick(type, lab) {
   for (var i = 0; i < s.targets.length; i++) { var o = s.targets[i]; if (!o.dead) { o.dead = true; puff(o); } }
   s.banner = null;
   s.trick = { type: type, phase: 'run', seg: type === 'escolar' || type === 'yuuki' ? 'trapeze' : 'hold', t: 0, grow: 0, from: { x: s.yo.x, y: s.yo.y }, lt: LEAVE,
     tt: 0, bar: false, bt: 0, level: 0, stopped: -1, st: 0, wraps: -1, title: '', sub: '', ann: null, pts: 0, round: 1 };
   if (type === 'buddha') { s.trick.hits = bHits(1); s.trick.hit = 0; s.trick.next = bHits(2, s.trick.hits, 1); }
+  if (type === 'lab') {   // a Trick Laboratory mini game: its name and credits as he grows
+    var c0 = s.trick; c0.lab = lab; c0.sc = labScene(c0, 0); c0.hits = labHits(c0); c0.hit = 0; c0.next = c0.hits;
+    pop(String(lab.name).toUpperCase(), 'Invented by ' + lab.inventor, COL.yellow, 2.6, 'Animation credit: ' + lab.user);
+  }
   if (type === 'rancid' && RMODE === 'bar') { s.trick.hits = rHits(1); s.trick.hit = 0; s.trick.next = []; s.trick.flaw = false; s.trick.glass = 0; s.trick.shown = 0; s.trick.sourShown = 0; }
   else if (type === 'rancid') { s.trick.hits = rHits(1); s.trick.hit = 0; s.trick.next = RMODE === 'drops' ? [] : rHits(2, s.trick.hits, 1); s.trick.flaw = false; s.trick.glass = 0; }
   s.yoState = 'combo';
@@ -1223,7 +1227,7 @@ function bHits(n, before, nb) {
   return hs.map(function (h) { h.key = headingKey(h.t); return h; });
 }
 function bKey(k) {
-  var c = s.trick, R = (c.type === 'rancid' ? rRound : bRound)(c.round), h = c.hits[c.hit];
+  var c = s.trick, R = (c.type === 'rancid' ? rRound : c.type === 'lab' ? labRound : bRound)(c.round), h = c.hits[c.hit];
   if (!h || c.seg !== 'loop') return;
   var d = (h.t - c.tt) / R.rate;          // seconds until its ring closes (negative: it has)
   var milk = c.type === 'rancid' && RMODE === 'drops';
@@ -1241,7 +1245,7 @@ var BR_TIME_MAX = 7;
 function bOver() {
   var c = s.trick, extra = Math.min(BR_TIME_MAX, c.round - 1);
   if (extra > 0 && !PRACTICE) addTime(extra);
-  trickSnag('SNAGGED!', 'Round ' + c.round + '   ·   ' + fmt(c.pts) + ' points' + (extra > 0 ? '   ·   +' + extra + ' sec' : ''));
+  trickSnag('SNAGGED!', (c.type === 'lab' ? String(c.lab.name) + '   ·   ' : '') + 'Round ' + c.round + '   ·   ' + fmt(c.pts) + ' points' + (extra > 0 ? '   ·   +' + extra + ' sec' : ''));
 }
 function updateBuddha(dt) {
   var c = s.trick, R = bRound(c.round);
@@ -1263,6 +1267,70 @@ function updateBuddha(dt) {
     SFX.land(); SFX.win(Math.min(5, 1 + c.round));
     c.tt = TK_M15 + (c.tt - TK_T.b); c.hits = c.next; c.hit = 0; c.next = bHits(c.round + 1, c.hits, c.round);
   }
+}
+
+/* -- Trick Laboratory mini games (the user, 2026-12-21) -- */
+// Approved Trick Library tricks the owner made a mini game for (on the buddha-1v1 Worker: /lab/games): the trick
+// played with js/trick-player.js, discs at the frames the owner chose with the arrows they chose; otherwise Buddha's
+// Revenge's game exactly (rounds faster and tighter, the same windows, points, snag and time). Each round plays the
+// trick through, then the yoyo eases back to its start. They share the flying yoyo with Buddha's Revenge: hitting it
+// starts one of them at random. In the arcade only (behind the dev gate).
+var LAB_GAMES = [], LAB_BACK = 0.3;
+(function () {
+  if (!window.ARCADE || !window.fetch) return;
+  var srv = (window.B1V1_SERVER || 'wss://buddha-1v1.tyler-vno.workers.dev/ws').replace(/^ws/, 'http').replace(/\/ws$/, '');
+  fetch(srv + '/lab/games').then(function (r) { return r.json(); }).then(function (o) { ((o && o.games) || []).forEach(function (x) { LAB_GAMES.push(x); }); }).catch(function () {});
+})();
+function labReady(x) {
+  var TP = window.TRICK_PLAYER; if (!TP || !x || !x.game || !x.game.cues || !x.game.cues.length) return null;
+  if (!x.flat) { var t = TP.convert(x.trick); if (!t) return null; x.flat = TP.flatten(t); x.dur = TP.duration(x.flat); }
+  return x.dur > 0 ? x : null;
+}
+// the flying yoyo's game: Buddha's Revenge or one of the Lab's, each as likely (null: Buddha's Revenge)
+function pickTrickGame() {
+  var pool = [null]; LAB_GAMES.forEach(function (x) { if (labReady(x)) pool.push(x); });
+  return TK || pool.length > 1 ? pick(pool) : null;
+}
+// Buddha's Revenge's rounds, at the trick's own speed for round 1 (its later rounds as much faster)
+function labRound(n) { var R = bRound(n), r = {}; for (var k in R) r[k] = R[k]; r.rate = R.rate / 1.1; return r; }
+function labScene(c, t) {
+  var TP = window.TRICK_PLAYER, im = yoyoImgOf(yoyoNow());
+  if (ready(im)) TP.setYoShape(TP.measureYo(im, im === yoyoImg));   // (the yoyo's points by the picked yoyo's own size)
+  return TP.sceneAt(c.lab.flat, clamp(t, 0, c.lab.dur));
+}
+function labHits(c) {
+  return c.lab.game.cues.map(function (q) { var t = q.f / 12; return { t: t, at: labScene(c, t).yo, key: q.key }; })
+    .filter(function (h) { return h.t <= c.lab.dur; }).sort(function (a, b) { return a.t - b.t; });
+}
+function updateLab(dt) {
+  var c = s.trick, R = labRound(c.round);
+  if (c.seg === 'hold') { c.sc = labScene(c, 0); if (c.grow >= TRICK.grow) { c.seg = 'loop'; c.tt = 0; SFX.loop(); } return; }
+  if (c.seg === 'back') {   // between rounds: the yoyo eases back to the trick's start
+    c.bk += dt; var u = ease(c.bk / LAB_BACK), y0 = labScene(c, 0);
+    c.sc = window.TRICK_PLAYER.sceneOf({ f: c.lab.flat[0].f, yo: lerpPt(c.backPic, y0.yo, u) });
+    s.yo = tkPt(c.sc.yo);
+    if (c.bk >= LAB_BACK) { c.seg = 'loop'; c.tt = 0; }
+    return;
+  }
+  c.tt += dt * R.rate;
+  c.sc = labScene(c, Math.min(c.tt, c.lab.dur)); s.yo = tkPt(c.sc.yo);
+  var h = c.hits[c.hit];
+  if (h && (c.tt - h.t) / R.rate > R.good) { floatText('MISS', s.yo.x, s.yo.y - 30); bOver(); return; }
+  if (c.tt >= c.lab.dur) {
+    // the trick done: the round's bonus, and round again from its start, faster
+    c.pts += R.bonus; s.score += R.bonus; c.round++;
+    pop('ROUND ' + c.round, String(c.lab.name).toUpperCase() + '  +' + fmt(R.bonus), COL.yellow, 1.2);
+    SFX.land(); SFX.win(Math.min(5, 1 + c.round));
+    c.hits = labHits(c); c.hit = 0; c.next = c.hits;
+    c.seg = 'back'; c.bk = 0; c.backPic = c.sc.yo;
+  }
+}
+function labLines(front) {
+  var c = s.trick; if (!c || !c.sc) return;
+  c.sc.lines.forEach(function (L) {
+    if (!!L.front !== front) return;
+    g.beginPath(); L.pts.forEach(function (p, j) { var q = tkPt(p); if (j) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.stroke();
+  });
 }
 
 /* -- Rancid Milk -- */
@@ -1473,11 +1541,11 @@ function updateTrick(dt) {
   if (c.phase === 'run' && c.seg === 'trapeze') s.yo = lerpPt(c.from, zoomPt(REST, s.zoom), ease(c.grow / TRICK.grow));
   // Buddha's Revenge: from the first frame the string's straight out, 45 degrees up to the left, the yoyo as high as
   // the top of his head (where the trick starts)
-  if (c.phase === 'run' && c.seg === 'hold') s.yo = c.type === 'rancid' ? tkPt(RK.at(0).yo) : tkPt(TK.posAt(0));
-  if (c.phase === 'run') { if (c.type === 'escolar') updateEscolar(dt); else if (c.type === 'yuuki') updateYuuki(dt); else if (c.type === 'rancid') updateRancid(dt); else updateBuddha(dt); }
+  if (c.phase === 'run' && c.seg === 'hold') s.yo = c.type === 'rancid' ? tkPt(RK.at(0).yo) : c.type === 'lab' ? tkPt(c.sc.yo) : tkPt(TK.posAt(0));
+  if (c.phase === 'run') { if (c.type === 'escolar') updateEscolar(dt); else if (c.type === 'yuuki') updateYuuki(dt); else if (c.type === 'rancid') updateRancid(dt); else if (c.type === 'lab') updateLab(dt); else updateBuddha(dt); }
   else if (c.phase === 'snag') {
     // the snagged yoyo drops away (in Buddha's Revenge it lands just below his feet, still in view)
-    var fy = c.from.y + 1400 * c.t * c.t, land = c.type === 'buddha' || c.type === 'rancid' ? H - 34 : 1e9;
+    var fy = c.from.y + 1400 * c.t * c.t, land = c.type === 'buddha' || c.type === 'rancid' || c.type === 'lab' ? H - 34 : 1e9;
     s.yo = { x: c.from.x + 60 * Math.min(c.t, c.landT || 9), y: Math.min(fy, land) };
     if (fy >= land && !c.landT) { c.landT = c.t; SFX.land(); }
     if (c.t >= 0.9) trickEnd(c.endTitle, c.endSub, 'rgb(242, 32, 15)');
@@ -1664,7 +1732,7 @@ function drawTrickStrings() {
   var c = s.trick;
   g.strokeStyle = COL.string; g.lineWidth = 2 * s.zoom; g.lineJoin = 'round'; g.lineCap = 'round';
   var kn = zoomPt(KNOT, s.zoom); kn.y -= s.lift;
-  if (c.phase === 'shrink') { if (c.type === 'buddha' || c.type === 'rancid') line(kn, s.yo); else drawTrapezeTo(s.yo); return; }   // Buddha's Revenge: just the string from K
+  if (c.phase === 'shrink') { if (c.type === 'buddha' || c.type === 'rancid' || c.type === 'lab') line(kn, s.yo); else drawTrapezeTo(s.yo); return; }   // Buddha's Revenge: just the string from K
   if (c.dropped) { line(kn, s.yo); return; }
   if (c.seg === 'bail') { drawTrapezeTo(s.yo); return; }   // Escolar's swing back into the trapeze
   // the Escolar miss: the string across, and from his pointing hand to the yoyo, with the loop round that hand once
@@ -1687,6 +1755,8 @@ function drawTrickStrings() {
     });
     return;
   }
+  // a Trick Laboratory mini game: the trick's own strings (the ones over the yoyo after it, drawTrickFront)
+  if (c.type === 'lab') { labLines(false); return; }
   // Rancid Milk: its baked strings (the ones over the yoyo are drawn after it, drawTrickFront)
   if (c.type === 'rancid') {
     rStrs(c).forEach(function (L) {
@@ -1721,6 +1791,7 @@ function rStrs(c) {
 // Rancid Milk's strings the yoyo passes behind
 function drawTrickFront() {
   var c = s.trick;
+  if (c && c.type === 'lab' && c.phase === 'run' && !c.dropped) { g.strokeStyle = COL.string; g.lineWidth = 2 * s.zoom; g.lineJoin = 'round'; g.lineCap = 'round'; labLines(true); return; }
   if (!c || c.type !== 'rancid' || c.phase !== 'run' || c.dropped) return;
   g.strokeStyle = COL.string; g.lineWidth = 2 * s.zoom; g.lineJoin = 'round'; g.lineCap = 'round';
   rStrs(c).forEach(function (L) {
@@ -2019,13 +2090,13 @@ function drawTrickDiscs() {
 
   if (c && c.type === 'rancid' && RMODE !== 'discs' && (c.phase === 'run' || c.phase === 'result')) drawGlass();   // (kept up with the result)
   if (c && c.type === 'rancid' && RMODE === 'bar') return;
-  if (!c || (c.type !== 'buddha' && c.type !== 'rancid') || c.phase !== 'run' || c.seg !== 'loop') return;
-  var rk = c.type === 'rancid', RF = rk ? rRound : bRound, R = RF(c.round), Rn = RF(c.round + 1), RED = 'rgb(242, 32, 15)', toEnd = ((rk ? RK.total : TK_T.b) - c.tt) / R.rate;
+  if (!c || (c.type !== 'buddha' && c.type !== 'rancid' && c.type !== 'lab') || c.phase !== 'run' || c.seg !== 'loop') return;
+  var rk = c.type === 'rancid', lb = c.type === 'lab', RF = rk ? rRound : lb ? labRound : bRound, R = RF(c.round), Rn = RF(c.round + 1), RED = 'rgb(242, 32, 15)', toEnd = ((rk ? RK.total : lb ? c.lab.dur : TK_T.b) - c.tt) / R.rate;
   // this round's discs still to come, then the next round's (seconds until each ring closes, counting on into the
   // next round at its speed): each shows once it's within the lead, the very next one solid with its ring closing
   var list = [];
   for (var j = c.hit; j < c.hits.length; j++) list.push({ h: c.hits[j], left: (c.hits[j].t - c.tt) / R.rate, lead: R.lead });
-  (c.next || []).forEach(function (h) { list.push({ h: h, left: toEnd + (h.t - (rk ? 0 : TK_M15)) / Rn.rate, lead: Rn.lead }); });
+  (c.next || []).forEach(function (h) { list.push({ h: h, left: toEnd + (lb ? LAB_BACK + h.t / Rn.rate : (h.t - (rk ? 0 : TK_M15)) / Rn.rate), lead: Rn.lead }); });
   for (var k = 0; k < list.length; k++) {
     var d = list[k];
     if (d.left > d.lead) break;
@@ -2608,7 +2679,7 @@ function frame(ts) {
 newState('title');
 if (PRACTICE) { newState('play'); s.practiceWait = true; }
 // for testing (a page that sets window.ZIP_TEST): the game's state
-if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, specialKinds: specialKinds, unlocked: unlocked, addTime: addTime, pyroPart: pyroPart, fire: fire, endRound: endRound };
+if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, specialKinds: specialKinds, unlocked: unlocked, addTime: addTime, pyroPart: pyroPart, fire: fire, endRound: endRound, startTrick: startTrick, pickTrickGame: pickTrickGame, labGames: function () { return LAB_GAMES; } };
 boardsBox();
 lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
 setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
