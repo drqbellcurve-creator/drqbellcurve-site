@@ -170,6 +170,7 @@
   function scene(sh) {
     var r = sh.run, e = eng(sh);
     if (e === 'lab') {   // (a Laboratory trick: its first frame until it's thrown)
+      var yim = yoyoPic(r ? sh.yoyo : yoyoName()); window.TRICK_PLAYER.setYoShape(window.TRICK_PLAYER.measureYo(yim, yim === red));   // (the yoyo's points by its own size, as in the Laboratory)
       var fl = r ? r.flat : TRICKS[sh.kind].flat;
       if (!fl) return { yo: TRAPEZE, back: REST, front: [] };
       var S = window.TRICK_PLAYER.sceneAt(fl, r ? r.t : 0);

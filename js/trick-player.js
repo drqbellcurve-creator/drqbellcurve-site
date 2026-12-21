@@ -22,11 +22,30 @@
    All in the character picture's pixels (896 x 1200). */
 (function () {
   'use strict';
-  // the yoyo's five points (the user, 2026-12-21), from its middle, in picture pixels (its picture's visible edges are
-  // 78 right, 86 up and 83 down of its middle): 1 its middle; 2 two thirds of the way down to its bottom edge; 3 just
-  // right of its middle; 4 on its right edge; 5 on its top edge
-  var FPS = 12, SPEED = 1100, N_BLEND = 48, YO2_DY = 55, YO3_DX = 28;
-  var YO_PTS = { 1: [0, 0], 2: [0, YO2_DY], 3: [YO3_DX, 0], 4: [76, 0], 5: [0, -82] };
+  // the yoyo's five points (the user, 2026-12-21), placed by the yoyo picture's own edges (straight up, right and down
+  // from its middle, in picture pixels: the red yoyo's 83, 77 and 80; setYoShape() for the yoyo picked): 1 its middle;
+  // 2 two thirds of the way down to its bottom edge; 3 just right of its middle; 4 just inside its right edge; 5 just
+  // inside its top edge
+  var FPS = 12, SPEED = 1100, N_BLEND = 48, SPRITE = { w: 178, h: 194 }, YS = { up: 83, right: 77, down: 80 };
+  function yoOff(n) { return n === 2 ? [0, Math.round(YS.down * 2 / 3)] : n === 3 ? [Math.round(YS.right * 0.36), 0] : n === 4 ? [Math.round(YS.right * 0.92), 0] : n === 5 ? [0, -Math.round(YS.up * 0.88)] : [0, 0]; }
+  function setYoShape(sh) { if (sh && sh.up > 10 && sh.right > 10 && sh.down > 10) YS = { up: sh.up, right: sh.right, down: sh.down }; }
+  // a yoyo picture's edges straight up, right and down from its middle, in picture pixels, as it's drawn (the red one at
+  // its own size; a Collection one fitted to the same box, a touch bigger): measured once per picture
+  var shapes = {};
+  function measureYo(img, isRed) {
+    if (!img || !img.naturalWidth) return null;
+    if (shapes[img.src]) return shapes[img.src];
+    try {
+      var nw = img.naturalWidth, nh = img.naturalHeight, c = document.createElement('canvas'); c.width = nw; c.height = nh;
+      var x = c.getContext('2d'); x.drawImage(img, 0, 0); var d = x.getImageData(0, 0, nw, nh).data, cx = Math.floor(nw / 2), cy = Math.floor(nh / 2);
+      function a(px, py) { return d[(py * nw + px) * 4 + 3]; }
+      var top = cy, bot = cy, right = cx; for (var y = 0; y < nh; y++) if (a(cx, y) > 128) { top = y; break; }
+      for (var y2 = nh - 1; y2 >= 0; y2--) if (a(cx, y2) > 128) { bot = y2; break; }
+      for (var x2 = nw - 1; x2 >= 0; x2--) if (a(x2, cy) > 128) { right = x2; break; }
+      var sc = isRed ? SPRITE.w / nw : Math.min(SPRITE.w / nw, SPRITE.h / nh) * 1.05;
+      return (shapes[img.src] = { up: (cy - top) * sc, right: (right - cx) * sc, down: (bot - cy) * sc });
+    } catch (e) { return null; }
+  }
   var FINGERS = { K: { x: 240, y: 641 }, B: { x: 190, y: 700 }, W: { x: 291, y: 712 }, NI: { x: 786, y: 593 }, J: { x: 718, y: 550 }, M: { x: 770, y: 648 } };
   function P(a) { return Array.isArray(a) ? { x: a[0], y: a[1] } : { x: a.x, y: a.y }; }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
@@ -81,7 +100,7 @@
   // e: { f: the frame, yo: where the yoyo is in it }
   function world(e) {
     var f = e.f, pts = f.points || {}, memo = {}, lines = {}, busy = {};
-    function yoPt(n) { var d = YO_PTS[n] || YO_PTS[1]; return d[0] || d[1] ? { x: e.yo.x + d[0], y: e.yo.y + d[1] } : e.yo; }
+    function yoPt(n) { var d = yoOff(n); return d[0] || d[1] ? { x: e.yo.x + d[0], y: e.yo.y + d[1] } : e.yo; }
     function findS(id) { var ss = f.strings || []; for (var i = 0; i < ss.length; i++) if (ss[i].id === id) return ss[i]; return null; }
     function pt(id) {
       if (memo.hasOwnProperty(id)) return memo[id];
@@ -284,6 +303,6 @@
     framesOf(t.blocks, function (f) { f.points = f.points || {}; f.strings = f.strings || []; });
     return t;
   }
-  window.TRICK_PLAYER = { FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, YO_PTS: YO_PTS, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
+  window.TRICK_PLAYER = { FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, yoOff: yoOff, setYoShape: setYoShape, measureYo: measureYo, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
     along: along, nearestOn: nearestOn, pointIds: pointIds, timing: timing, remap: remap, flatten: flatten, framesOf: framesOf, sceneOf: sceneOf, sceneAt: sceneAt, duration: duration, convert: convert };
 })();
