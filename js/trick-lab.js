@@ -199,7 +199,7 @@
   }
 
   /* ---------- the timeline ---------- */
-  var MARK = { catch: COL.yellow, release: '#ffffff', add: 'rgb(242, 32, 15)', remove: 'rgb(242, 32, 15)', anchor: 'rgb(120, 220, 255)', slack: 'rgb(140, 255, 140)', taut: 'rgb(140, 255, 140)' };
+  var MARK = { catch: COL.yellow, release: '#ffffff', add: 'rgb(242, 32, 15)', remove: 'rgb(242, 32, 15)', anchor: 'rgb(120, 220, 255)', land: 'rgb(255, 120, 220)', yopass: 'rgba(255,255,255,.55)', front: 'rgba(255,255,255,.55)', slack: 'rgb(140, 255, 140)', taut: 'rgb(140, 255, 140)' };
   function drawTimeline() {
     var dpr = window.devicePixelRatio || 1, w = Math.round(tl.clientWidth * dpr), h = Math.round(tl.clientHeight * dpr);
     if (!w || !h) return;
@@ -395,7 +395,7 @@
   // happens there), and where a string stretches past its length
   function scan() {
     var dt = 1 / 120, prev = null, found = [], over = [], P = points(), decided = [];
-    trick.sections.forEach(function (sec, i) { (sec.events || []).forEach(function (e) { if ((e.type === 'catch' || e.type === 'pass') && E.sections[i]) decided.push({ s: e.s, at: e.at, time: E.sections[i].t0 + (e.t || 0) }); }); });
+    trick.sections.forEach(function (sec, i) { (sec.events || []).forEach(function (e) { if (E.sections[i] && /^(catch|pass|land|yopass)$/.test(e.type)) decided.push({ yo: e.type === 'land' || e.type === 'yopass', s: e.s, at: e.at, time: E.sections[i].t0 + (e.t || 0) }); }); });
     for (var n = 0, N = Math.ceil(E.total / dt), tt = 0; n <= N; n++, tt = Math.min(E.total, n * dt)) {
       var sc = E.at(tt), now = {};
       sc.strs.forEach(function (L, k) {
@@ -406,20 +406,28 @@
         for (var j = 0; j < L.length - 1; j++) {
           var A = L[j], B = L[j + 1], A0 = was.L[j], B0 = was.L[j + 1], r0 = sc.routes[k].route[j], r1 = sc.routes[k].route[j + 1];
           if (Math.hypot(B.x - A.x, B.y - A.y) < 8) continue;
+          if (!r0.yo && !r1.yo) {   // (the yoyo's path through this piece of string: from either side)
+            var Y0 = prev.__yo, Y = sc.yo, d0 = (B0.x - A0.x) * (Y0.y - A0.y) - (B0.y - A0.y) * (Y0.x - A0.x), d1 = (B.x - A.x) * (Y.y - A.y) - (B.y - A.y) * (Y.x - A.x);
+            if (d0 * d1 < 0) {
+              var ll = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), uu = ((Y.x - A.x) * (B.x - A.x) + (Y.y - A.y) * (B.y - A.y)) / ll;
+              if (uu > 0.02 && uu < 0.98 && !found.some(function (f) { return f.yo && f.s === L.id && tt - f.time < 0.12; }))
+                found.push({ yo: true, time: tt, s: L.id, i: j + 1, x: Y.x, y: Y.y });
+            }
+          }
           P.forEach(function (pt) {
             if (sameA(pt.a, r0) || sameA(pt.a, r1) || Math.hypot(pt.x - A.x, pt.y - A.y) < 6 || Math.hypot(pt.x - B.x, pt.y - B.y) < 6) return;
             var c0 = (B0.x - A0.x) * (pt.y - A0.y) - (B0.y - A0.y) * (pt.x - A0.x), c1 = (B.x - A.x) * (pt.y - A.y) - (B.y - A.y) * (pt.x - A.x);
             if (!(c0 * c1 < 0)) return;
             var l2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), u = ((pt.x - A.x) * (B.x - A.x) + (pt.y - A.y) * (B.y - A.y)) / l2;
             if (u < 0.02 || u > 0.98) return;
-            if (found.some(function (f) { return f.s === L.id && sameA(f.at, pt.a) && tt - f.time < 0.12; })) return;
+            if (found.some(function (f) { return !f.yo && f.s === L.id && sameA(f.at, pt.a) && tt - f.time < 0.12; })) return;
             found.push({ time: tt, s: L.id, at: pt.a, i: j + 1, x: pt.x, y: pt.y });
           });
         }
       });
-      prev = now;
+      now.__yo = sc.yo; prev = now;
     }
-    found.forEach(function (f) { f.done = decided.some(function (d) { return d.s === f.s && sameA(d.at, f.at) && Math.abs(d.time - f.time) < 0.2; }); });
+    found.forEach(function (f) { f.done = decided.some(function (d) { return !!d.yo === !!f.yo && d.s === f.s && (f.yo || sameA(d.at, f.at)) && Math.abs(d.time - f.time) < 0.2; }); });
     CROSS = found.filter(function (f) { return !f.done; });
     // the stretches, as runs of time
     STRETCH = [];
@@ -493,7 +501,10 @@
     var sig = JSON.stringify([sc.routes, trick.lens, moving, ask && [ask.s, ask.time], CROSS.length, STRETCH.length]);
     if (sig === strSig) return; strSig = sig;
     strsBox.innerHTML = sc.routes.map(function (r) {
-      var mids = r.route.slice(1, -1).map(function (a, i) { return a.yo || a.s ? '' : btn('srel" data-s="' + r.id + '" data-i="' + (i + 1), 'Release ' + nm(a)); }).join('');
+      var mids = r.route.slice(1, -1).map(function (a, i) {
+        if (a.yo && a.lid) return ' <label>Bend <input type="range" min="0" max="100" step="5" data-v="bend" data-lid="' + a.lid + '" value="' + Math.round(a.bend * 100) + '"></label> ' + btn('srel" data-s="' + r.id + '" data-i="' + (i + 1), 'Let go of the yoyo');
+        return a.yo || a.s ? '' : btn('srel" data-s="' + r.id + '" data-i="' + (i + 1), 'Release ' + nm(a));
+      }).join('');
       var on = moving && moving.s === r.id;
       return '<div class="arc-str"><b>' + r.id + '</b> <span>' + r.route.map(nm).join(' → ') + '</span> ' +
         btn('sfront" data-s="' + r.id, r.front ? 'In front' : 'Behind', 'In front of the yoyo or behind it: click to swap') +
@@ -504,17 +515,26 @@
     }).join('') || '<div class="arc-str"><i>No strings here. “+ String” adds one at the playhead.</i></div>';
     if (ask) {
       askBox.hidden = false;
-      askBox.innerHTML = 'String <b>' + ask.s + '</b> sweeps across <b>' + nm(ask.at) + '</b> (frame ' + Math.round(ask.time * FPS) + '). ' + btn('catch', 'Catch it') + ' ' + btn('pass', 'Pass by');
-    } else askBox.hidden = true;
+      askBox.innerHTML = ask.yo
+        ? 'The yoyo crosses string <b>' + ask.s + '</b> (frame ' + Math.round(ask.time * FPS) + '). ' + btn('yofront', 'Pass in front') + ' ' + btn('yobehind', 'Pass behind') + ' ' + btn('land', 'Land on it') +
+          ' <label title="How far the string gives under the yoyo: 0% it stays straight and the yoyo rides along it; 100% the yoyo follows your path and the string folds all the way">Bend <input type="range" min="0" max="100" step="5" data-v="askbend" value="' + askBend + '"> <span data-v="askbendv">' + askBend + '%</span></label>'
+        : 'String <b>' + ask.s + '</b> sweeps across <b>' + nm(ask.at) + '</b> (frame ' + Math.round(ask.time * FPS) + '). ' + btn('catch', 'Catch it') + ' ' + btn('pass', 'Pass by');
+    } else { askBox.hidden = true; askBox.innerHTML = ''; }
     var w = [];
-    if (CROSS.length) w.push(CROSS.length + (CROSS.length === 1 ? ' sweep' : ' sweeps') + ' across a finger to decide (? on the timeline)');
+    if (CROSS.length) w.push(CROSS.length + (CROSS.length === 1 ? ' crossing' : ' crossings') + ' to decide (? on the timeline)');
     STRETCH.forEach(function (r) { w.push('String ' + r.s + ' stretches past its length, frames ' + Math.round(r.t0 * FPS) + '–' + Math.round(r.t1 * FPS)); });
     warn.textContent = w.join(' · ');
   }
-  function decide(catchIt) {
-    var c = firstAsk(); if (!c) return;
-    if (catchIt) addEvent({ type: 'catch', s: c.s, at: c.at, i: c.i }, c.time);
-    else addEvent({ type: 'pass', s: c.s, at: c.at }, c.time);
+  var askBend = 50;
+  function decide(how) {
+    var c = firstAsk(); if (!c || !!c.yo !== /^(yofront|yobehind|land)$/.test(how)) return;   // (only the question being asked)
+    if (how === 'catch') addEvent({ type: 'catch', s: c.s, at: c.at, i: c.i }, c.time);
+    else if (how === 'pass') addEvent({ type: 'pass', s: c.s, at: c.at }, c.time);
+    else if (how === 'yofront' || how === 'yobehind') addEvent({ type: 'yopass', s: c.s, side: how === 'yofront' ? 'front' : 'behind' }, c.time);
+    else if (how === 'land') {
+      var n = 0; trick.sections.forEach(function (sec) { (sec.events || []).forEach(function (e) { var m = /^L(\d+)$/.exec(e.lid || ''); if (m) n = Math.max(n, +m[1]); }); });
+      addEvent({ type: 'land', s: c.s, i: c.i, bend: askBend / 100, lid: 'L' + (n + 1) }, c.time);
+    }
   }
 
   /* ---------- the buttons, keys and checkboxes ---------- */
@@ -524,7 +544,7 @@
     if (a === 'play') { if (playing) stop(); else play(); }
     else if (a === 'back') frameStep(-1); else if (a === 'fwd') frameStep(1); else if (a === 'start') { stop(); setT(0); }
     else if (a.indexOf('t-') === 0) { tool = a.slice(2); pending = null; strPend = null; moving = null; syncUI(); draw(); }
-    else if (a === 'catch' || a === 'pass') decide(a === 'catch');
+    else if (/^(catch|pass|yofront|yobehind|land)$/.test(a)) decide(a);
     else if (a === 'sfront') { var id = b.getAttribute('data-s'), r0 = E.at(t).routes.filter(function (r) { return r.id === id; })[0]; if (r0) addEvent({ type: 'front', s: id, front: !r0.front }); }
     else if (a === 'srel') { var id2 = b.getAttribute('data-s'), r1 = E.at(t).routes.filter(function (r) { return r.id === id2; })[0]; if (r1) addEvent({ type: 'release', s: id2, at: r1.route[+b.getAttribute('data-i')] }); }
     else if (a === 'smove') { var mv = { s: b.getAttribute('data-s'), end: +b.getAttribute('data-end') }; moving = moving && moving.s === mv.s && moving.end === mv.end ? null : mv; strPend = null; note.textContent = moving ? 'Click where this end goes now: a finger, a pivot, the yoyo or another string.' : HINT[tool]; strSig = ''; draw(); }
@@ -546,9 +566,11 @@
     var v = e.target.getAttribute('data-v'); if (!v) return;
     if (v === 'easeIn' || v === 'easeOut') { var c2 = e.target.checked; change(function () { trick.sections[cs][v] = c2; }); }
     else if (v === 'snap') snapOn = e.target.checked;
+    else if (v === 'bend') { var lid = e.target.getAttribute('data-lid'), bv = +e.target.value / 100; change(function () { trick.sections.forEach(function (sec) { (sec.events || []).forEach(function (ev) { if (ev.lid === lid) ev.bend = bv; }); }); }); }
     else if (v === 'len') { var id = e.target.getAttribute('data-s'), L = Math.max(100, Math.min(3000, +e.target.value || 700)); change(function () { trick.lens = trick.lens || {}; trick.lens[id] = L; }); }
   });
   tools.addEventListener('input', function (e) {
+    if (e.target.getAttribute('data-v') === 'askbend') { askBend = +e.target.value; var sp = tools.querySelector('[data-v=askbendv]'); if (sp) sp.textContent = askBend + '%'; return; }
     if (e.target.getAttribute('data-v') !== 'speed' || sel < 0) return;
     var pc = trick.sections[cs].path[sel]; if (!pc) return;
     if (!tools.__speedUndo) { undo.push(JSON.stringify(trick)); tools.__speedUndo = true; }

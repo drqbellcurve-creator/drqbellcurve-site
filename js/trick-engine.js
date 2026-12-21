@@ -15,7 +15,10 @@
        yoyo is always on it.
      events: catch { s, at, i } (the string bends round at, as its i-th point), release { s, at }, add { s, route, front },
        remove { s }, anchor { s, end: 0 | 1, at }, front { s, front } (in front of the yoyo or behind it), pass { s, at }
-       (the maker chose to let the string pass by a finger it swept across: kept so they aren't asked again; changes nothing).
+       (the maker chose to let the string pass by a finger it swept across: kept so they aren't asked again; changes nothing),
+       yopass { s, side: 'front' | 'behind' } (the yoyo's path crossed the string, in front of it or behind it),
+       land { s, i, bend, lid } (the yoyo landed on the string: it folds there, two segments out of the yoyo; bend 0 to 1).
+
      trick.lens: { stringId: most picture pixels it can stretch to } (700 if not set): only for the stretch warning. */
 (function () {
   'use strict';
@@ -125,11 +128,13 @@
         else if (e.type === 'release') { for (var i = 1; i < s.route.length - 1; i++) if (same(s.route[i], e.at)) { s.route.splice(i, 1); break; } }
         else if (e.type === 'anchor') s.route[e.end ? s.route.length - 1 : 0] = e.at;
         else if (e.type === 'front') s.front = !!e.front;
+        else if (e.type === 'yopass') s.front = e.side === 'behind';   // (the yoyo went behind the string: the string's in front)
+        else if (e.type === 'land') s.route.splice(Math.max(1, Math.min(s.route.length - 1, e.i == null ? 1 : e.i)), 0, { yo: 1, bend: e.bend == null ? 0.5 : e.bend, lid: e.lid });
       });
       return S2;
     }
     function at(t) {
-      var yo = yoAt(t), S2 = stringsAt(t);
+      var yo0 = yoAt(t), yo = yo0, S2 = stringsAt(t);
       function where(a, depth) {
         if (a.f) return ch[a.f] || { x: 0, y: 0 };
         if (a.p) return pivots[a.p] || { x: 0, y: 0 };
@@ -143,6 +148,17 @@
         var want = tot * u; for (i = 1; i < L.length; i++) { var d = dist(L[i - 1], L[i]); if (want <= d || i === L.length - 1) { var w = d ? Math.min(1, want / d) : 0; return { x: L[i - 1].x + (L[i].x - L[i - 1].x) * w, y: L[i - 1].y + (L[i].y - L[i - 1].y) * w }; } want -= d; }
         return L[0];
       }
+      // a yoyo landed on a string: the string folds at the yoyo; how far it gives (bend 0 to 1) holds the yoyo back
+      // toward the line the string would run along without it
+      S2.some(function (s) {
+        return s.route.some(function (a, i) {
+          if (!a.yo || a.bend == null || i < 1 || i > s.route.length - 2 || s.route[i - 1].yo || s.route[i + 1].yo) return false;
+          var A = where(s.route[i - 1], 0), B = where(s.route[i + 1], 0), l2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y);
+          var u = l2 ? Math.max(0, Math.min(1, ((yo0.x - A.x) * (B.x - A.x) + (yo0.y - A.y) * (B.y - A.y)) / l2)) : 0, N = { x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u };
+          yo = { x: N.x + (yo0.x - N.x) * a.bend, y: N.y + (yo0.y - N.y) * a.bend };
+          return true;
+        });
+      });
       return { yo: yo, routes: S2, strs: S2.map(function (s) { var L = pts(s); L.front = s.front; L.id = s.id; return L; }) };
     }
     var markers = [];
