@@ -13,7 +13,28 @@ function at(sec) {
   var yo = { x: A[0] + (B[0] - A[0]) * u, y: A[1] + (B[1] - A[1]) * u };
   var same = A[2].length === B[2].length && A[2].every(function (s, k) { return s.length === B[2][k].length && s[0] === B[2][k][0]; });
   var strs = (same ? A[2].map(function (s, k) { return s.map(function (v, j) { return j ? v + (B[2][k][j] - v) * u : v; }); }) : A[2]).map(pts);
-  return { yo: yo, strs: strs };
+  return { yo: yo, strs: unstray(yo, strs, sec) };
+}
+// (the user, 2026-12-20: for ZIP and the Trick Library alike) in the last two moves the baked yoyo runs ahead of the
+// strings tied to it, leaving a string's end in the air for a frame or two. Every string is kept; an end that has fallen
+// behind (at no hand, not on another string, further from the yoyo than the TIE the trick ties them at) is put back on
+// the yoyo's edge, the same way out from its middle, hidden behind it. The yoyo's path, the timing and the length are
+// unchanged
+var FIX_FROM = 8.5, TIE = 72, HANDS = [[190, 700], [240, 641], [291, 712], [786, 593], [789, 584], [786, 598]];
+function unstray(yo, strs, t) {
+  if (t < FIX_FROM) return strs;
+  function d(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  var S = strs.map(function (L) { var o = L.map(function (p) { return { x: p.x, y: p.y }; }); if (L.front) o.front = true; return o; });
+  S.forEach(function (L, k) {
+    [0, L.length - 1].forEach(function (e) {
+      var p = L[e];
+      if (HANDS.some(function (h) { return Math.hypot(h[0] - p.x, h[1] - p.y) < 25; })) return;
+      if (strs.some(function (M, kk) { return M.some(function (q, qi) { return (kk !== k || Math.abs(qi - e) > 1) && d(q, p) < 8; }); })) return;
+      var r = d(yo, p);
+      if (r > TIE && r < 400) { p.x = yo.x + (p.x - yo.x) * TIE / r; p.y = yo.y + (p.y - yo.y) * TIE / r; }
+    });
+  });
+  return S;
 }
 window.ZIP_RANCID = { total: D.total, B: { x: D.B[0], y: D.B[1] }, at: at };
 })();

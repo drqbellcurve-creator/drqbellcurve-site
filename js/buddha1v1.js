@@ -983,20 +983,34 @@
   }
   // the corner button: four corner marks, bright while full-window play is on
   // (the arcade: ZIP's PRESS F button, its corners and its words, in the same bottom-right corner; F does it too)
-  var SIZE_BTN = window.ARCADE ? { w: 74, h: 42 } : { w: 34, h: 26 };
-  function sizeBtn() { return { x: CW - SIZE_BTN.w - 8, y: CH - SIZE_BTN.h - 8, w: SIZE_BTN.w, h: SIZE_BTN.h }; }
+  var SIZE_BTN = { w: 34, h: 26 };
+  // ZIP's PRESS F, in ZIP's game units: 92 x 54 drawn at 0.85 from its bottom-left corner, 22 in from the right, 12 up
+  var PF = { k: 0.85, w: 92, h: 54, bottom: 640 - 12 }; PF.x = 1045 - 22 - Math.round(PF.w * PF.k);
+  function sizeBtn() {
+    if (window.ARCADE) { var f = CW / 1045; return { x: PF.x * f, y: CH - (640 - PF.bottom + PF.h * PF.k) * f, w: PF.w * PF.k * f, h: PF.h * PF.k * f }; }
+    return { x: CW - SIZE_BTN.w - 8, y: CH - SIZE_BTN.h - 8, w: SIZE_BTN.w, h: SIZE_BTN.h };
+  }
   function drawSizeBtn() {
     if (!sitePage) return;
     if (window.ARCADE) {
-      var bb = sizeBtn(), a = bigNow ? 9 : 13;
-      ctx.strokeStyle = COL.yellow; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
-      [[bb.x, bb.y, 1, 1], [bb.x + bb.w, bb.y, -1, 1], [bb.x, bb.y + bb.h, 1, -1], [bb.x + bb.w, bb.y + bb.h, -1, -1]].forEach(function (q) {
+      // ZIP's PRESS F exactly: drawn in ZIP's game units (its 1045 x 640 box) a game pixel at a time, then laid on this
+      // canvas at the same size and corner (this one's narrower: f to a game unit)
+      var f = CW / 1045, x0 = PF.x - 6, y0 = PF.bottom - PF.h * PF.k - 6, wz = PF.w * PF.k + 12, hz = PF.h * PF.k + 12;
+      var off = drawSizeBtn.off || (drawSizeBtn.off = document.createElement('canvas'));
+      off.width = Math.ceil(wz / PIX); off.height = Math.ceil(hz / PIX);
+      var o = off.getContext('2d'); o.clearRect(0, 0, off.width, off.height);
+      o.save(); o.scale(1 / PIX, 1 / PIX); o.translate(-x0, -y0); o.translate(PF.x, PF.bottom); o.scale(PF.k, PF.k); o.translate(0, -PF.h);
+      var a = bigNow ? 13 : 18, w = PF.w, h = PF.h;
+      o.strokeStyle = COL.yellow; o.lineWidth = 4; o.lineCap = 'round'; o.lineJoin = 'round'; o.beginPath();
+      [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]].forEach(function (q) {
         var cx = q[0], cy = q[1], dx = q[2], dy = q[3];
-        if (!bigNow) { ctx.moveTo(cx + dx * a, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy * a); }
-        else { var ix = cx + dx * a, iy = cy + dy * a; ctx.moveTo(cx, iy); ctx.lineTo(ix, iy); ctx.lineTo(ix, cy); }
+        if (!bigNow) { o.moveTo(cx + dx * a, cy); o.lineTo(cx, cy); o.lineTo(cx, cy + dy * a); }
+        else { var ix = cx + dx * a, iy = cy + dy * a; o.moveTo(cx, iy); o.lineTo(ix, iy); o.lineTo(ix, cy); }
       });
-      ctx.stroke();
-      ctx.font = 'bold 13px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = COL.yellow; ctx.fillText('PRESS F', bb.x + bb.w / 2, bb.y + bb.h / 2 + 1); ctx.textBaseline = 'alphabetic';
+      o.stroke();
+      o.font = 'bold 18px ' + FONT; o.textAlign = 'center'; o.textBaseline = 'alphabetic'; o.fillStyle = COL.yellow; o.fillText('PRESS F', w / 2, h / 2 + 7);
+      o.restore();
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(off, 0, 0, off.width, off.height, x0 * f, CH - (640 - y0) * f, wz * f, hz * f); ctx.imageSmoothingEnabled = true;
       return;
     }
     var b = sizeBtn(), c = 9;
