@@ -1,10 +1,13 @@
 /* The Trick Laboratory (zip.html, its TRICK LABORATORY tab; the user's plan of 2026-12-20): players animate their own
    tricks and submit them to the Trick Library. Built in phases. Phase 1: the joined boxes, the canvas with the
-   character and his finger pivots, the timeline (play, stop, scrub, frame by frame). Phase 2 (this): the yoyo's path,
-   section by section, from pieces: lines, circles and ellipses (swept round as far as wanted: the trim), curves through
+   character and his finger pivots, the timeline (play, stop, scrub, frame by frame). Phase 2: the yoyo's path,
+   section by section, from pieces: lines, circles (swept round as far as wanted: the trim), curves through
    points, and freehand (smoothed into a curve through points); each piece starts where the last ended, so the path
    can't come apart; each has its own speed; a section eases in and out if set. Sections chain: each starts where the
    one before ended, and going back to change one carries the later ones along. Undo, and the draft kept in this browser.
+   Phase 3 (this): strings, each end on a finger, a pivot, the yoyo or a point along another string; one sweeping across a
+   finger or pivot stops the playback and asks: catch it or pass by. Release, in front of the yoyo or behind it, move an
+   end, take a string away, the maker's own pivots, and the stretch warning (each string's length, 700 unless set).
    The trick itself is data (see js/trick-engine.js); this file is the tool. */
 (function () {
   'use strict';
@@ -24,11 +27,13 @@
 
   /* ---------- the trick being made (the draft: kept in this browser as it changes) ---------- */
   var DRAFT_KEY = 'trickLabDraft';
+  // a new trick starts in a breakaway (the user, 2026-12-20): the yoyo held up to the left, on the string from his knot
+  var BREAKAWAY = { x: -215, y: 185 };   // (650 from the knot: inside a string's 700)
   function blank() {
-    var T = TE.TRAPEZE;
-    return { v: 1, title: '', char: 'zip', pivots: [],
-      start: { yo: { x: T.x, y: T.y }, strings: [{ id: 's1', route: [{ f: 'K' }, { yo: 1 }, { f: 'NI' }] }] },
-      sections: [{ from: { x: T.x, y: T.y }, path: [], easeIn: true, easeOut: true, events: [] }] };
+    var B = BREAKAWAY;
+    return { v: 1, title: '', char: 'zip', pivots: [], lens: {},
+      start: { yo: { x: B.x, y: B.y }, strings: [{ id: 's1', route: [{ f: 'K' }, { yo: 1 }] }] },
+      sections: [{ from: { x: B.x, y: B.y }, path: [], easeIn: true, easeOut: true, events: [] }] };
   }
   // a test trick written by hand (roughly Buddha's Revenge's first move), to see the player work
   function test() {
@@ -44,7 +49,7 @@
   }
   var trick = (function () { try { var d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && d.v === 1 && d.sections && d.sections.length) return d; } catch (e) {} return blank(); })();
   var E = TE.build(trick), t = 0, playing = false, cs = 0, tool = 'line', sel = -1, pending = null, snapOn = true, undo = [];
-  function rebuild() { E = TE.build(trick); if (t > E.total) t = E.total; }
+  function rebuild() { E = TE.build(trick); if (t > E.total) t = E.total; scan(); }
   function save() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(trick)); } catch (e) {} }
   function change(fn) { undo.push(JSON.stringify(trick)); if (undo.length > 80) undo.shift(); fn(); rebuild(); save(); draw(); syncUI(); }
   function undoIt() { if (!undo.length) return; trick = JSON.parse(undo.pop()); cs = Math.min(cs, trick.sections.length - 1); sel = -1; pending = null; rebuild(); save(); draw(); syncUI(); }
@@ -67,6 +72,10 @@
     '.arc-fr{font:bold 13px Georgia,serif;color:var(--yellow);margin-left:6px}' +
     '.arc-tlrow label{font:13px "Times New Roman",Times,serif;color:#fff;display:inline-flex;align-items:center;gap:3px;cursor:pointer}' +
     '.arc-tlrow input[type=range]{width:120px;accent-color:var(--yellow)}' +
+    '.arc-strs{margin-top:6px;display:flex;flex-direction:column;gap:4px}.arc-str{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font:14px "Times New Roman",Times,serif}.arc-str b{color:var(--yellow);font:bold 13px Georgia,serif}' +
+    '.arc-str input[type=number]{width:62px;font:13px Georgia,serif}' +
+    '.arc-ask{margin-top:8px;padding:6px 10px;border:2px solid var(--yellow);color:#fff;font:15px "Times New Roman",Times,serif}.arc-ask[hidden]{display:none}.arc-ask b{color:var(--yellow)}' +
+    '.arc-warn{font:bold 12px Georgia,serif;color:rgb(255, 140, 120)}' +
     '.arc-labnote{margin:8px 0 0;font-style:italic;color:rgba(255,255,255,.85);min-height:1.2em}';
   document.head.appendChild(css);
   gameBox.classList.add('arc-labjoin-top'); lbBox.classList.add('arc-labjoin-bot');
@@ -80,11 +89,13 @@
     '<div class="arc-tlrow"><span class="lbl">Section</span>' + btn('secprev', '◀', 'The section before') + '<span class="arc-fr" data-v="sec"></span>' + btn('secnext', '▶', 'The next section') +
       btn('secadd', '+ Section', 'A new section after this one, starting where it ends') + btn('secdel', 'Delete section') + '<span class="sep"></span>' +
       '<label><input type="checkbox" data-v="easeIn"> Ease in</label><label><input type="checkbox" data-v="easeOut"> Ease out</label></div>' +
-    '<div class="arc-tlrow"><span class="lbl">Path</span>' + btn('t-edit', 'Edit', 'Pick a piece; drag its ends or points') + btn('t-line', 'Line') + btn('t-circle', 'Circle') + btn('t-ellipse', 'Ellipse') +
+    '<div class="arc-tlrow"><span class="lbl">Path</span>' + btn('t-edit', 'Edit', 'Pick a piece; drag its ends or points') + btn('t-line', 'Line') + btn('t-circle', 'Circle') +
       btn('t-curve', 'Curve', 'A smooth curve through points you click') + btn('t-free', 'Freehand') + '<span class="sep"></span>' + btn('del', 'Delete piece') + btn('undo', 'Undo', 'Undo (Ctrl+Z)') +
       '<span class="sep"></span><label>Speed <input type="range" min="0.25" max="3" step="0.05" data-v="speed"></label><span class="arc-fr" data-v="speedv"></span>' +
       '<span class="sep"></span><label><input type="checkbox" data-v="snap" checked> Snap to fingers</label></div>' +
-    '<div class="arc-tlrow">' + btn('new', 'New trick', 'Start again from the trapeze') + btn('test', 'Load the test trick') + '</div>' +
+    '<div class="arc-tlrow"><span class="lbl">Strings</span>' + btn('t-string', '+ String', 'Click one end, then the other: a finger, a pivot, the yoyo or another string') + btn('t-pivot', '+ Pivot', 'Click to place a pivot; click one to take it away') + '<span class="sep"></span><span class="arc-warn"></span></div>' +
+    '<div class="arc-ask" hidden></div><div class="arc-strs"></div>' +
+    '<div class="arc-tlrow">' + btn('new', 'New trick', 'Start again from a breakaway') + btn('test', 'Load the test trick') + '</div>' +
     '<p class="arc-labnote"></p>';
   var tl = tools.querySelector('.arc-tl'), fr = tools.querySelector('.arc-fr'), playBtn = tools.querySelector('[data-a="play"]'), note = tools.querySelector('.arc-labnote');
   function q(sel2) { return tools.querySelector(sel2); }
@@ -92,8 +103,9 @@
     edit: 'Click a piece to pick it (its speed shows on the slider); drag its end, its points or a circle’s middle to reshape or trim it.',
     line: 'Click where the line ends. It starts where the path is now.',
     circle: 'Click the circle’s middle: it goes through where the path is now. Then move round it as far as you want, and click.',
-    ellipse: 'Click the ellipse’s middle, move to shape it and click; then move round it as far as you want, and click.',
     curve: 'Click points for the curve to pass through; double-click or press Enter to finish (Esc to drop it).',
+    string: 'Click where the new string’s first end goes (a finger, a pivot, the yoyo or another string), then its other end. It appears at the playhead.',
+    pivot: 'Click to place a pivot a string can catch on (it has no finger: anywhere you like). Click a pivot to take it away.',
     free: 'Hold the mouse down and draw; it becomes a smooth curve through points when you let go.'
   };
   function syncUI() {
@@ -138,6 +150,11 @@
       dot(E.fingers[n], k, 5, null, COL.yellow);
       var m = VIEW.map(E.fingers[n]); g.fillStyle = COL.yellow; g.fillText(n, (m.x + 8) * k, (m.y - 10) * k);
     });
+    // the maker's own pivots: white
+    (trick.pivots || []).forEach(function (pv) {
+      dot(pv, k, 5, null, '#ffffff');
+      var m = VIEW.map(pv); g.fillStyle = '#ffffff'; g.fillText(pv.id, (m.x + 8) * k, (m.y - 10) * k);
+    });
     // the path: the other sections faint, this one bright, the piece picked in white
     E.sections.forEach(function (s, i) {
       if (i === cs) return;
@@ -156,25 +173,24 @@
     if (pending) drawPending(k);
     // the strings and the yoyo, at the playhead
     var sc = E.at(t);
-    sc.strs.forEach(function (L) { if (!L.front) poly(L, k, COL.string, 2 * 1.95); });
+    function sCol(L) { return polyLen(L) > lenOf(L.id) ? 'rgb(255, 90, 70)' : COL.string; }   // (stretched past its length: red)
+    sc.strs.forEach(function (L) { if (!L.front) poly(L, k, sCol(L), 2 * 1.95); });
     var im = yoyoPic(), y = VIEW.map(sc.yo), w = SH.SPRITE.w * VIEW.yoScale, h = SH.SPRITE.h * VIEW.yoScale;
     if (ready(im)) {
       if (im !== red) { var kk = Math.min(w / im.naturalWidth, h / im.naturalHeight) * 1.05; w = im.naturalWidth * kk; h = im.naturalHeight * kk; }
       g.drawImage(im, (y.x - w / 2) * k, (y.y - h / 2) * k, w * k, h * k);
     }
-    sc.strs.forEach(function (L) { if (L.front) poly(L, k, COL.string, 2 * 1.95); });
+    sc.strs.forEach(function (L) { if (L.front) poly(L, k, sCol(L), 2 * 1.95); });
+    var c = firstAsk(); if (c && t >= c.time - 0.5 / FPS) { dot(c, k, 11, null, 'rgb(255, 160, 40)'); dot(c, k, 15, null, 'rgb(255, 160, 40)'); }
+    if (strPend) dot(strPend, k, 7, 'rgb(140, 255, 140)');
     ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, 0, 0, cv.width, cv.height);
-    drawTimeline();
+    drawTimeline(); renderStrs();
   }
   // a piece being made, dashed
   function drawPending(k) {
     var S = chainEnd(), pc = pendingPiece();
     if (pc) { var fn = TE.pieceFn(pc, S), pts = []; for (var i = 0; i <= 120; i++) pts.push(fn(i / 120)); poly(pts, k, COL.yellow, 2, [6, 5]); }
     if (pending.c) dot(pending.c, k, 4, null, '#ffffff');
-    if (pending.kind === 'ellipse' && !pending.fixed && pending.rx) {   // (its whole shape, while it's being shaped)
-      var o = []; for (var a = 0; a <= 64; a++) o.push({ x: pending.c.x + pending.rx * Math.cos(a / 64 * Math.PI * 2), y: pending.c.y + pending.ry * Math.sin(a / 64 * Math.PI * 2) });
-      poly(o, k, 'rgba(255,255,255,.5)', 1.5, [4, 4]);
-    }
     if (pending.kind === 'circle' && pending.r) {
       var o2 = []; for (var b = 0; b <= 64; b++) o2.push({ x: pending.c.x + pending.r * Math.cos(b / 64 * Math.PI * 2), y: pending.c.y + pending.r * Math.sin(b / 64 * Math.PI * 2) });
       poly(o2, k, 'rgba(255,255,255,.5)', 1.5, [4, 4]);
@@ -205,6 +221,9 @@
       if (m.type === 'section') { x.fillStyle = 'rgb(242, 32, 15)'; x.fillRect(xx - 1 * dpr, 4 * dpr, 2 * dpr, h - 24 * dpr); return; }
       x.fillStyle = MARK[m.type] || '#fff'; x.beginPath(); x.moveTo(xx, 22 * dpr); x.lineTo(xx - 5 * dpr, 30 * dpr); x.lineTo(xx + 5 * dpr, 30 * dpr); x.closePath(); x.fill();
     });
+    STRETCH.forEach(function (r) { x.fillStyle = 'rgb(255, 90, 70)'; x.fillRect(X(r.t0), h - 23 * dpr, Math.max(2 * dpr, X(r.t1) - X(r.t0)), 3 * dpr); });
+    x.font = 'bold ' + (11 * dpr) + 'px Georgia, serif'; x.textAlign = 'center';
+    CROSS.forEach(function (c2) { var xx = X(c2.time); x.fillStyle = 'rgb(255, 160, 40)'; x.fillRect(xx - 1 * dpr, 20 * dpr, 2 * dpr, h - 40 * dpr); x.fillText('?', xx, 44 * dpr); });
     var px = X(t); x.fillStyle = COL.yellow; x.fillRect(px - 1 * dpr, 0, 2 * dpr, h - 20 * dpr);
     fr.textContent = 'Frame ' + Math.round(t * FPS) + ' of ' + E.frames + '   ·   ' + t.toFixed(2) + ' s';
   }
@@ -229,7 +248,8 @@
   function tick(ts) {
     if (!playing) return;
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; last = ts;
-    t += dt; if (t >= E.total) { t = E.total; stop(); }
+    var t0 = t; t += dt; if (t >= E.total) { t = E.total; stop(); }
+    var c = firstAsk(); if (c && t0 < c.time && t >= c.time) { t = c.time; stop(); }   // (a string sweeps across a finger: stop and ask)
     draw(); if (playing) requestAnimationFrame(tick);
   }
 
@@ -251,9 +271,8 @@
   function pendingPiece() {
     if (!pending) return null;
     if (pending.kind === 'line' && pending.to) return { type: 'line', to: pending.to };
-    if ((pending.kind === 'circle' || pending.kind === 'ellipse') && pending.sweep != null) {
-      var rx = pending.kind === 'circle' ? pending.r : pending.rx, ry = pending.kind === 'circle' ? pending.r : pending.ry;
-      return { type: 'arc', c: pending.c, rx: rx, ry: ry, a0: deg(pending.a0), a1: deg(pending.a0 + pending.sweep) };
+    if (pending.kind === 'circle' && pending.sweep != null) {
+      return { type: 'arc', c: pending.c, rx: pending.r, ry: pending.r, a0: deg(pending.a0), a1: deg(pending.a0 + pending.sweep) };
     }
     if (pending.kind === 'curve' && pending.pts.length) return { type: 'curve', pts: pending.pts.concat(pending.mouse ? [pending.mouse] : []).map(function (p) { return [p.x, p.y]; }) };
     return null;
@@ -286,18 +305,13 @@
     if (window.ARCADE.tab !== 'lab' || e.button !== 0) return;
     stop();
     var p = evPoint(e), S = chainEnd();
+    if (stringClick(p)) return;
     if (tool === 'edit') { drag = pick(p); if (!drag) { sel = pieceAt(p); syncUI(); draw(); } else { undo.push(JSON.stringify(trick)); sel = drag.j; syncUI(); } return; }
     if (tool === 'free') { pending = { kind: 'free', raw: [S, p] }; draw(); return; }
     var sp = snap(p);
     if (tool === 'line') { addPiece({ type: 'line', to: sp }); return; }
     if (tool === 'circle') {
       if (!pending) { pending = { kind: 'circle', c: sp, r: Math.hypot(S.x - sp.x, S.y - sp.y), a0: ang(sp, S), sweep: 0, prev: ang(sp, S) }; draw(); }
-      else if (Math.abs(pending.sweep) > 0.05) addPiece(pendingPiece());
-      return;
-    }
-    if (tool === 'ellipse') {
-      if (!pending) { pending = { kind: 'ellipse', c: sp }; ellipseShape(p); draw(); }
-      else if (!pending.fixed) { pending.fixed = true; pending.a0 = ang(pending.c, S, pending.rx, pending.ry); pending.prev = pending.a0; pending.sweep = 0; draw(); }
       else if (Math.abs(pending.sweep) > 0.05) addPiece(pendingPiece());
       return;
     }
@@ -308,22 +322,16 @@
       draw(); return;
     }
   });
-  function ellipseShape(p) {
-    var S = chainEnd(), c = pending.c, kx = Math.abs(p.x - c.x) || 1, ky = Math.abs(p.y - c.y) || 1, ratio = Math.max(0.2, Math.min(5, ky / kx));
-    var rx = Math.hypot(S.x - c.x, (S.y - c.y) / ratio) || 40;
-    pending.rx = rx; pending.ry = rx * ratio;
-  }
   cv.addEventListener('mousemove', function (e) {
     if (window.ARCADE.tab !== 'lab') return;
     var p = evPoint(e);
     if (drag) { dragTo(drag, snap(p)); return; }
     if (!pending) return;
     if (pending.kind === 'free') { var lp = pending.raw[pending.raw.length - 1]; if (Math.hypot(lp.x - p.x, lp.y - p.y) > 8) pending.raw.push(p); draw(); return; }
-    if (pending.kind === 'circle' || (pending.kind === 'ellipse' && pending.fixed)) {
-      var a = pending.kind === 'circle' ? ang(pending.c, p) : ang(pending.c, p, pending.rx, pending.ry);
+    if (pending.kind === 'circle') {
+      var a = ang(pending.c, p);
       pending.sweep += unwrap(pending.prev, a); pending.prev = a; draw(); return;
     }
-    if (pending.kind === 'ellipse') { ellipseShape(p); draw(); return; }
     if (pending.kind === 'curve') { pending.mouse = snap(p); draw(); }
   });
   window.addEventListener('mouseup', function () {
@@ -370,13 +378,157 @@
     rebuild(); draw();
   }
 
+  /* ---------- the strings (phase 3): each end on a finger, a pivot, the yoyo or another string; when a string sweeps
+     across a finger or pivot the maker is asked: catch it, or let it pass by ---------- */
+  var U = PIC.s * ZL, strPend = null, moving = null, CROSS = [], STRETCH = [], strSig = '';
+  function nm(a) { return a.f ? a.f : a.p ? a.p : a.yo ? 'yoyo' : a.s ? 'on ' + a.s : '?'; }
+  function sameA(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function lenOf(id) { return (trick.lens && trick.lens[id]) || 700; }
+  function polyLen(L) { var d = 0; for (var i = 1; i < L.length; i++) d += Math.hypot(L[i].x - L[i - 1].x, L[i].y - L[i - 1].y); return d; }
+  function points() {   // the fingers and pivots a string can catch
+    var out = [];
+    Object.keys(E.fingers).forEach(function (n) { out.push({ a: { f: n }, x: E.fingers[n].x, y: E.fingers[n].y }); });
+    (trick.pivots || []).forEach(function (p) { out.push({ a: { p: p.id }, x: p.x, y: p.y }); });
+    return out;
+  }
+  // every place, through the trick, a string sweeps across a finger or pivot (and whether the maker has said what
+  // happens there), and where a string stretches past its length
+  function scan() {
+    var dt = 1 / 120, prev = null, found = [], over = [], P = points(), decided = [];
+    trick.sections.forEach(function (sec, i) { (sec.events || []).forEach(function (e) { if ((e.type === 'catch' || e.type === 'pass') && E.sections[i]) decided.push({ s: e.s, at: e.at, time: E.sections[i].t0 + (e.t || 0) }); }); });
+    for (var n = 0, N = Math.ceil(E.total / dt), tt = 0; n <= N; n++, tt = Math.min(E.total, n * dt)) {
+      var sc = E.at(tt), now = {};
+      sc.strs.forEach(function (L, k) {
+        now[L.id] = { L: L, route: sc.routes[k].route };
+        if (polyLen(L) > lenOf(L.id)) over.push({ time: tt, s: L.id });
+        var was = prev && prev[L.id];
+        if (!was || was.route.length !== sc.routes[k].route.length || !sameA(was.route, sc.routes[k].route)) return;
+        for (var j = 0; j < L.length - 1; j++) {
+          var A = L[j], B = L[j + 1], A0 = was.L[j], B0 = was.L[j + 1], r0 = sc.routes[k].route[j], r1 = sc.routes[k].route[j + 1];
+          if (Math.hypot(B.x - A.x, B.y - A.y) < 8) continue;
+          P.forEach(function (pt) {
+            if (sameA(pt.a, r0) || sameA(pt.a, r1) || Math.hypot(pt.x - A.x, pt.y - A.y) < 6 || Math.hypot(pt.x - B.x, pt.y - B.y) < 6) return;
+            var c0 = (B0.x - A0.x) * (pt.y - A0.y) - (B0.y - A0.y) * (pt.x - A0.x), c1 = (B.x - A.x) * (pt.y - A.y) - (B.y - A.y) * (pt.x - A.x);
+            if (!(c0 * c1 < 0)) return;
+            var l2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), u = ((pt.x - A.x) * (B.x - A.x) + (pt.y - A.y) * (B.y - A.y)) / l2;
+            if (u < 0.02 || u > 0.98) return;
+            if (found.some(function (f) { return f.s === L.id && sameA(f.at, pt.a) && tt - f.time < 0.12; })) return;
+            found.push({ time: tt, s: L.id, at: pt.a, i: j + 1, x: pt.x, y: pt.y });
+          });
+        }
+      });
+      prev = now;
+    }
+    found.forEach(function (f) { f.done = decided.some(function (d) { return d.s === f.s && sameA(d.at, f.at) && Math.abs(d.time - f.time) < 0.2; }); });
+    CROSS = found.filter(function (f) { return !f.done; });
+    // the stretches, as runs of time
+    STRETCH = [];
+    over.forEach(function (o) { var r = STRETCH[STRETCH.length - 1]; if (r && r.s === o.s && o.time - r.t1 < dt * 1.5) r.t1 = o.time; else STRETCH.push({ s: o.s, t0: o.time, t1: o.time }); });
+    strSig = '';
+  }
+  // an event at the playhead (in the section it's in)
+  function addEvent(ev, at) {
+    var tt = at == null ? t : at, i = secAt(tt);
+    ev.t = Math.max(0, tt - E.sections[i].t0);
+    change(function () { (trick.sections[i].events = trick.sections[i].events || []).push(ev); });
+    t = tt; draw();
+  }
+  function newId() {
+    var n = 0;
+    function see(id) { var m = /^s(\d+)$/.exec(id || ''); if (m) n = Math.max(n, +m[1]); }
+    trick.start.strings.forEach(function (s2) { see(s2.id); });
+    trick.sections.forEach(function (sec) { (sec.events || []).forEach(function (e) { see(e.s); }); });
+    return 's' + (n + 1);
+  }
+  // what's under a click, for a string's end: a finger or pivot, the yoyo, or a point along a string
+  function target(p, notS) {
+    var best = null, bd = 16 / U;
+    points().forEach(function (pt) { var d = Math.hypot(pt.x - p.x, pt.y - p.y); if (d < bd) { bd = d; best = { a: pt.a, x: pt.x, y: pt.y }; } });
+    if (best) return best;
+    var sc = E.at(t), yo = sc.yo;
+    if (Math.hypot(yo.x - p.x, yo.y - p.y) < 28 / U) return { a: { yo: 1 }, x: yo.x, y: yo.y };
+    bd = 10 / U;
+    sc.strs.forEach(function (L) {
+      if (L.id === notS) return;
+      var tot = polyLen(L), acc = 0;
+      for (var j = 0; j < L.length - 1; j++) {
+        var A = L[j], B = L[j + 1], l2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), sl = Math.sqrt(l2);
+        var u = l2 ? Math.max(0, Math.min(1, ((p.x - A.x) * (B.x - A.x) + (p.y - A.y) * (B.y - A.y)) / l2)) : 0, q2 = { x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u }, d = Math.hypot(q2.x - p.x, q2.y - p.y);
+        if (d < bd && tot) { bd = d; best = { a: { s: L.id, u: Math.round((acc + sl * u) / tot * 1000) / 1000 }, x: q2.x, y: q2.y }; }
+        acc += sl;
+      }
+    });
+    return best;
+  }
+  function stringClick(p) {
+    if (moving) {
+      var tg = target(p, moving.s);
+      if (!tg) { note.textContent = 'Click a finger, a pivot, the yoyo or another string for this end.'; return true; }
+      var mv = moving; moving = null; addEvent({ type: 'anchor', s: mv.s, end: mv.end, at: tg.a }); syncUI(); return true;
+    }
+    if (tool === 'string') {
+      var tg2 = target(p);
+      if (!tg2) { note.textContent = 'An end goes on a finger, a pivot, the yoyo or another string: click one.'; return true; }
+      if (!strPend) { strPend = tg2; note.textContent = 'Now click where its other end goes.'; draw(); return true; }
+      if (sameA(strPend.a, tg2.a)) return true;
+      var a1 = strPend.a; strPend = null;
+      addEvent({ type: 'add', s: newId(), route: [a1, tg2.a], front: false }); syncUI(); return true;
+    }
+    if (tool === 'pivot') {
+      var hit = null; (trick.pivots || []).forEach(function (pv) { if (Math.hypot(pv.x - p.x, pv.y - p.y) < 12 / U) hit = pv; });
+      if (hit) {
+        if (JSON.stringify(trick.sections) .indexOf('"p":"' + hit.id + '"') >= 0 || JSON.stringify(trick.start).indexOf('"p":"' + hit.id + '"') >= 0) { note.textContent = 'Pivot ' + hit.id + ' has a string on it in this trick, so it stays.'; return true; }
+        change(function () { trick.pivots.splice(trick.pivots.indexOf(hit), 1); }); return true;
+      }
+      var n = 0; (trick.pivots || []).forEach(function (pv) { var m = /^p(\d+)$/.exec(pv.id); if (m) n = Math.max(n, +m[1]); });
+      change(function () { (trick.pivots = trick.pivots || []).push({ id: 'p' + (n + 1), x: Math.round(p.x), y: Math.round(p.y) }); }); return true;
+    }
+    return false;
+  }
+  // the list of the strings at the playhead, and the question when one sweeps across a finger
+  var strsBox = tools.querySelector('.arc-strs'), askBox = tools.querySelector('.arc-ask'), warn = tools.querySelector('.arc-warn');
+  function firstAsk() { return CROSS.length ? CROSS[0] : null; }
+  function renderStrs() {
+    var sc = E.at(t), c = firstAsk(), ask = c && t >= c.time - 0.5 / FPS ? c : null;
+    var sig = JSON.stringify([sc.routes, trick.lens, moving, ask && [ask.s, ask.time], CROSS.length, STRETCH.length]);
+    if (sig === strSig) return; strSig = sig;
+    strsBox.innerHTML = sc.routes.map(function (r) {
+      var mids = r.route.slice(1, -1).map(function (a, i) { return a.yo || a.s ? '' : btn('srel" data-s="' + r.id + '" data-i="' + (i + 1), 'Release ' + nm(a)); }).join('');
+      var on = moving && moving.s === r.id;
+      return '<div class="arc-str"><b>' + r.id + '</b> <span>' + r.route.map(nm).join(' → ') + '</span> ' +
+        btn('sfront" data-s="' + r.id, r.front ? 'In front' : 'Behind', 'In front of the yoyo or behind it: click to swap') +
+        mids + btn('smove" data-s="' + r.id + '" data-end="0', on && moving.end === 0 ? 'Click its new place…' : 'Move ' + nm(r.route[0]) + ' end') +
+        btn('smove" data-s="' + r.id + '" data-end="1', on && moving.end === 1 ? 'Click its new place…' : 'Move ' + nm(r.route[r.route.length - 1]) + ' end') +
+        ' <label>Length <input type="number" min="100" max="3000" step="10" data-v="len" data-s="' + r.id + '" value="' + lenOf(r.id) + '"></label> ' +
+        btn('sdel" data-s="' + r.id, 'Remove') + '</div>';
+    }).join('') || '<div class="arc-str"><i>No strings here. “+ String” adds one at the playhead.</i></div>';
+    if (ask) {
+      askBox.hidden = false;
+      askBox.innerHTML = 'String <b>' + ask.s + '</b> sweeps across <b>' + nm(ask.at) + '</b> (frame ' + Math.round(ask.time * FPS) + '). ' + btn('catch', 'Catch it') + ' ' + btn('pass', 'Pass by');
+    } else askBox.hidden = true;
+    var w = [];
+    if (CROSS.length) w.push(CROSS.length + (CROSS.length === 1 ? ' sweep' : ' sweeps') + ' across a finger to decide (? on the timeline)');
+    STRETCH.forEach(function (r) { w.push('String ' + r.s + ' stretches past its length, frames ' + Math.round(r.t0 * FPS) + '–' + Math.round(r.t1 * FPS)); });
+    warn.textContent = w.join(' · ');
+  }
+  function decide(catchIt) {
+    var c = firstAsk(); if (!c) return;
+    if (catchIt) addEvent({ type: 'catch', s: c.s, at: c.at, i: c.i }, c.time);
+    else addEvent({ type: 'pass', s: c.s, at: c.at }, c.time);
+  }
+
   /* ---------- the buttons, keys and checkboxes ---------- */
   tools.addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b) return;
     var a = b.getAttribute('data-a');
     if (a === 'play') { if (playing) stop(); else play(); }
     else if (a === 'back') frameStep(-1); else if (a === 'fwd') frameStep(1); else if (a === 'start') { stop(); setT(0); }
-    else if (a.indexOf('t-') === 0) { tool = a.slice(2); pending = null; syncUI(); draw(); }
+    else if (a.indexOf('t-') === 0) { tool = a.slice(2); pending = null; strPend = null; moving = null; syncUI(); draw(); }
+    else if (a === 'catch' || a === 'pass') decide(a === 'catch');
+    else if (a === 'sfront') { var id = b.getAttribute('data-s'), r0 = E.at(t).routes.filter(function (r) { return r.id === id; })[0]; if (r0) addEvent({ type: 'front', s: id, front: !r0.front }); }
+    else if (a === 'srel') { var id2 = b.getAttribute('data-s'), r1 = E.at(t).routes.filter(function (r) { return r.id === id2; })[0]; if (r1) addEvent({ type: 'release', s: id2, at: r1.route[+b.getAttribute('data-i')] }); }
+    else if (a === 'smove') { var mv = { s: b.getAttribute('data-s'), end: +b.getAttribute('data-end') }; moving = moving && moving.s === mv.s && moving.end === mv.end ? null : mv; strPend = null; note.textContent = moving ? 'Click where this end goes now: a finger, a pivot, the yoyo or another string.' : HINT[tool]; strSig = ''; draw(); }
+    else if (a === 'sdel') { var id3 = b.getAttribute('data-s'); if (confirm('Take string ' + id3 + ' away from here on?')) addEvent({ type: 'remove', s: id3 }); }
     else if (a === 'secprev' || a === 'secnext') { cs = Math.max(0, Math.min(trick.sections.length - 1, cs + (a === 'secnext' ? 1 : -1))); sel = -1; pending = null; t = E.sections[cs].t0; syncUI(); draw(); }
     else if (a === 'secadd') {
       var end = E.sections[cs].end;
@@ -394,6 +546,7 @@
     var v = e.target.getAttribute('data-v'); if (!v) return;
     if (v === 'easeIn' || v === 'easeOut') { var c2 = e.target.checked; change(function () { trick.sections[cs][v] = c2; }); }
     else if (v === 'snap') snapOn = e.target.checked;
+    else if (v === 'len') { var id = e.target.getAttribute('data-s'), L = Math.max(100, Math.min(3000, +e.target.value || 700)); change(function () { trick.lens = trick.lens || {}; trick.lens[id] = L; }); }
   });
   tools.addEventListener('input', function (e) {
     if (e.target.getAttribute('data-v') !== 'speed' || sel < 0) return;
@@ -409,11 +562,12 @@
     else if (e.key === 'ArrowRight') { e.preventDefault(); frameStep(1); }
     else if (e.key === ' ') { e.preventDefault(); if (playing) stop(); else play(); }
     else if (e.key === 'Enter' && pending && pending.kind === 'curve' && pending.pts.length) { e.preventDefault(); pending.mouse = null; addPiece(pendingPiece()); }
-    else if (e.key === 'Escape' && pending) { pending = null; draw(); }
+    else if (e.key === 'Escape' && (pending || strPend || moving)) { pending = null; strPend = null; moving = null; strSig = ''; note.textContent = HINT[tool] || ''; draw(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && tool === 'edit' && sel >= 0) { e.preventDefault(); var sec = trick.sections[cs]; change(function () { sec.path.splice(sel, 1); sel = -1; }); }
   });
   window.addEventListener('resize', draw);
   if (BASE.pic && !ready(BASE.pic)) BASE.pic.addEventListener('load', draw);
+  scan();
   syncUI();
   setTimeout(draw, 100);
   window.TRICK_LAB = { engine: function () { return E; }, setT: setT, trick: function () { return trick; }, setTrick: function (x) { change(function () { trick = x; cs = 0; sel = -1; }); }, view: VIEW };

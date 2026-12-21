@@ -14,7 +14,9 @@
        the yoyo, { s: 's2', u: 0.5 } a point along another string. Worked out afresh every frame, so a string tied to the
        yoyo is always on it.
      events: catch { s, at, i } (the string bends round at, as its i-th point), release { s, at }, add { s, route, front },
-       remove { s }, anchor { s, end: 0 | 1, at }. */
+       remove { s }, anchor { s, end: 0 | 1, at }, front { s, front } (in front of the yoyo or behind it), pass { s, at }
+       (the maker chose to let the string pass by a finger it swept across: kept so they aren't asked again; changes nothing).
+     trick.lens: { stringId: most picture pixels it can stretch to } (700 if not set): only for the stretch warning. */
 (function () {
   'use strict';
   var SPEED = 1100;   // picture pixels a second at speed 1 (about the existing tricks' pace)
@@ -122,6 +124,7 @@
         else if (e.type === 'catch') s.route.splice(Math.max(1, Math.min(s.route.length - 1, e.i == null ? s.route.length - 1 : e.i)), 0, e.at);
         else if (e.type === 'release') { for (var i = 1; i < s.route.length - 1; i++) if (same(s.route[i], e.at)) { s.route.splice(i, 1); break; } }
         else if (e.type === 'anchor') s.route[e.end ? s.route.length - 1 : 0] = e.at;
+        else if (e.type === 'front') s.front = !!e.front;
       });
       return S2;
     }
@@ -140,11 +143,11 @@
         var want = tot * u; for (i = 1; i < L.length; i++) { var d = dist(L[i - 1], L[i]); if (want <= d || i === L.length - 1) { var w = d ? Math.min(1, want / d) : 0; return { x: L[i - 1].x + (L[i].x - L[i - 1].x) * w, y: L[i - 1].y + (L[i].y - L[i - 1].y) * w }; } want -= d; }
         return L[0];
       }
-      return { yo: yo, strs: S2.map(function (s) { var L = pts(s); L.front = s.front; L.id = s.id; return L; }) };
+      return { yo: yo, routes: S2, strs: S2.map(function (s) { var L = pts(s); L.front = s.front; L.id = s.id; return L; }) };
     }
     var markers = [];
     secs.forEach(function (s, i) { if (i) markers.push({ time: s.t0, type: 'section', label: 'Section ' + (i + 1) }); });
-    events.forEach(function (e) { markers.push({ time: e.time, type: e.type, label: e.type + ' ' + e.s + (e.at && e.at.f ? ' ' + e.at.f : '') }); });
+    events.forEach(function (e) { if (e.type === 'pass') return; markers.push({ time: e.time, type: e.type, label: e.type + ' ' + e.s + (e.at && e.at.f ? ' ' + e.at.f : '') }); });
     return { total: total, fps: FPS, frames: Math.max(1, Math.round(total * FPS)), sections: secs, at: at, markers: markers, fingers: ch, pivots: pivots };
   }
   window.TRICK_ENGINE = { build: build, pieceFn: pieceFn, FINGERS: FINGERS, FINGER_NAMES: FINGER_NAMES, TRAPEZE: TRAPEZE, FPS: FPS, SPEED: SPEED };
