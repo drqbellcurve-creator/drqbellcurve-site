@@ -204,7 +204,12 @@
   function sceneOf(e, show) {
     var w = world(e), points = {};
     pointIds(e.f).forEach(function (id) { var q = w.pt(id); if (q) points[id] = { x: q.x, y: q.y, ride: !!(e.f.points && e.f.points[id] && e.f.points[id].ride) }; });
-    return { yo: e.yo, yoPts: [1, 2, 3, 4, 5].map(function (n) { return w.yoPt(n); }), points: points, lines: (e.f.strings || []).map(function (s) { return { id: s.id, front: !!s.front, pts: w.lineOfS(s, show && show.id === s.id ? show.i : -1) }; }) };
+    return { yo: e.yo, yoPts: [1, 2, 3, 4, 5].map(function (n) { return w.yoPt(n); }), points: points, lines: (e.f.strings || []).map(function (s) {
+      var pos = w.resolveS(s), pins = [];
+      s.pts.forEach(function (p, i) { if (stuck(p) || i === 0 || i === s.pts.length - 1) pins.push(i); });
+      return { id: s.id, front: !!s.front, mode: s.mode, pts: w.lineOfS(s, show && show.id === s.id ? show.i : -1), ctrl: pos, pins: pins,
+        sig: s.mode + '|' + pins.map(function (i) { return stuck(s.pts[i]) ? JSON.stringify(s.pts[i]) : '~'; }).join('|') };
+    }) };
   }
   // smooth playback: between two posed frames, the yoyo (both its points), every point and each string (the same
   // string in both: each spread into the same number of points along it, so a different number of points still blends)
@@ -220,12 +225,31 @@
   }
   // M: the first frame's own strings and points worked out with the yoyo where it is at this moment, for anything in the
   // first frame only (a string deleted at the next frame stays on the yoyo until it goes, instead of being left behind)
+  // a string stuck to the same things in both frames, blended without shaking: each stuck point (finger, point, riding
+  // point, yoyo point) goes straight to its own place, and only the free stretches between them blend, each on its own
+  // (as many points either side: point by point; otherwise each spread along its stretch). Taut: straight between its
+  // stuck points; slack: a smooth curve through all its points.
+  function blendPinned(la, lb, f) {
+    var ctrl = [], P = la.pins, Q = lb.pins;
+    for (var k = 0; k < P.length; k++) {
+      ctrl.push(lerp(la.ctrl[P[k]], lb.ctrl[Q[k]], f));
+      if (k === P.length - 1) break;
+      var fa = la.ctrl.slice(P[k] + 1, P[k + 1]), fb = lb.ctrl.slice(Q[k] + 1, Q[k + 1]), n = Math.max(fa.length, fb.length);
+      if (!n) continue;
+      if (fa.length === fb.length) { for (var j = 0; j < n; j++) ctrl.push(lerp(fa[j], fb[j], f)); continue; }
+      var ra = resample([la.ctrl[P[k]]].concat(fa, [la.ctrl[P[k + 1]]]), n + 2), rb = resample([lb.ctrl[Q[k]]].concat(fb, [lb.ctrl[Q[k + 1]]]), n + 2);
+      for (var j2 = 1; j2 <= n; j2++) ctrl.push(lerp(ra[j2], rb[j2], f));
+    }
+    var pts = la.mode === 'taut' ? P.map(function (i, k2) { return lerp(la.ctrl[i], lb.ctrl[Q[k2]], f); }) : catmull(ctrl);
+    return { id: la.id, front: f < 0.5 ? la.front : lb.front, pts: pts };
+  }
   function blend(A, B, f, M) {
     var points = {};
     Object.keys(A.points).forEach(function (id) { var a = A.points[id], b = B.points[id]; points[id] = b ? { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ride: a.ride } : (M && M.points[id]) || a; });
     return { yo: lerp(A.yo, B.yo, f), yoPts: A.yoPts.map(function (p, i) { return lerp(p, B.yoPts[i], f); }), points: points, lines: A.lines.map(function (la) {
       var lb = null; B.lines.forEach(function (x) { if (x.id === la.id) lb = x; });
       if (!lb) { var lm = null; if (M) M.lines.forEach(function (x) { if (x.id === la.id) lm = x; }); return lm || la; }   // (gone in the next frame: it goes at the change, on the yoyo till then)
+      if (la.sig && la.sig === lb.sig) return blendPinned(la, lb, f);   // (stuck to the same things in both: by its stuck points)
       var ra = resample(la.pts, N_BLEND), rb = resample(lb.pts, N_BLEND);
       return { id: la.id, front: f < 0.5 ? la.front : lb.front, pts: ra.map(function (p, i) { return lerp(p, rb[i], f); }) };
     }) };
