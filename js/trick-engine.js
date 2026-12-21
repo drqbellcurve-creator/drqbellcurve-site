@@ -17,7 +17,8 @@
        remove { s }, anchor { s, end: 0 | 1, at }, front { s, front } (in front of the yoyo or behind it), pass { s, at }
        (the maker chose to let the string pass by a finger it swept across: kept so they aren't asked again; changes nothing),
        yopass { s, seg: [end, end], side: 'front' | 'behind' } (the yoyo's path crossed that piece of the string, in front
-       of it or behind it), land { s, i, seg, bend, lid } (the yoyo landed on the string: it folds there, two segments out of the yoyo; bend 0 to 1).
+       of it or behind it), wrap { s, at, i, seg } (the yoyo went round a finger its string hangs from: one more wrap there),
+       land { s, i, seg, bend, lid } (the yoyo landed on the string: it folds there, two segments out of the yoyo; bend 0 to 1).
 
      pivots can move: { id, x, y, moves: [{ sec, t, pts: [[dx, dy] ...] from where it is, speed }] }.
      the fingers too: trick.fingerMoves { K: [the same moves] }.
@@ -195,8 +196,11 @@
         if (e.type === 'add') { if (!s) S2.push({ id: e.s, route: e.route.slice(), front: !!e.front, segFront: {} }); }
         else if (!s) return;
         else if (e.type === 'remove') S2.splice(S2.indexOf(s), 1);
-        else if (e.type === 'catch') s.route.splice(Math.max(1, Math.min(s.route.length - 1, e.i == null ? s.route.length - 1 : e.i)), 0, e.at);
-        else if (e.type === 'release') { for (var i = 1; i < s.route.length - 1; i++) if (same(s.route[i], e.at)) { s.route.splice(i, 1); break; } }
+        else if (e.type === 'catch' || e.type === 'wrap') s.route.splice(Math.max(1, Math.min(s.route.length - 1, e.i == null ? s.route.length - 1 : e.i)), 0, e.at);
+        else if (e.type === 'release') {   // (that one wrap: a finger the string goes round twice keeps the other)
+          if (e.i != null && e.i > 0 && e.i < s.route.length - 1 && same(s.route[e.i], e.at)) s.route.splice(e.i, 1);
+          else for (var i = 1; i < s.route.length - 1; i++) if (same(s.route[i], e.at)) { s.route.splice(i, 1); break; }
+        }
         else if (e.type === 'anchor') s.route[e.end ? s.route.length - 1 : 0] = e.at;
         else if (e.type === 'front') { s.front = !!e.front; s.segFront = {}; }
         else if (e.type === 'yopass') {   // (the yoyo went behind this piece of the string: that piece is in front of it)

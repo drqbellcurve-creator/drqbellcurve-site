@@ -182,7 +182,11 @@
     }
     if (pending) drawPending(k);
     // the strings and the yoyo, at the playhead
-    var sc = E.at(t);
+    var sc = E.at(t), cnt = segsOff(sc.routes);
+    Object.keys(cnt).forEach(function (n) {   // (more than one segment off a point: how many, by its name)
+      if (cnt[n].n < 2) return; var q = E.fingers[n] ? E.fingerAt(n, t) : E.pivotAt(n, t), m = VIEW.map(q);
+      g.fillStyle = '#ffffff'; g.font = 'bold ' + Math.round(12 / PIX) + 'px Georgia, serif'; g.fillText('×' + cnt[n].n, (m.x + 8 + (n.length > 1 ? 18 : 10)) / PIX, (m.y - 10) / PIX);
+    });
     function sCol(L) { return polyLen(L) > lenOf(L.id) ? 'rgb(255, 90, 70)' : COL.string; }   // (stretched past its length: red)
     function line(L, j) { return [L[j]].concat((L.slack && L.slack[j]) || []).concat([L[j + 1]]); }
     if (tool === 'slack') [-1, 1].forEach(function (d) {   // (onion skin: the frames either side)
@@ -437,7 +441,7 @@
   // happens there), and where a string stretches past its length
   function scan() {
     var dt = 1 / 120, prev = null, found = [], over = [], P = points(0), P0 = P, decided = [];
-    trick.sections.forEach(function (sec, i) { (sec.events || []).forEach(function (e) { if (E.sections[i] && /^(catch|pass|land|yopass)$/.test(e.type)) decided.push({ yo: e.type === 'land' || e.type === 'yopass', s: e.s, at: e.at, seg: e.seg, time: E.sections[i].t0 + (e.t || 0) }); }); });
+    trick.sections.forEach(function (sec, i) { (sec.events || []).forEach(function (e) { if (E.sections[i] && /^(catch|pass|land|yopass|wrap)$/.test(e.type)) decided.push({ yo: e.type === 'land' || e.type === 'yopass' || e.type === 'wrap', s: e.s, at: e.at, seg: e.seg, time: E.sections[i].t0 + (e.t || 0) }); }); });
     for (var n = 0, N = Math.ceil(E.total / dt), tt = 0; n <= N; n++, tt = Math.min(E.total, n * dt)) {
       var sc = E.at(tt), now = {}; P0 = P; P = points(tt);
       sc.strs.forEach(function (L, k) {
@@ -539,6 +543,18 @@
   }
   // the list of the strings at the playhead, and the question when one sweeps across a finger
   var strsBox = tools.querySelector('.arc-strs'), pvsBox = tools.querySelector('.arc-pvs'), slsBox = tools.querySelector('.arc-sls'), askBox = tools.querySelector('.arc-ask'), warn = tools.querySelector('.arc-warn');
+  // how many pieces of string come off each finger and pivot (and how many of those run into the yoyo): a trapeze has
+  // two off NI, both into the yoyo; another wrap round NI makes more
+  function segsOff(routes) {
+    var c = {};
+    routes.forEach(function (r) {
+      for (var j = 0; j < r.route.length - 1; j++) {
+        var a = r.route[j], b = r.route[j + 1];
+        [[a, b], [b, a]].forEach(function (ab) { var n = ab[0].f || ab[0].p; if (!n) return; c[n] = c[n] || { n: 0, yo: 0 }; c[n].n++; if (ab[1].yo) c[n].yo++; });
+      }
+    });
+    return c;
+  }
   function firstAsk() { return CROSS.length ? CROSS[0] : null; }
   function renderStrs() {
     var sc = E.at(t), c = firstAsk(), ask = c && t >= c.time - 0.5 / FPS ? c : null;
@@ -556,7 +572,7 @@
         btn('smove" data-s="' + r.id + '" data-end="1', on && moving.end === 1 ? 'Click its new place…' : 'Move ' + nm(r.route[r.route.length - 1]) + ' end') +
         ' <label>Length <input type="number" min="100" max="3000" step="10" data-v="len" data-s="' + r.id + '" value="' + lenOf(r.id) + '"></label> ' +
         btn('sdel" data-s="' + r.id, 'Remove') + '</div>';
-    }).join('') || '<div class="arc-str"><i>No strings here. “+ String” adds one at the playhead.</i></div>';
+    }).join('') + (function () { var c1 = segsOff(sc.routes), ks = Object.keys(c1); return ks.length ? '<div class="arc-str"><b>Segments off</b> ' + ks.map(function (n) { return n + ' ' + c1[n].n + (c1[n].yo ? ' (' + c1[n].yo + ' into the yoyo)' : ''); }).join(' · ') + '</div>' : ''; })() || '<div class="arc-str"><i>No strings here. “+ String” adds one at the playhead.</i></div>';
     var movers = Object.keys(E.fingers).filter(function (n) { return ((trick.fingerMoves || {})[n] || []).length; }).map(function (n) { return { id: n, f: 1, moves: trick.fingerMoves[n] }; })
       .concat((trick.pivots || []).map(function (pv) { return { id: pv.id, f: 0, moves: pv.moves }; }));
     pvsBox.innerHTML = movers.map(function (pv) {
@@ -575,9 +591,9 @@
     if (ask) {
       askBox.hidden = false;
       askBox.innerHTML = ask.yo
-        ? 'The yoyo crosses string ' + ask.s + '’s <b>' + nm(ask.seg[0]) + '–' + nm(ask.seg[1]) + '</b> segment (frame ' + Math.round(ask.time * FPS) + '). ' + btn('yofront', 'Pass in front') + ' ' + btn('yobehind', 'Pass behind') + ' ' + btn('land', 'Land on it') +
+        ? 'The yoyo crosses string ' + ask.s + '’s <b>' + nm(ask.seg[0]) + '–' + nm(ask.seg[1]) + '</b> segment (frame ' + Math.round(ask.time * FPS) + '). ' + btn('yofront', 'Pass in front') + ' ' + btn('yobehind', 'Pass behind') + ' ' + btn('land', 'Land on it') + (wrapAt(ask) ? ' ' + btn('wrap', 'Wrap round ' + nm(wrapAt(ask).at)) : '') +
           ' <label title="How far the string gives under the yoyo: 0% it stays straight and the yoyo rides along it; 100% the yoyo follows your path and the string folds all the way">Bend <input type="range" min="0" max="100" step="5" data-v="askbend" value="' + askBend + '"> <span data-v="askbendv">' + askBend + '%</span></label>'
-        : 'String <b>' + ask.s + '</b> sweeps across <b>' + nm(ask.at) + '</b> (frame ' + Math.round(ask.time * FPS) + '). ' + btn('catch', 'Catch it') + ' ' + btn('pass', 'Pass by');
+        : 'String <b>' + ask.s + '</b> sweeps across <b>' + nm(ask.at) + '</b> (frame ' + Math.round(ask.time * FPS) + ')' + (function () { var c0 = segsOff(E.at(ask.time).routes)[nm(ask.at)]; return c0 ? ', which already has ' + c0.n + (c0.n === 1 ? ' segment' : ' segments') + ' off it' : ''; })() + '. ' + btn('catch', 'Catch it') + ' ' + btn('pass', 'Pass by');
     } else { askBox.hidden = true; askBox.innerHTML = ''; }
     var w = [];
     if (CROSS.length) w.push(CROSS.length + (CROSS.length === 1 ? ' crossing' : ' crossings') + ' to decide (? on the timeline)');
@@ -585,11 +601,26 @@
     warn.textContent = w.join(' · ');
   }
   var askBend = 50;
+  // the yoyo crossing a piece of its own string at a finger it hangs from (… X → P → yoyo, crossing X–P): it can go round
+  // P once more. Where the new wrap goes in the string
+  function wrapAt(c) {
+    if (!c || !c.yo) return null;
+    var r = null; E.at(c.time).routes.forEach(function (x) { if (x.id === c.s) r = x.route; });
+    if (!r) return null;
+    var out = null;
+    [c.i - 1, c.i].forEach(function (k) {
+      if (out || k < 0 || k >= r.length) return; var P = r[k]; if (!(P.f || P.p)) return;
+      if (r[k + 1] && r[k + 1].yo && k + 1 !== c.i) out = { at: P, i: k + 1 };
+      else if (r[k - 1] && r[k - 1].yo && k - 1 !== c.i - 1) out = { at: P, i: k };
+    });
+    return out;
+  }
   function decide(how) {
-    var c = firstAsk(); if (!c || !!c.yo !== /^(yofront|yobehind|land)$/.test(how)) return;   // (only the question being asked)
+    var c = firstAsk(); if (!c || !!c.yo !== /^(yofront|yobehind|land|wrap)$/.test(how)) return;   // (only the question being asked)
     if (how === 'catch') addEvent({ type: 'catch', s: c.s, at: c.at, i: c.i }, c.time);
     else if (how === 'pass') addEvent({ type: 'pass', s: c.s, at: c.at }, c.time);
     else if (how === 'yofront' || how === 'yobehind') addEvent({ type: 'yopass', s: c.s, seg: c.seg, side: how === 'yofront' ? 'front' : 'behind' }, c.time);
+    else if (how === 'wrap') { var wa = wrapAt(c); if (wa) addEvent({ type: 'wrap', s: c.s, at: wa.at, i: wa.i, seg: c.seg }, c.time); }
     else if (how === 'land') {
       var n = 0; trick.sections.forEach(function (sec) { (sec.events || []).forEach(function (e) { var m = /^L(\d+)$/.exec(e.lid || ''); if (m) n = Math.max(n, +m[1]); }); });
       addEvent({ type: 'land', s: c.s, i: c.i, seg: c.seg, bend: askBend / 100, lid: 'L' + (n + 1) }, c.time);
@@ -696,9 +727,9 @@
     if (a === 'play') { if (playing) stop(); else play(); }
     else if (a === 'back') frameStep(-1); else if (a === 'fwd') frameStep(1); else if (a === 'start') { stop(); setT(0); }
     else if (a.indexOf('t-') === 0) { tool = a.slice(2); pending = null; strPend = null; moving = null; if (tool !== 'slack') slackSel = null; strSig = ''; syncUI(); draw(); }
-    else if (/^(catch|pass|yofront|yobehind|land)$/.test(a)) decide(a);
+    else if (/^(catch|pass|yofront|yobehind|land|wrap)$/.test(a)) decide(a);
     else if (a === 'sfront') { var id = b.getAttribute('data-s'), r0 = E.at(t).routes.filter(function (r) { return r.id === id; })[0]; if (r0) addEvent({ type: 'front', s: id, front: !r0.front }); }
-    else if (a === 'srel') { var id2 = b.getAttribute('data-s'), r1 = E.at(t).routes.filter(function (r) { return r.id === id2; })[0]; if (r1) addEvent({ type: 'release', s: id2, at: r1.route[+b.getAttribute('data-i')] }); }
+    else if (a === 'srel') { var id2 = b.getAttribute('data-s'), r1 = E.at(t).routes.filter(function (r) { return r.id === id2; })[0]; if (r1) addEvent({ type: 'release', s: id2, at: r1.route[+b.getAttribute('data-i')], i: +b.getAttribute('data-i') }); }
     else if (a === 'smove') { var mv = { s: b.getAttribute('data-s'), end: +b.getAttribute('data-end') }; moving = moving && moving.s === mv.s && moving.end === mv.end ? null : mv; strPend = null; note.textContent = moving ? 'Click where this end goes now: a finger, a pivot, the yoyo or another string.' : HINT[tool]; strSig = ''; draw(); }
     else if (/^sl(pick|taut|kdel|clr)$/.test(a)) {
       var run = (trick.slack || [])[+b.getAttribute('data-n')]; if (!run) return;
