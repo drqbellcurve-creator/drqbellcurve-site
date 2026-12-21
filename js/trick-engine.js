@@ -16,8 +16,8 @@
      events: catch { s, at, i } (the string bends round at, as its i-th point), release { s, at }, add { s, route, front },
        remove { s }, anchor { s, end: 0 | 1, at }, front { s, front } (in front of the yoyo or behind it), pass { s, at }
        (the maker chose to let the string pass by a finger it swept across: kept so they aren't asked again; changes nothing),
-       yopass { s, side: 'front' | 'behind' } (the yoyo's path crossed the string, in front of it or behind it),
-       land { s, i, bend, lid } (the yoyo landed on the string: it folds there, two segments out of the yoyo; bend 0 to 1).
+       yopass { s, seg: [end, end], side: 'front' | 'behind' } (the yoyo's path crossed that piece of the string, in front
+       of it or behind it), land { s, i, seg, bend, lid } (the yoyo landed on the string: it folds there, two segments out of the yoyo; bend 0 to 1).
 
      trick.lens: { stringId: most picture pixels it can stretch to } (700 if not set): only for the stretch warning. */
 (function () {
@@ -32,6 +32,9 @@
   var FINGER_NAMES = { K: 'the knot on his thumb', B: 'the back of his throwhand', W: 'where his throwhand catches the string',
     NI: 'his index fingertip', J: 'his other thumb', M: 'his middle finger' };
   var TRAPEZE = { x: 573, y: 801 };   // the yoyo at rest, in the trapeze
+  // a piece of string between two of its points, named by its ends (either way round)
+  function segKey(a, b) { var x = JSON.stringify(a), y = JSON.stringify(b); return x < y ? x + '|' + y : y + '|' + x; }
+  function aName(a) { return a.f || a.p || (a.yo ? 'yoyo' : a.s ? 'on ' + a.s : '?'); }
   function P(a) { return Array.isArray(a) ? { x: a[0], y: a[1] } : { x: a.x, y: a.y }; }
   function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
   function catmull(pts) {
@@ -115,20 +118,22 @@
     }
     // the strings at time t: the starting ones, with every event up to t applied
     function stringsAt(t) {
-      var S2 = (trick.start.strings || []).map(function (s) { return { id: s.id, route: s.route.slice(), front: !!s.front }; });
+      var S2 = (trick.start.strings || []).map(function (s) { return { id: s.id, route: s.route.slice(), front: !!s.front, segFront: {} }; });
       function find(id) { for (var i = 0; i < S2.length; i++) if (S2[i].id === id) return S2[i]; return null; }
       function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
       events.forEach(function (e) {
         if (e.time > t + 1e-9) return;
         var s = find(e.s);
-        if (e.type === 'add') { if (!s) S2.push({ id: e.s, route: e.route.slice(), front: !!e.front }); }
+        if (e.type === 'add') { if (!s) S2.push({ id: e.s, route: e.route.slice(), front: !!e.front, segFront: {} }); }
         else if (!s) return;
         else if (e.type === 'remove') S2.splice(S2.indexOf(s), 1);
         else if (e.type === 'catch') s.route.splice(Math.max(1, Math.min(s.route.length - 1, e.i == null ? s.route.length - 1 : e.i)), 0, e.at);
         else if (e.type === 'release') { for (var i = 1; i < s.route.length - 1; i++) if (same(s.route[i], e.at)) { s.route.splice(i, 1); break; } }
         else if (e.type === 'anchor') s.route[e.end ? s.route.length - 1 : 0] = e.at;
-        else if (e.type === 'front') s.front = !!e.front;
-        else if (e.type === 'yopass') s.front = e.side === 'behind';   // (the yoyo went behind the string: the string's in front)
+        else if (e.type === 'front') { s.front = !!e.front; s.segFront = {}; }
+        else if (e.type === 'yopass') {   // (the yoyo went behind this piece of the string: that piece is in front of it)
+          if (e.seg) s.segFront[segKey(e.seg[0], e.seg[1])] = e.side === 'behind'; else s.front = e.side === 'behind';
+        }
         else if (e.type === 'land') s.route.splice(Math.max(1, Math.min(s.route.length - 1, e.i == null ? 1 : e.i)), 0, { yo: 1, bend: e.bend == null ? 0.5 : e.bend, lid: e.lid });
       });
       return S2;
@@ -159,12 +164,16 @@
           return true;
         });
       });
-      return { yo: yo, routes: S2, strs: S2.map(function (s) { var L = pts(s); L.front = s.front; L.id = s.id; return L; }) };
+      return { yo: yo, routes: S2, strs: S2.map(function (s) {
+        var L = pts(s); L.front = s.front; L.id = s.id;
+        L.segFront = s.route.slice(1).map(function (a, j) { var k = segKey(s.route[j], a); return k in s.segFront ? s.segFront[k] : s.front; });   // (each piece: in front of the yoyo or behind)
+        return L;
+      }) };
     }
     var markers = [];
     secs.forEach(function (s, i) { if (i) markers.push({ time: s.t0, type: 'section', label: 'Section ' + (i + 1) }); });
-    events.forEach(function (e) { if (e.type === 'pass') return; markers.push({ time: e.time, type: e.type, label: e.type + ' ' + e.s + (e.at && e.at.f ? ' ' + e.at.f : '') }); });
+    events.forEach(function (e) { if (e.type === 'pass') return; markers.push({ time: e.time, type: e.type, label: e.type + ' ' + e.s + (e.at ? ' ' + aName(e.at) : '') + (e.seg ? ' ' + aName(e.seg[0]) + '–' + aName(e.seg[1]) : '') }); });
     return { total: total, fps: FPS, frames: Math.max(1, Math.round(total * FPS)), sections: secs, at: at, markers: markers, fingers: ch, pivots: pivots };
   }
-  window.TRICK_ENGINE = { build: build, pieceFn: pieceFn, FINGERS: FINGERS, FINGER_NAMES: FINGER_NAMES, TRAPEZE: TRAPEZE, FPS: FPS, SPEED: SPEED };
+  window.TRICK_ENGINE = { build: build, segKey: segKey, pieceFn: pieceFn, FINGERS: FINGERS, FINGER_NAMES: FINGER_NAMES, TRAPEZE: TRAPEZE, FPS: FPS, SPEED: SPEED };
 })();

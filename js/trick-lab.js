@@ -174,13 +174,14 @@
     // the strings and the yoyo, at the playhead
     var sc = E.at(t);
     function sCol(L) { return polyLen(L) > lenOf(L.id) ? 'rgb(255, 90, 70)' : COL.string; }   // (stretched past its length: red)
-    sc.strs.forEach(function (L) { if (!L.front) poly(L, k, sCol(L), 2 * 1.95); });
+    function pieces(front) { sc.strs.forEach(function (L) { var col = sCol(L); for (var j = 0; j < L.length - 1; j++) if (!!L.segFront[j] === front) poly([L[j], L[j + 1]], k, col, 2 * 1.95); }); }
+    pieces(false);
     var im = yoyoPic(), y = VIEW.map(sc.yo), w = SH.SPRITE.w * VIEW.yoScale, h = SH.SPRITE.h * VIEW.yoScale;
     if (ready(im)) {
       if (im !== red) { var kk = Math.min(w / im.naturalWidth, h / im.naturalHeight) * 1.05; w = im.naturalWidth * kk; h = im.naturalHeight * kk; }
       g.drawImage(im, (y.x - w / 2) * k, (y.y - h / 2) * k, w * k, h * k);
     }
-    sc.strs.forEach(function (L) { if (L.front) poly(L, k, sCol(L), 2 * 1.95); });
+    pieces(true);
     var c = firstAsk(); if (c && t >= c.time - 0.5 / FPS) { dot(c, k, 11, null, 'rgb(255, 160, 40)'); dot(c, k, 15, null, 'rgb(255, 160, 40)'); }
     if (strPend) dot(strPend, k, 7, 'rgb(140, 255, 140)');
     ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, 0, 0, cv.width, cv.height);
@@ -395,7 +396,7 @@
   // happens there), and where a string stretches past its length
   function scan() {
     var dt = 1 / 120, prev = null, found = [], over = [], P = points(), decided = [];
-    trick.sections.forEach(function (sec, i) { (sec.events || []).forEach(function (e) { if (E.sections[i] && /^(catch|pass|land|yopass)$/.test(e.type)) decided.push({ yo: e.type === 'land' || e.type === 'yopass', s: e.s, at: e.at, time: E.sections[i].t0 + (e.t || 0) }); }); });
+    trick.sections.forEach(function (sec, i) { (sec.events || []).forEach(function (e) { if (E.sections[i] && /^(catch|pass|land|yopass)$/.test(e.type)) decided.push({ yo: e.type === 'land' || e.type === 'yopass', s: e.s, at: e.at, seg: e.seg, time: E.sections[i].t0 + (e.t || 0) }); }); });
     for (var n = 0, N = Math.ceil(E.total / dt), tt = 0; n <= N; n++, tt = Math.min(E.total, n * dt)) {
       var sc = E.at(tt), now = {};
       sc.strs.forEach(function (L, k) {
@@ -410,8 +411,9 @@
             var Y0 = prev.__yo, Y = sc.yo, d0 = (B0.x - A0.x) * (Y0.y - A0.y) - (B0.y - A0.y) * (Y0.x - A0.x), d1 = (B.x - A.x) * (Y.y - A.y) - (B.y - A.y) * (Y.x - A.x);
             if (d0 * d1 < 0) {
               var ll = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), uu = ((Y.x - A.x) * (B.x - A.x) + (Y.y - A.y) * (B.y - A.y)) / ll;
-              if (uu > 0.02 && uu < 0.98 && !found.some(function (f) { return f.yo && f.s === L.id && tt - f.time < 0.12; }))
-                found.push({ yo: true, time: tt, s: L.id, i: j + 1, x: Y.x, y: Y.y });
+              var key = TE.segKey(r0, r1);
+              if (uu > 0.02 && uu < 0.98 && !found.some(function (f) { return f.yo && f.s === L.id && f.key === key && tt - f.time < 0.12; }))
+                found.push({ yo: true, time: tt, s: L.id, i: j + 1, seg: [r0, r1], key: key, x: Y.x, y: Y.y });
             }
           }
           P.forEach(function (pt) {
@@ -427,7 +429,7 @@
       });
       now.__yo = sc.yo; prev = now;
     }
-    found.forEach(function (f) { f.done = decided.some(function (d) { return !!d.yo === !!f.yo && d.s === f.s && (f.yo || sameA(d.at, f.at)) && Math.abs(d.time - f.time) < 0.2; }); });
+    found.forEach(function (f) { f.done = decided.some(function (d) { return !!d.yo === !!f.yo && d.s === f.s && (f.yo ? !d.seg || TE.segKey(d.seg[0], d.seg[1]) === f.key : sameA(d.at, f.at)) && Math.abs(d.time - f.time) < 0.2; }); });
     CROSS = found.filter(function (f) { return !f.done; });
     // the stretches, as runs of time
     STRETCH = [];
@@ -516,7 +518,7 @@
     if (ask) {
       askBox.hidden = false;
       askBox.innerHTML = ask.yo
-        ? 'The yoyo crosses string <b>' + ask.s + '</b> (frame ' + Math.round(ask.time * FPS) + '). ' + btn('yofront', 'Pass in front') + ' ' + btn('yobehind', 'Pass behind') + ' ' + btn('land', 'Land on it') +
+        ? 'The yoyo crosses string ' + ask.s + '’s <b>' + nm(ask.seg[0]) + '–' + nm(ask.seg[1]) + '</b> segment (frame ' + Math.round(ask.time * FPS) + '). ' + btn('yofront', 'Pass in front') + ' ' + btn('yobehind', 'Pass behind') + ' ' + btn('land', 'Land on it') +
           ' <label title="How far the string gives under the yoyo: 0% it stays straight and the yoyo rides along it; 100% the yoyo follows your path and the string folds all the way">Bend <input type="range" min="0" max="100" step="5" data-v="askbend" value="' + askBend + '"> <span data-v="askbendv">' + askBend + '%</span></label>'
         : 'String <b>' + ask.s + '</b> sweeps across <b>' + nm(ask.at) + '</b> (frame ' + Math.round(ask.time * FPS) + '). ' + btn('catch', 'Catch it') + ' ' + btn('pass', 'Pass by');
     } else { askBox.hidden = true; askBox.innerHTML = ''; }
@@ -530,10 +532,10 @@
     var c = firstAsk(); if (!c || !!c.yo !== /^(yofront|yobehind|land)$/.test(how)) return;   // (only the question being asked)
     if (how === 'catch') addEvent({ type: 'catch', s: c.s, at: c.at, i: c.i }, c.time);
     else if (how === 'pass') addEvent({ type: 'pass', s: c.s, at: c.at }, c.time);
-    else if (how === 'yofront' || how === 'yobehind') addEvent({ type: 'yopass', s: c.s, side: how === 'yofront' ? 'front' : 'behind' }, c.time);
+    else if (how === 'yofront' || how === 'yobehind') addEvent({ type: 'yopass', s: c.s, seg: c.seg, side: how === 'yofront' ? 'front' : 'behind' }, c.time);
     else if (how === 'land') {
       var n = 0; trick.sections.forEach(function (sec) { (sec.events || []).forEach(function (e) { var m = /^L(\d+)$/.exec(e.lid || ''); if (m) n = Math.max(n, +m[1]); }); });
-      addEvent({ type: 'land', s: c.s, i: c.i, bend: askBend / 100, lid: 'L' + (n + 1) }, c.time);
+      addEvent({ type: 'land', s: c.s, i: c.i, seg: c.seg, bend: askBend / 100, lid: 'L' + (n + 1) }, c.time);
     }
   }
 
