@@ -146,7 +146,8 @@
     't-pose': 'Drag the yoyo or a string’s point; grab a string anywhere to bend it.\nDrop a point on a finger, a point or a yoyo point to stick it. Right-click or Delete removes a point; Shift-drag on the yoyo pulls a string off it.\nP',
     't-path': 'Hold the mouse down and draw where the yoyo goes from here; the path makes its own frames at the path speed.\nA path after this frame (or the rest of the one it’s on) is replaced, its poses carried over; Undo brings it back.\nD',
     't-string': 'Click where a new string starts (a finger, a point, a yoyo point or anywhere), then where it ends.\nIt’s on this frame and every frame after.\nS',
-    't-points': 'Drag a finger or your own point: it moves here and on later frames until its next move.\nClick empty space for a new point; drop yours on a string to ride it. Delete removes it from this frame on.\nM',
+    't-points': 'Drag a finger or your own point: it moves here and on later frames until its next move.\nClick empty space for a fixed point (P1, P2…): it stays where it’s put on every later frame until moved again, and never attaches to a string. Delete removes it from this frame on.\nM',
+    't-ride': 'Click on a string: a point appears there, stuck to that string, and moves with it on every later frame, even as the string swings through the air.\nOther strings can stick to it: that’s how one string catches on another. With Move points, drag it along the string on any frame to change where it rides, or drag it well away to detach it. Finger points don’t ride strings.\nR',
     'm-taut': 'The picked string runs straight between the points it’s stuck to; a point let go in the air pulls straight.\nThis frame and the ones after.\nT',
     'm-slack': 'The picked string curves through all its points: grab the string to add a point, drag points to shape the curve.\nRight-click or Delete removes a point; drop one on a finger or yoyo point to stick it.\nL',
     front: 'Puts the picked string in front of the yoyo or behind it, from this frame on.\nF',
@@ -179,7 +180,7 @@
       '<span class="soft">12 frames per second, smoothed to 60 on playback.</span></div>' +
     '<div class="arc-tlrow"><span class="lbl">Tools</span>' + btn('t-pose', 'Pose', 'Drag the yoyo and the strings') + btn('t-path', 'Draw yoyo path', 'Draw where the yoyo goes: frames are made along it') +
       '<label data-v="speedL">Path speed <input type="range" min="0.25" max="3" step="0.05" data-v="pspeed"> <span data-v="pspeedv"></span></label>' +
-      btn('t-string', '+ String', 'Click where it starts, then where it ends') + btn('t-points', 'Move points', 'Move the fingers, or add points of your own (they can ride a string)') + '</div>' +
+      btn('t-string', '+ String', 'Click where it starts, then where it ends') + btn('t-points', 'Move points') + btn('t-ride', '+ Riding point') + '</div>' +
     '<div class="arc-tlrow" data-v="pathrow"></div>' +
     '<div class="arc-tlrow" data-v="strrow"></div>' +
     '<div class="arc-tlrow" data-v="ptrow"></div>' +
@@ -197,7 +198,8 @@
     pose: 'Drag the yoyo, or the strings: grab a string and drop it on a finger, a point or the yoyo to stick it there. Click a string’s point to pick it (Delete takes it away; so does right-click). Shift-drag on the yoyo to pull a string off it.',
     path: 'Draw where the yoyo goes from here (hold the mouse down). The path makes its own frames at the path speed. If a path comes after this frame (or this frame is partway along one), the new one replaces it, its poses carried over; Undo brings the old one back.',
     string: 'Click where the new string starts (a finger, a point, the yoyo or anywhere), then where it ends. It’s on this frame and every frame after.',
-    points: 'Drag a point to move it on this frame and the ones after, until it’s moved again (the ghost shows where it goes next). Click empty space for a point of your own; drop one on a string and it rides along it. Delete takes your point away from this frame on.'
+    points: 'Drag a point to move it on this frame and the ones after, until it’s moved again (the ghost shows where it goes next). Click empty space for a fixed point of your own (it never attaches to a string). A riding point drags along its string, or off it if dragged well away. Delete takes your point away from this frame on.',
+    ride: 'Click on a string: a point appears there and rides it from this frame on, moving with the string as it’s animated. Other strings can stick to it (one string catching on another).'
   };
 
   /* ---------- parts: where they are, and whether their joins match ---------- */
@@ -270,8 +272,8 @@
     if (s) { row.querySelector('[data-a="m-taut"]').classList.toggle('on', s.mode === 'taut'); row.querySelector('[data-a="m-slack"]').classList.toggle('on', s.mode === 'slack'); }
     // the picked point
     var prw = q('[data-v="ptrow"]'), pv = selPoint && (e.f.points || {})[selPoint];
-    if (tool === 'points' && selPoint && (pv || FINGERS[selPoint])) {
-      prw.innerHTML = '<span class="lbl">Point ' + selPoint + '</span>' + (pv && pv.ride ? '<span class="soft">riding string ' + pv.ride.s + ', ' + Math.round(pv.ride.at * 100) + '% of the way along</span>' : '') +
+    if ((tool === 'points' || tool === 'ride') && selPoint && (pv || FINGERS[selPoint])) {
+      prw.innerHTML = '<span class="lbl">Point ' + selPoint + '</span>' + (pv && pv.ride ? '<span class="soft">riding string ' + pv.ride.s + ', ' + Math.round(pv.ride.at * 100) + '% of the way along</span>' : FINGERS[selPoint] ? '' : '<span class="soft">a fixed point</span>') +
         (FINGERS[selPoint] ? '<span class="soft">a finger: drag it to move it</span>' : btn('ptdel', 'Delete point', 'Delete this point from this frame on (Delete)'));
       prw.style.display = '';
     } else prw.style.display = 'none';
@@ -528,6 +530,13 @@
       if (redrawing) { pathRaw = [rnd(redrawing.start), p]; draw(); return; }
       pathRaw = [rnd(e.yo), p]; draw(); return;
     }
+    if (tool === 'ride') {
+      var on = stringNear(p, 12);
+      if (!on) { noteOverride = 'Click on a string: the riding point goes there.'; syncUI(); return; }
+      var rp = newPointId();
+      change(function () { var first = true; laterFrames(function (x) { x.f.points = x.f.points || {}; var v = { ride: { s: on.s, at: Math.round(on.at * 1000) / 1000 }, x: Math.round(on.pos.x), y: Math.round(on.pos.y) }; if (first) { v.key = true; first = false; } x.f.points[rp] = v; }); selPoint = rp; });
+      noteOverride = 'Point ' + rp + ' rides string ' + on.s + ' from this frame on. Strings can stick to it; with Move points, drag it along the string, or well away to detach it.'; syncUI(); return;
+    }
     if (tool === 'points') {
       var ph = pointHit(p);
       if (ph) {
@@ -563,7 +572,6 @@
         if (own && own.d < 24 / U) { pts[drag.id] = { ride: { s: drag.rideS, at: Math.round(own.at * 1000) / 1000 }, x: Math.round(own.pos.x), y: Math.round(own.pos.y) }; draw(); return; }
       }
       pts[drag.id] = rnd(p);
-      if (!FINGERS[drag.id]) { var sn = stringNear(p, 12, drag.id); if (sn && !(drag.rideS && sn.s === drag.rideS)) snapRide = sn; }
     } else if (drag.kind === 'pt') {
       var s = findS(e.f, drag.id); if (!s) return;
       s.pts[drag.i] = rnd(p); drag.moved = true; snapTo = stickAt(p);
@@ -586,11 +594,6 @@
     } else if (d.kind === 'point') {
       if (!d.moved) { undo.pop(); syncUI(); draw(); return; }
       var v = clone((e.f.points || {})[d.id] || rnd(e.yo));
-      if (snapRide) {   // (a point of the maker's dropped on a string: it rides along it, unless the string hangs on it)
-        if (hangsOn(e.f, snapRide.s, d.id)) noteOverride = 'Point ' + d.id + ' can’t ride string ' + snapRide.s + ': that string hangs on ' + d.id + ' itself.';
-        else v = { ride: { s: snapRide.s, at: Math.round(snapRide.at * 1000) / 1000 }, x: Math.round(snapRide.pos.x), y: Math.round(snapRide.pos.y) };
-        snapRide = null;
-      }
       applyPoint(d.id, v); reflat();
     }
     save(); draw(); syncUI();
@@ -799,7 +802,7 @@
     } });
   }
   function deleteSelected() {
-    if (tool === 'points' && selPoint) { deletePoint(selPoint); return true; }
+    if ((tool === 'points' || tool === 'ride') && selPoint) { deletePoint(selPoint); return true; }
     if (selPt) { if (guard()) return true; if (removePoint(selPt.id, selPt.i)) return true; }
     if (selS) { deleteString(); return true; }
     return false;
@@ -890,7 +893,7 @@
     if (key === 'Delete' || key === 'Backspace') { if (deleteSelected()) ev.preventDefault(); return; }
     // a letter for each button (none while Ctrl, Alt or Cmd is held)
     if (!mod && !ev.altKey && key.length === 1) {
-      var L = key.toLowerCase(), act = { p: 't-pose', d: 't-path', s: 't-string', m: 't-points', n: 'add', t: 'm-taut', l: 'm-slack', f: 'front' }[L];
+      var L = key.toLowerCase(), act = { p: 't-pose', d: 't-path', s: 't-string', m: 't-points', r: 't-ride', n: 'add', t: 'm-taut', l: 'm-slack', f: 'front' }[L];
       if (L === 'o') { ev.preventDefault(); onion = !onion; q('[data-v="onion"]').checked = onion; draw(); return; }
       if (act) { var bt = q('[data-a="' + act + '"]'); ev.preventDefault(); if (bt && !bt.disabled) bt.click(); else if (/^m-|front/.test(act)) { noteOverride = 'Pick a string first (click it).'; syncUI(); } return; }
     }
