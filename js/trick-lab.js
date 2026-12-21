@@ -134,6 +134,7 @@
     '.arc-ucol{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;margin-right:8px}' +
     '.arc-ucap{font:11px "Times New Roman",Times,serif;color:rgb(140,200,255);min-height:13px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.arc-tlrow select{font:bold 13px Georgia,serif;color:var(--blue);background:#fff;border:2px solid var(--yellow);max-width:230px}' +
+    '.arc-labtip{margin:4px 0 0;font:13px Georgia,serif;color:var(--yellow)}' +
     '.arc-labnote{margin:6px 0 0;font-style:italic;font-size:12px;color:rgba(255,255,255,.85);min-height:1.2em}';
   document.head.appendChild(css);
   gameBox.classList.add('arc-labjoin-top'); lbBox.classList.add('arc-labjoin-bot');
@@ -194,6 +195,7 @@
       '<label title="' + esc(TIP.showpts) + '"><input type="checkbox" data-v="showpts" checked> Show points</label>' +
       '<span class="soft">12 frames per second, smoothed to 60 on playback.</span></div>' +
     '<div class="arc-tlrow"><span class="lbl">Tools</span>' + btn('t-pose', 'Pose') + btn('t-path', 'Draw yoyo path') + btn('t-string', '+ String') + btn('t-ride', '+ Riding point') + btn('t-points', 'Move points') + '</div>' +
+    '<p class="arc-labtip">Tip: hover over any button to see what it does.</p>' +
     '<div class="arc-tlrow" data-v="speedL"><label title="' + esc(TIP.nextspeed) + '">Path speed <input type="range" min="0.25" max="3" step="0.05" data-v="pspeed"> <span data-v="pspeedv"></span></label></div>' +
     '<div class="arc-tlrow" data-v="pathrow"></div>' +
     '<div class="arc-tlrow" data-v="strrow"></div>' +
