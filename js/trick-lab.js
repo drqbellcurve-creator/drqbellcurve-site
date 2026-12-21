@@ -328,8 +328,9 @@
       if (newStr) dot(newStr.pos, 7, GREEN);
       if (pathRaw) poly(pathRaw, COL.yellow, 2);
     }
-    // a new trick (no path yet): a suggestion near the top, in the game's own lettering
-    if (!playing && !flat.some(function (x) { return !!x.path; })) {
+    // a brand-new, empty trick (its one starting frame): a suggestion near the top, in the game's own lettering. (Not
+    // 'no path yet': a trick from the first stop-motion version keeps its drawn paths as plain frames, with no path in it)
+    if (!playing && flat.length === 1) {
       g.font = 'bold ' + Math.round(22 * k) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = COL.yellow;
       g.fillText('Suggestion: start by drawing the yo-yo’s path.', W / 2 * k, 40 * k);
     }
