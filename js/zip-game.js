@@ -888,7 +888,7 @@ function startTrick(type, lab) {
     tt: 0, bar: false, bt: 0, level: 0, stopped: -1, st: 0, wraps: -1, title: '', sub: '', ann: null, pts: 0, round: 1 };
   if (type === 'buddha') { s.trick.hits = bHits(1); s.trick.hit = 0; s.trick.next = bHits(2, s.trick.hits, 1); }
   if (type === 'lab') {   // a Trick Laboratory mini game: its name and credits as he grows
-    var c0 = s.trick; c0.lab = lab; c0.sc = labScene(c0, 0); c0.hits = labHits(c0); c0.hit = 0; c0.next = c0.hits;
+    var c0 = s.trick; c0.lab = lab; c0.sc = labScene(c0, 0); c0.hits = labHits(c0, 1); c0.hit = 0; c0.next = labHits(c0, 2, c0.hits);
     pop(String(lab.name).toUpperCase(), 'Invented by ' + lab.inventor, COL.yellow, 2.6, 'Animation credit: ' + lab.user);
   }
   if (type === 'rancid' && RMODE === 'bar') { s.trick.hits = rHits(1); s.trick.hit = 0; s.trick.next = []; s.trick.flaw = false; s.trick.glass = 0; s.trick.shown = 0; s.trick.sourShown = 0; }
@@ -1271,9 +1271,10 @@ function updateBuddha(dt) {
 
 /* -- Trick Laboratory mini games (the user, 2026-12-21) -- */
 // Approved Trick Library tricks the owner made a mini game for (on the buddha-1v1 Worker: /lab/games): the trick
-// played with js/trick-player.js, discs at the frames the owner chose with the arrows they chose; otherwise Buddha's
-// Revenge's game exactly (rounds faster and tighter, the same windows, points, snag and time). Each round plays the
-// trick through, then the yoyo eases back to its start. They share the flying yoyo with Buddha's Revenge: hitting it
+// played with js/trick-player.js; the owner's cues are a POOL of disc spots, and each round picks some at random by
+// Buddha's Revenge's rules and density; otherwise Buddha's Revenge's game exactly (rounds faster and tighter, the same
+// windows, points, snag and time). Round 1 plays any intro and the loop; later rounds the loop (the whole trick when
+// none is marked), straight on if its end lines up with its start, else with a quick ease back. They share the flying yoyo with Buddha's Revenge: hitting it
 // starts one of them at random. In the arcade only (behind the dev gate).
 var LAB_GAMES = [], LAB_BACK = 0.3;
 (function () {
@@ -1282,7 +1283,7 @@ var LAB_GAMES = [], LAB_BACK = 0.3;
   fetch(srv + '/lab/games').then(function (r) { return r.json(); }).then(function (o) { ((o && o.games) || []).forEach(function (x) { LAB_GAMES.push(x); }); }).catch(function () {});
 })();
 function labReady(x) {
-  var TP = window.TRICK_PLAYER; if (!TP || !x || !x.game || !x.game.cues || !x.game.cues.length) return null;
+  var TP = window.TRICK_PLAYER; if (!TP || !TP.mgPick || !x || !x.game || !x.game.cues || !x.game.cues.length) return null;
   if (!x.flat) { var t = TP.convert(x.trick); if (!t) return null; x.flat = TP.flatten(t); x.dur = TP.duration(x.flat); }
   return x.dur > 0 ? x : null;
 }
@@ -1291,38 +1292,42 @@ function pickTrickGame() {
   var pool = [null]; LAB_GAMES.forEach(function (x) { if (labReady(x)) pool.push(x); });
   return TK || pool.length > 1 ? pick(pool) : null;
 }
-// Buddha's Revenge's rounds, at the trick's own speed for round 1 (its later rounds as much faster)
-function labRound(n) { var R = bRound(n), r = {}; for (var k in R) r[k] = R[k]; r.rate = R.rate / 1.1; return r; }
+// Buddha's Revenge's rounds at the trick's own speed for round 1 (js/trick-player.js, shared with the cue editor)
+function labRound(n) { return window.TRICK_PLAYER.mgRound(n); }
 function labScene(c, t) {
   var TP = window.TRICK_PLAYER, im = yoyoImgOf(yoyoNow());
   if (ready(im)) TP.setYoShape(TP.measureYo(im, im === yoyoImg));   // (the yoyo's points by the picked yoyo's own size)
   return TP.sceneAt(c.lab.flat, clamp(t, 0, c.lab.dur));
 }
-function labHits(c) {
-  return c.lab.game.cues.map(function (q) { var t = q.f / 12; return { t: t, at: labScene(c, t).yo, key: q.key }; })
-    .filter(function (h) { return h.t <= c.lab.dur; }).sort(function (a, b) { return a.t - b.t; });
+// a round's discs: picked at random from the owner's pool of cues, by Buddha's Revenge's rules (js/trick-player.js)
+function labHits(c, n, prev) { var h = window.TRICK_PLAYER.mgPick(c.lab.flat, c.lab.game, n, prev); h.forEach(function (x) { x.at = labScene(c, x.t).yo; }); return h; }
+// the loop (seconds of the trick): a to b, and whether its end lines up with its start (then no easing back)
+function labLoop(c) {
+  if (!c.loop) { var TP = window.TRICK_PLAYER, sp = TP.mgSpec(c.lab.game, c.lab.flat.length); c.loop = { a: sp.a / 12, b: sp.b / 12, fa: sp.a, aligned: TP.mgAligned(c.lab.flat, sp.a, sp.b) }; }
+  return c.loop;
 }
 function updateLab(dt) {
-  var c = s.trick, R = labRound(c.round);
+  var c = s.trick, R = labRound(c.round), L = labLoop(c);
   if (c.seg === 'hold') { c.sc = labScene(c, 0); if (c.grow >= TRICK.grow) { c.seg = 'loop'; c.tt = 0; SFX.loop(); } return; }
-  if (c.seg === 'back') {   // between rounds: the yoyo eases back to the trick's start
-    c.bk += dt; var u = ease(c.bk / LAB_BACK), y0 = labScene(c, 0);
-    c.sc = window.TRICK_PLAYER.sceneOf({ f: c.lab.flat[0].f, yo: lerpPt(c.backPic, y0.yo, u) });
+  if (c.seg === 'back') {   // between rounds, if the loop's end doesn't line up with its start: the yoyo eases back to it
+    c.bk += dt; var u = ease(c.bk / LAB_BACK), y0 = labScene(c, L.a);
+    c.sc = window.TRICK_PLAYER.sceneOf({ f: c.lab.flat[L.fa].f, yo: lerpPt(c.backPic, y0.yo, u) });
     s.yo = tkPt(c.sc.yo);
-    if (c.bk >= LAB_BACK) { c.seg = 'loop'; c.tt = 0; }
+    if (c.bk >= LAB_BACK) { c.seg = 'loop'; c.tt = L.a; }
     return;
   }
   c.tt += dt * R.rate;
-  c.sc = labScene(c, Math.min(c.tt, c.lab.dur)); s.yo = tkPt(c.sc.yo);
+  c.sc = labScene(c, Math.min(c.tt, L.b)); s.yo = tkPt(c.sc.yo);
   var h = c.hits[c.hit];
   if (h && (c.tt - h.t) / R.rate > R.good) { floatText('MISS', s.yo.x, s.yo.y - 30); bOver(); return; }
-  if (c.tt >= c.lab.dur) {
-    // the trick done: the round's bonus, and round again from its start, faster
+  if (c.tt >= L.b) {
+    // the loop done: the round's bonus, and round again from loop start (the intro only ever plays once), faster
     c.pts += R.bonus; s.score += R.bonus; c.round++;
     pop('ROUND ' + c.round, String(c.lab.name).toUpperCase() + '  +' + fmt(R.bonus), COL.yellow, 1.2);
     SFX.land(); SFX.win(Math.min(5, 1 + c.round));
-    c.hits = labHits(c); c.hit = 0; c.next = c.hits;
-    c.seg = 'back'; c.bk = 0; c.backPic = c.sc.yo;
+    c.hits = c.next; c.hit = 0; c.next = labHits(c, c.round + 1, c.hits);
+    if (L.aligned) c.tt = L.a + (c.tt - L.b);
+    else { c.seg = 'back'; c.bk = 0; c.backPic = c.sc.yo; }
   }
 }
 function labLines(front) {
@@ -2091,12 +2096,12 @@ function drawTrickDiscs() {
   if (c && c.type === 'rancid' && RMODE !== 'discs' && (c.phase === 'run' || c.phase === 'result')) drawGlass();   // (kept up with the result)
   if (c && c.type === 'rancid' && RMODE === 'bar') return;
   if (!c || (c.type !== 'buddha' && c.type !== 'rancid' && c.type !== 'lab') || c.phase !== 'run' || c.seg !== 'loop') return;
-  var rk = c.type === 'rancid', lb = c.type === 'lab', RF = rk ? rRound : lb ? labRound : bRound, R = RF(c.round), Rn = RF(c.round + 1), RED = 'rgb(242, 32, 15)', toEnd = ((rk ? RK.total : lb ? c.lab.dur : TK_T.b) - c.tt) / R.rate;
+  var rk = c.type === 'rancid', lb = c.type === 'lab', RF = rk ? rRound : lb ? labRound : bRound, R = RF(c.round), Rn = RF(c.round + 1), RED = 'rgb(242, 32, 15)', toEnd = ((rk ? RK.total : lb ? labLoop(c).b : TK_T.b) - c.tt) / R.rate;
   // this round's discs still to come, then the next round's (seconds until each ring closes, counting on into the
   // next round at its speed): each shows once it's within the lead, the very next one solid with its ring closing
   var list = [];
   for (var j = c.hit; j < c.hits.length; j++) list.push({ h: c.hits[j], left: (c.hits[j].t - c.tt) / R.rate, lead: R.lead });
-  (c.next || []).forEach(function (h) { list.push({ h: h, left: toEnd + (lb ? LAB_BACK + h.t / Rn.rate : (h.t - (rk ? 0 : TK_M15)) / Rn.rate), lead: Rn.lead }); });
+  (c.next || []).forEach(function (h) { list.push({ h: h, left: toEnd + (lb ? (labLoop(c).aligned ? 0 : LAB_BACK) + (h.t - labLoop(c).a) / Rn.rate : (h.t - (rk ? 0 : TK_M15)) / Rn.rate), lead: Rn.lead }); });
   for (var k = 0; k < list.length; k++) {
     var d = list[k];
     if (d.left > d.lead) break;

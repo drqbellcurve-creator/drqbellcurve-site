@@ -177,6 +177,7 @@
     tdel: 'Deletes this trick from this browser for good. Export it first if you want to keep a copy.',
     texp: 'Saves this trick as a file on your computer. Your tricks are kept in this browser, and clearing its data deletes them, so export to keep a backup.',
     timp: 'Opens a trick file and adds it to your tricks.',
+    sendback: 'Replaces the approved Trick Library trick this came from with your edited version. Its name, inventor and animation credit stay the same. Only you see this.',
     submit: 'Sends this trick to be reviewed for the Trick Library, with who invented it and your username as the animator.',
     ssend: 'Sends the trick for review.', scancel: 'Closes the form without sending.',
     inv: 'The person who invented the trick. This is often not the person who animated it.',
@@ -200,7 +201,7 @@
     '<div class="arc-tlrow"><span class="arc-ucol">' + btn('undo', 'Undo') + '<span class="arc-ucap" data-v="ucap"></span></span><span class="arc-ucol">' + btn('redo', 'Redo') + '<span class="arc-ucap" data-v="rcap"></span></span></div>' +
     '<div class="arc-tlrow"><span class="lbl">My tricks</span><select data-v="mytricks" aria-label="My tricks"></select>' +
       btn('tnew', 'New') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') + btn('texp', 'Export') + btn('timp', 'Import') +
-      '<input type="file" accept=".json,application/json" data-v="impfile" hidden>' + btn('submit', 'Submit to Trick Library') + '</div>' +
+      '<input type="file" accept=".json,application/json" data-v="impfile" hidden>' + btn('submit', 'Submit to Trick Library') + btn('sendback', 'Send back to Trick Library') + '</div>' +
     '<div class="arc-tlrow" data-v="subform" style="display:none"></div>' +
     '<div class="arc-tlrow" data-v="subs" style="display:none"></div>' +
     '<p class="arc-labnote"></p>';
@@ -222,6 +223,8 @@
     var e = E(), inPath = !!e.path, lk = locked(e);
     q('[data-a="del"]').disabled = flat.length < 2;
     q('[data-a="add"]').disabled = lk;
+    q('[data-a="sendback"]').style.display = trick.lib && adminKey() ? '' : 'none';
+    q('[data-a="submit"]').style.display = trick.lib ? 'none' : '';
     q('[data-a="undo"]').disabled = !undo.length; q('[data-a="redo"]').disabled = !redo.length;
     q('[data-v="ucap"]').textContent = flashU || (undo.length ? undo[undo.length - 1].n : '');
     q('[data-v="rcap"]').textContent = flashR || (redo.length ? redo[redo.length - 1].n : '');
@@ -737,6 +740,33 @@
   }
   loadMine();
 
+  /* ---------- the owner's own: Open in my Lab (from Trick review) and Send back to Trick Library ---------- */
+  function adminKey() { try { return localStorage.getItem('trickLabAdminKey') || ''; } catch (e) { return ''; } }
+  function openFromLink() {
+    var m = /[#&]labopen=(\d+)&key=([^&]+)/.exec(location.hash || ''); if (!m) return;
+    try { localStorage.setItem('trickLabAdminKey', decodeURIComponent(m[2])); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}   // (the key out of the address at once)
+    var id = +m[1];
+    fetch(SRV + '/lab/trick?id=' + id).then(function (r) { return r.json(); }).then(function (o) {
+      var t = o && o.trick && unpart(TP.convert(o.trick));
+      if (!t) { noteOverride = 'That trick couldn’t be opened (it may have been removed).'; syncUI(); return; }
+      t.lib = { id: id, name: o.name };
+      if (addEntry(o.name, t)) { noteOverride = '“' + o.name + '” is open in your Lab. Edit it, then press Send back to Trick Library to replace the approved one.'; syncUI(); }
+    }).catch(function () { noteOverride = 'Couldn’t reach the server to open that trick.'; syncUI(); });
+  }
+  openFromLink(); window.addEventListener('hashchange', openFromLink);   // (also when the Lab's already open in this tab)
+  function sendBack() {
+    var key = adminKey(), lib = trick.lib; if (!key || !lib) return;
+    ask({ text: 'Replace “' + lib.name + '” in the Trick Library with this version?', yes: 'Send back', after: q('[data-a="sendback"]').closest('.arc-tlrow'), onYes: function () {
+      var t = JSON.parse(JSON.stringify(trick)); delete t.lib;
+      noteOverride = 'Sending…'; syncUI();
+      fetch(SRV + '/lab/adminupdate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: lib.id, key: key, trick: JSON.stringify(t) }) })
+        .then(function (r) { return r.json(); })
+        .then(function (o) { noteOverride = o && o.ok ? '“' + lib.name + '” in the Trick Library is now this version. Check its ZIP mini game’s cues if the frames changed.' : o && o.err === 'key' ? 'The admin key was refused. Open the trick again from Trick review.' : o && o.err === 'gone' ? 'That trick isn’t in the Trick Library any more.' : 'It couldn’t be sent.'; syncUI(); })
+        .catch(function () { noteOverride = 'Couldn’t reach the server.'; syncUI(); });
+    } });
+  }
+
   /* ---------- questions in the page (no browser pop-ups): a name to type on its underline, or Yes / Cancel ---------- */
   var askRow = document.createElement('div'), askCb = null; askRow.className = 'arc-tlrow arc-askrow'; askRow.style.display = 'none';
   // o: { text, value (a name to type: its starting words), yes (the button), max, after (the row it goes under), onYes(value) }
@@ -817,6 +847,7 @@
     else if (a === 'papply') { var sb = speedEdit; speedEdit = null; if (sb) setPathSpeed(sb, speedTmp); else syncUI(); }
     else if (a === 'askyes') askDone(true); else if (a === 'askno') askDone(false);
     else if (a === 'submit') openSubmit();
+    else if (a === 'sendback') sendBack();
     else if (a === 'ssend') sendSubmit();
     else if (a === 'scancel') { subForm.style.display = 'none'; noteOverride = ''; syncUI(); }
     else if (a === 'undo') undoIt(); else if (a === 'redo') redoIt();

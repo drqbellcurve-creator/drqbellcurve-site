@@ -334,6 +334,57 @@
     framesOf(t.blocks, function (f) { f.points = f.points || {}; f.strings = f.strings || []; });
     return t;
   }
-  window.TRICK_PLAYER = { FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, yoOff: yoOff, setYoShape: setYoShape, measureYo: measureYo, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
+  /* ---------- ZIP mini games from Lab tricks: Buddha's Revenge's rounds, played on the owner's pool of cues ----------
+     game: { v: 2, cues: [{ f: frame, key }], loop: { a, b } (frames; none: the whole trick), frames: the trick's frame
+     count when the cues were saved }. Round 1 plays from the first frame (the intro, if the loop starts later) to loop
+     end; later rounds the loop. Each round picks its discs at random from the cues in what it plays. */
+  // Buddha's Revenge's rounds at the Lab trick's own speed for round 1 (its speeds over 1.1), its windows and points
+  function mgRound(n) {
+    var k = n - 1, R = { rate: Math.min(1.2 + 0.15 * k, 2.6) / 1.1, good: Math.max(0.09, 0.17 - 0.008 * k), lead: Math.max(0.6, 0.9 - 0.03 * k), perfect: 100 * n, ok: 50 * n, bonus: 500 * n };
+    if (n === 1) { R.rate = 1; R.good = 0.22; R.lead = 1.0; }
+    return R;
+  }
+  // discs in a round: Buddha's Revenge's discs per second of play (round 1: 4 in 8.39 s; round 2: 6 in 3.92 s; then 7 a
+  // round as it speeds up), for this section's length in the trick's own seconds; at least 1, at most 7
+  var MG_DENS = [0.477, 1.25, 1.455], MG = { gap: 0.38, apart: 145, startPad: 0.6, endPad: 0.35, early: 0.4, perfect: 0.5, back: 0.3 };
+  function mgCount(n, len) { return Math.max(1, Math.min(7, Math.round(MG_DENS[Math.min(n, 3) - 1] * len))); }
+  // the game's loop (frames a to b), within the trick
+  function mgSpec(game, N) {
+    var L = game && game.loop, a = L && L.a != null ? L.a : 0, b = L && L.b != null ? L.b : N - 1;
+    a = Math.max(0, Math.min(N - 1, a)); b = Math.max(0, Math.min(N - 1, b)); if (b <= a) { a = 0; b = N - 1; }
+    return { a: a, b: b };
+  }
+  // does the loop's last frame line up with its first (the yoyo within 3 px, the strings stuck to the same things,
+  // the points where they were)? Then rounds go straight on; otherwise the yoyo eases back
+  function mgAligned(flat, a, b) {
+    var A = flat[a], B = flat[b]; if (!A || !B || a === b) return false;
+    if (dist(A.yo, B.yo) > 3) return false;
+    function sig(f) { return (f.strings || []).map(function (s) { return s.id + ':' + JSON.stringify(s.pts.filter(stuck)); }).sort().join('|'); }
+    if (sig(A.f) !== sig(B.f)) return false;
+    var wa = world(A), wb = world(B), ok = true;
+    pointIds(A.f).concat(pointIds(B.f)).forEach(function (id) { var p = wa.pt(id), q = wb.pt(id); if (!!p !== !!q || (p && dist(p, q) > 3)) ok = false; });
+    return ok;
+  }
+  // a round's discs: a random pick from the cues in what it plays, by Buddha's Revenge's rules (clear of the round's
+  // start and end, at least MG.gap seconds apart at its speed, discs 145 picture pixels apart, clear of the round
+  // before's last ones); fewer if the pool can't fill it. prev: the round before's discs (and n - 1)
+  function mgPick(flat, game, n, prev) {
+    var N = flat.length, sp = mgSpec(game, N), R = mgRound(n), t0 = n === 1 ? 0 : sp.a / FPS, t1 = sp.b / FPS;
+    var pool = ((game && game.cues) || []).filter(function (c) { return c.f < N && c.f / FPS >= t0 + MG.startPad && c.f / FPS <= t1 - MG.endPad; })
+      .map(function (c) { return { t: c.f / FPS, f: c.f, key: c.key, at: flat[c.f].yo }; });
+    var want = Math.min(mgCount(n, t1 - t0), pool.length), Rp = n > 1 ? mgRound(n - 1) : null, best = [];
+    function fits(list, h) {
+      for (var i = 0; i < list.length; i++) { if (Math.abs(list[i].t - h.t) / R.rate < MG.gap) return false; if (dist(list[i].at, h.at) < MG.apart) return false; }
+      if (prev && Rp && (h.t - t0) / R.rate <= 2) for (var j = 0; j < prev.length; j++) if ((t1 - prev[j].t) / Rp.rate <= 2 && dist(prev[j].at, h.at) < MG.apart) return false;
+      return true;
+    }
+    for (var tries = 0; tries < 300 && best.length < want; tries++) {
+      var sh = pool.slice(); for (var i = sh.length - 1; i > 0; i--) { var r = Math.floor(Math.random() * (i + 1)), x = sh[i]; sh[i] = sh[r]; sh[r] = x; }
+      var got = []; sh.forEach(function (h) { if (got.length < want && fits(got, h)) got.push(h); });
+      if (got.length > best.length) best = got;
+    }
+    return best.sort(function (a, b) { return a.t - b.t; });
+  }
+  window.TRICK_PLAYER = { mgRound: mgRound, mgCount: mgCount, mgSpec: mgSpec, mgAligned: mgAligned, mgPick: mgPick, MG: MG, FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, yoOff: yoOff, setYoShape: setYoShape, measureYo: measureYo, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
     along: along, nearestOn: nearestOn, pointIds: pointIds, timing: timing, remap: remap, flatten: flatten, framesOf: framesOf, sceneOf: sceneOf, sceneAt: sceneAt, duration: duration, convert: convert };
 })();
