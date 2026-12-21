@@ -135,7 +135,7 @@
   // the tab to start on (?game=), once the games below have loaded
   var start = (/[?&]game=([a-z]+)/.exec(location.search) || [])[1] || 'zip';
   if (start === 'rancid' || start === 'yuuki') { A.trick = start; start = 'library'; }   // (old links: the Trick Library, on that trick)
-  else if (start === 'library') A.trick = (/[?&]trick=([a-z]+)/.exec(location.search) || [])[1] || '';
+  else if (start === 'library') A.trick = (/[?&]trick=([a-z0-9]+)/.exec(location.search) || [])[1] || '';
   pickTab(start, true);
   window.addEventListener('load', function () { pickTab(A.tab, true); });
 })();

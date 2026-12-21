@@ -28,6 +28,7 @@
   var FINGERS = TP.FINGERS, GREEN = 'rgb(140, 255, 140)', ORANGE = 'rgb(255, 160, 40)', RED = 'rgb(255, 90, 70)';
   var PART_COLS = ['rgb(255, 120, 220)', 'rgb(120, 220, 255)', 'rgb(140, 255, 140)', 'rgb(255, 160, 40)', 'rgb(200, 160, 255)'];
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function rnd(p) { return { x: Math.round(p.x), y: Math.round(p.y) }; }
 
   /* ---------- My tricks (this browser) ---------- */
@@ -109,7 +110,7 @@
     'html.arc-lab-on .arc-labjoin-top{margin-bottom:0}' +
     'html.arc-lab-on .arc-labjoin-bot{border-top:0;margin-top:0}' +
     '.arc-labtools{padding:10px 14px 12px;color:#fff;font:14px "Times New Roman",Times,serif}' +
-    '.arc-labtools canvas.arc-film{display:block;width:100%!important;height:58px!important;max-height:58px;cursor:pointer;margin-top:8px}' +
+    '.arc-labtools canvas.arc-film{display:block;width:100%!important;height:58px!important;max-height:58px;cursor:pointer}' +
     '.arc-tlrow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}' +
     '.arc-tlrow:first-child{margin-top:0}' +
     '.arc-tlrow .lbl{font:bold 12px Georgia,serif;color:var(--yellow);margin-right:2px}' +
@@ -124,6 +125,7 @@
     '.arc-tlrow label{font:13px "Times New Roman",Times,serif;color:#fff;display:inline-flex;align-items:center;gap:4px;cursor:pointer}' +
     '.arc-tlrow input[type=range]{width:110px;accent-color:var(--yellow)}' +
     '.arc-tlrow input[type=number]{width:48px;font:13px Georgia,serif}' +
+    '.arc-tlrow input[type=text]{font:13px Georgia,serif;width:170px;padding:1px 4px}' +
     '.arc-tlrow select{font:bold 13px Georgia,serif;color:var(--blue);background:#fff;border:2px solid var(--yellow);max-width:230px}' +
     '.arc-labnote{margin:8px 0 0;font-style:italic;color:rgba(255,255,255,.85);min-height:1.2em}';
   document.head.appendChild(css);
@@ -132,18 +134,44 @@
   window.ARCADE.onTab = function (g2) { if (prevTab) prevTab(g2); document.documentElement.classList.toggle('arc-lab-on', g2 === 'lab'); if (g2 !== 'lab') stop(); draw(); };
   document.documentElement.classList.toggle('arc-lab-on', window.ARCADE.tab === 'lab');
 
-  function btn(a, label, title) { return '<button type="button" class="arc-tb" data-a="' + a + '"' + (title ? ' title="' + title + '"' : '') + '>' + label + '</button>'; }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // every button's tooltip: what it does and how, in two or three short lines, its key last (the user, 2026-12-21)
+  var TIP = {
+    play: 'Plays the trick from this frame, smoothed between frames.\nStops by itself at the end.\nSpace',
+    back: 'Steps one posed frame back (as posed, no smoothing).\n←', fwd: 'Steps one posed frame on (as posed, no smoothing).\n→',
+    add: 'Adds a copy of this frame right after it, to move things a little.\nOn a path’s frame it goes after the path.\nN',
+    del: 'Deletes this posed frame (a path’s frames go with Delete path).',
+    'onion': 'Shows the frame before (green) and after (orange) faintly,\nand where each point goes at its next move.\nO',
+    't-pose': 'Drag the yoyo or a string’s point; grab a string anywhere to bend it.\nDrop a point on a finger, a point or a yoyo point to stick it. Right-click or Delete removes a point; Shift-drag on the yoyo pulls a string off it.\nP',
+    't-path': 'Hold the mouse down and draw where the yoyo goes from here.\nThe path makes its own frames at the path speed, easing in and out.\nD',
+    't-string': 'Click where a new string starts (a finger, a point, a yoyo point or anywhere), then where it ends.\nIt’s on this frame and every frame after.\nS',
+    't-points': 'Drag a finger or your own point: it moves here and on later frames until its next move.\nClick empty space for a new point; drop yours on a string to ride it. Delete removes it from this frame on.\nM',
+    'm-taut': 'The picked string runs straight between the points it’s stuck to; a point let go in the air pulls straight.\nThis frame and the ones after.\nT',
+    'm-slack': 'The picked string curves through all its points: grab the string to add a point, drag points to shape the curve.\nRight-click or Delete removes a point; drop one on a finger or yoyo point to stick it.\nL',
+    front: 'Puts the picked string in front of the yoyo or behind it, from this frame on.\nF',
+    sdel: 'Deletes the picked string from this frame on.\nDelete', ptdel: 'Deletes your picked point from this frame on (strings on it stay where they were).\nDelete',
+    redraw: 'Draw this path again from where it starts (hold the mouse down).\nOnly its frames are made again; the poses on them spread over the new length.\nEsc cancels',
+    pdel: 'Deletes this path and its frames.',
+    mkpart: 'Shift-click the filmstrip to pick a run of frames, then make them a named part, like Mount.\nPaths are taken whole.',
+    unpick: 'Lets go of the picked frames.\nEsc',
+    plock: 'Locks or unlocks this part. A locked part can’t be changed,\nand changes made “from this frame on” skip over it.',
+    pren: 'Renames this part.', pcopy: 'Puts an independent copy of this part right after it.',
+    prem: 'Takes the part away; its frames stay (linked repeats become separate copies).',
+    match: 'Makes this part’s first frame match the frame before it: the yoyo, the strings and the points.',
+    undo: 'Undoes the last change.\nCtrl+Z', redo: 'Does again what was undone.\nCtrl+Shift+Z or Ctrl+Y',
+    tnew: 'Starts a new trick from a breakaway; this one stays in My tricks (up to 10).', tren: 'Renames this trick.',
+    tdup: 'Makes a copy of this trick in My tricks.', tdel: 'Deletes this trick from this browser for good (Export it first to keep a copy).',
+    texp: 'Downloads this trick as a file.\nBrowser storage is wiped if you clear your browser data, so this is your backup.',
+    timp: 'Loads a trick file into a new entry in My tricks.',
+    submit: 'Sends this trick to be reviewed for the Trick Library,\nwith who invented it and your username as the animation credit.',
+    ssend: 'Sends it for review.', scancel: 'Closes the form without sending.'
+  };
+  function btn(a, label, title) { var t = TIP[a] || title; return '<button type="button" class="arc-tb" data-a="' + a + '"' + (t ? ' title="' + esc(t) + '"' : '') + '>' + label + '</button>'; }
   function speedLabel(v) { return '×' + (+v).toFixed(2); }
   tools.innerHTML =
-    '<div class="arc-tlrow"><span class="lbl">My tricks</span><select data-v="mytricks" aria-label="My tricks"></select>' +
-      btn('tnew', 'New', 'A new trick, from a breakaway (this one stays in the list)') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') +
-      btn('texp', 'Export', 'Download this trick as a file. Browser storage is wiped if you clear your browser data, so this is your backup.') +
-      btn('timp', 'Import', 'Load a trick file into a new entry in My tricks') + '<input type="file" accept=".json,application/json" data-v="impfile" hidden></div>' +
     '<canvas class="arc-film" aria-label="Frames"></canvas>' +
     '<div class="arc-tlrow">' + btn('play', 'Play', 'Play / Stop (Space)') + btn('back', '◀', 'The frame before (←)') + btn('fwd', '▶', 'The next frame (→)') + '<span class="arc-fr"></span><span class="sep"></span>' +
       btn('add', '+ Frame', 'A copy of this frame, next: then move things a little') + btn('del', 'Delete frame', 'Delete this posed frame') +
-      '<span class="sep"></span><label><input type="checkbox" data-v="onion" checked> Onion skin</label>' +
+      '<span class="sep"></span><label title="' + esc(TIP.onion) + '"><input type="checkbox" data-v="onion" checked> Onion skin</label>' +
       '<span class="soft">12 frames per second, smoothed to 60 on playback.</span></div>' +
     '<div class="arc-tlrow"><span class="lbl">Tools</span>' + btn('t-pose', 'Pose', 'Drag the yoyo and the strings') + btn('t-path', 'Draw yoyo path', 'Draw where the yoyo goes: frames are made along it') +
       '<label data-v="speedL">Path speed <input type="range" min="0.25" max="3" step="0.05" data-v="pspeed"> <span data-v="pspeedv"></span></label>' +
@@ -153,6 +181,11 @@
     '<div class="arc-tlrow" data-v="strrow"></div>' +
     '<div class="arc-tlrow" data-v="ptrow"></div>' +
     '<div class="arc-tlrow">' + btn('undo', 'Undo', 'Undo (Ctrl+Z)') + btn('redo', 'Redo', 'Redo (Ctrl+Shift+Z or Ctrl+Y)') + '</div>' +
+    '<div class="arc-tlrow"><span class="lbl">My tricks</span><select data-v="mytricks" aria-label="My tricks"></select>' +
+      btn('tnew', 'New') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') + btn('texp', 'Export') + btn('timp', 'Import') +
+      '<input type="file" accept=".json,application/json" data-v="impfile" hidden>' + btn('submit', 'Submit to Trick Library') + '</div>' +
+    '<div class="arc-tlrow" data-v="subform" style="display:none"></div>' +
+    '<div class="arc-tlrow" data-v="subs" style="display:none"></div>' +
     '<p class="arc-labnote"></p>';
   var film = tools.querySelector('.arc-film'), fr = tools.querySelector('.arc-fr'), playBtn = tools.querySelector('[data-a="play"]'), note = tools.querySelector('.arc-labnote'), impFile = tools.querySelector('[data-v="impfile"]');
   function q(x) { return tools.querySelector(x); }
@@ -201,6 +234,7 @@
     q('[data-a="undo"]').disabled = !undo.length; q('[data-a="redo"]').disabled = !redo.length;
     q('[data-v="pspeed"]').value = pathSpeed; q('[data-v="pspeedv"]').textContent = speedLabel(pathSpeed);
     q('[data-v="speedL"]').style.display = tool === 'path' && !redrawing ? '' : 'none';
+    q('[data-a="t-path"]').textContent = flat.some(function (x) { return !!x.path; }) ? 'Continue yoyo path' : 'Draw yoyo path';
     // parts
     var prow = q('[data-v="partrow"]'), js = joins();
     if (range) prow.innerHTML = '<span class="lbl">Parts</span><span class="soft">Frames ' + (Math.min(range.a, range.b) + 1) + '–' + (Math.max(range.a, range.b) + 1) + ' picked (paths are taken whole).</span>' + btn('mkpart', 'Make part') + btn('unpick', 'Cancel');
@@ -611,6 +645,62 @@
     });
   }
 
+  /* ---------- Submit to Trick Library (the buddha-1v1 Worker keeps them for the owner's review) ---------- */
+  var SRV = (window.B1V1_SERVER || 'wss://buddha-1v1.tyler-vno.workers.dev/ws').replace(/^ws/, 'http').replace(/\/ws$/, ''), LAB_BYTES = 300000, LAB_PENDING = 3;
+  var NAME_RE = /^[A-Za-z0-9 ._!?-]{1,12}$/;   // (a username, as for ZIP, Buddha 1v1 and the chat)
+  function cid() { try { var id = localStorage.getItem('b1v1Id'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('b1v1Id', id); } return id; } catch (e) { return ''; } }
+  function username() { try { return localStorage.getItem('b1v1Name') || localStorage.getItem('zipName') || ''; } catch (e) { return ''; } }
+  function setUsername(n) { try { localStorage.setItem('b1v1Name', n); localStorage.setItem('zipName', n); } catch (e) {} }
+  var subForm = q('[data-v="subform"]'), subsRow = q('[data-v="subs"]'), mine = [];
+  function openSubmit() {
+    if (subForm.style.display !== 'none') { subForm.style.display = 'none'; return; }
+    var u = username();
+    subForm.innerHTML = '<span class="lbl">Submit to Trick Library</span>' +
+      '<label>Trick name <input type="text" data-v="sname" maxlength="40"></label>' +
+      '<label title="Who invented the trick (often not who animated it)">Invented by <input type="text" data-v="sinv" maxlength="40"></label>' +
+      (u ? '<span class="soft">Animation credit: <b style="color:var(--yellow)"></b></span>' : '<label title="Your username for ZIP, Buddha 1v1 and the chat; it’s the animation credit">Your username <input type="text" data-v="suser" maxlength="12" placeholder="pick one"></label>') +
+      btn('ssend', 'Send') + btn('scancel', 'Cancel');
+    if (u) subForm.querySelector('b').textContent = u;
+    subForm.querySelector('[data-v="sname"]').value = entry(curId).name === 'Untitled trick' ? '' : entry(curId).name;
+    subForm.style.display = ''; subForm.querySelector('[data-v="sname"]').focus();
+  }
+  function sayErr(t) { noteOverride = t; syncUI(); }
+  var WHY = { name: 'Give the trick a name (up to 40 letters).', inventor: 'Say who invented the trick (up to 40 letters).', user: 'A username is 1–12 letters, numbers, spaces or . _ ! ? -',
+    rude: 'Those words aren’t allowed: please choose others.', big: 'This trick is too big to send. Try fewer frames.', pending: 'You already have ' + LAB_PENDING + ' tricks waiting for review. Send this one once one of those has been reviewed.',
+    banned: 'This browser can’t send tricks.', bad: 'That trick couldn’t be read. Try again.' };
+  function sendSubmit() {
+    var name = (subForm.querySelector('[data-v="sname"]').value || '').trim(), inv = (subForm.querySelector('[data-v="sinv"]').value || '').trim();
+    var uIn = subForm.querySelector('[data-v="suser"]'), user = uIn ? (uIn.value || '').trim() : username();
+    if (!name) return sayErr(WHY.name);
+    if (!inv) return sayErr(WHY.inventor);
+    if (!NAME_RE.test(user)) return sayErr(uIn ? 'Pick a username for the animation credit: ' + WHY.user.charAt(0).toLowerCase() + WHY.user.slice(1) : WHY.user);
+    var body = JSON.stringify(trick);
+    if (body.length > LAB_BYTES) return sayErr('This trick is too big to send (' + Math.ceil(body.length / 1024) + ' KB; the most is ' + Math.floor(LAB_BYTES / 1024) + ' KB). Try fewer frames.');
+    if (mine.filter(function (x) { return x.status === 'pending'; }).length >= LAB_PENDING) return sayErr(WHY.pending);
+    sayErr('Sending…');
+    fetch(SRV + '/lab/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, inventor: inv, user: user, cid: cid(), trick: body }) })
+      .then(function (r) { return r.json(); })
+      .then(function (o) {
+        if (!o || !o.ok) return sayErr(WHY[o && o.err] || 'It couldn’t be sent. Try again in a moment.');
+        if (uIn) setUsername(user);
+        subForm.style.display = 'none';
+        sayErr('Sent! “' + name + '” is waiting for review. It stays in My tricks either way.');
+        loadMine();
+      })
+      .catch(function () { sayErr('Couldn’t reach the server. Try again in a moment.'); });
+  }
+  // the browser's own submissions: waiting, or in the Trick Library (a rejected one is gone)
+  function loadMine() {
+    fetch(SRV + '/lab/mine?cid=' + encodeURIComponent(cid())).then(function (r) { return r.json(); }).then(function (o) {
+      mine = (o && o.mine) || [];
+      if (!mine.length) { subsRow.style.display = 'none'; return; }
+      subsRow.innerHTML = '<span class="lbl">Sent</span><span class="soft"></span>';
+      subsRow.querySelector('.soft').textContent = mine.slice(0, 6).map(function (x) { return '“' + x.name + '” ' + (x.status === 'pending' ? 'waiting for review' : 'in the Trick Library'); }).join(' · ');
+      subsRow.style.display = '';
+    }).catch(function () {});
+  }
+  loadMine();
+
   /* ---------- buttons and keys ---------- */
   function deleteString() {
     if (guard()) return;
@@ -673,6 +763,9 @@
     else if (a === 'pcopy' && pt) copyPart(pt);
     else if (a === 'prem' && pt) { if (confirm('Remove the part “' + pt.name + '”? Its frames stay.')) removePart(pt); }
     else if (a === 'match' && pt) matchJoin(pt);
+    else if (a === 'submit') openSubmit();
+    else if (a === 'ssend') sendSubmit();
+    else if (a === 'scancel') { subForm.style.display = 'none'; noteOverride = ''; syncUI(); }
     else if (a === 'undo') undoIt(); else if (a === 'redo') redoIt();
     b.blur();
   });
@@ -706,6 +799,12 @@
     if (mod && (key === 'z' || key === 'Z')) { ev.preventDefault(); if (ev.shiftKey) redoIt(); else undoIt(); return; }
     if (mod && (key === 'y' || key === 'Y')) { ev.preventDefault(); redoIt(); return; }
     if (key === 'Delete' || key === 'Backspace') { if (deleteSelected()) ev.preventDefault(); return; }
+    // a letter for each button (none while Ctrl, Alt or Cmd is held)
+    if (!mod && !ev.altKey && key.length === 1) {
+      var L = key.toLowerCase(), act = { p: 't-pose', d: 't-path', s: 't-string', m: 't-points', n: 'add', t: 'm-taut', l: 'm-slack', f: 'front' }[L];
+      if (L === 'o') { ev.preventDefault(); onion = !onion; q('[data-v="onion"]').checked = onion; draw(); return; }
+      if (act) { var bt = q('[data-a="' + act + '"]'); ev.preventDefault(); if (bt && !bt.disabled) bt.click(); else if (/^m-|front/.test(act)) { noteOverride = 'Pick a string first (click it).'; syncUI(); } return; }
+    }
     if (key === 'ArrowLeft') { ev.preventDefault(); stop(); go(cur - 1); }
     else if (key === 'ArrowRight') { ev.preventDefault(); stop(); go(cur + 1); }
     else if (key === ' ') { ev.preventDefault(); if (playing) stop(); else play(); }

@@ -89,7 +89,18 @@
     greenbubble: { label: 'Green Triangle (Bubble Mode)', title: 'GREEN TRIANGLE', engine: 'green', char: 'bubble', by: 'Paul Escolar', credit: 'milkandoj' }
   };
   var TAB = 'library';
-  function have(k) { var t = TRICKS[k], e = t && t.engine; return e === 'rancid' ? !!RK : e === 'yuuki' ? !!YK : e === 'buddha' || e === 'green' ? !!TK : false; }
+  function have(k) { var t = TRICKS[k], e = t && t.engine; return e === 'rancid' ? !!RK : e === 'yuuki' ? !!YK : e === 'buddha' || e === 'green' ? !!TK : e === 'lab' ? !!window.TRICK_PLAYER : false; }
+  // the Trick Laboratory's approved tricks (the buddha-1v1 Worker's /lab/tricks): in the dropdown after these, each
+  // fetched when first picked, played with js/trick-player.js (the Laboratory's own smooth playback)
+  var LAB_SRV = (window.B1V1_SERVER || 'wss://buddha-1v1.tyler-vno.workers.dev/ws').replace(/^ws/, 'http').replace(/\/ws$/, '');
+  function labLoad(k, then) {
+    var t = TRICKS[k]; if (!t || t.flat) { if (then) then(); return; }
+    if (t.loading) return; t.loading = true;
+    fetch(LAB_SRV + '/lab/trick?id=' + t.labId).then(function (r) { return r.json(); }).then(function (o) {
+      var TP = window.TRICK_PLAYER, d = o && o.trick && TP && TP.convert(o.trick); t.loading = false;
+      if (d) { t.flat = TP.flatten(d); if (then) then(); }
+    }).catch(function () { t.loading = false; });
+  }
   var card = document.querySelector('.arc-lb[data-g="library"] .arc-info');
   function drawCard(k) {
     if (!card) return;
@@ -118,6 +129,7 @@
   function throwIt(sh) {
     sh.yoyo = yoyoName();
     var e = eng(sh);
+    if (e === 'lab') { var lt = TRICKS[sh.kind]; if (!lt.flat) { labLoad(sh.kind, function () { throwIt(sh); }); return; } sh.run = { t: 0, end: -1, flat: lt.flat }; return; }
     if (e === 'rancid') sh.run = { t: 0, end: -1 };
     else if (e === 'buddha') sh.run = { tt: 0, end: -1, seg: 'trick', lt: 0 };
     else if (e === 'green') sh.run = { seg: 'throw', tt: TK.ESC_THROW.a, end: -1 };
@@ -127,6 +139,7 @@
     var r = sh.run, e = eng(sh); if (!r) return;
     if (r.end >= 0) { r.end += dt; if (r.end > HOLD) sh.run = null; return; }
     if (e === 'rancid') { r.t += dt; if (r.t >= RK.total) { r.t = RK.total; r.end = 0; } return; }
+    if (e === 'lab') { var D = window.TRICK_PLAYER.duration(r.flat); r.t += dt; if (r.t >= D) { r.t = D; r.end = 0; } return; }
     if (e === 'buddha') {
       if (r.seg === 'land') { r.lt += dt; if (r.lt >= LAND_T) { r.lt = LAND_T; r.end = 0; } return; }
       r.tt += dt * BUD_RATE; if (r.tt >= TK.TRICKS[0].end) { r.tt = TK.TRICKS[0].end; r.seg = 'land'; r.lt = 0; }
@@ -156,6 +169,12 @@
   // where things are now (in ZIP's picture pixels): the yoyo, the strings behind it, the strings over it
   function scene(sh) {
     var r = sh.run, e = eng(sh);
+    if (e === 'lab') {   // (a Laboratory trick: its first frame until it's thrown)
+      var fl = r ? r.flat : TRICKS[sh.kind].flat;
+      if (!fl) return { yo: TRAPEZE, back: REST, front: [] };
+      var S = window.TRICK_PLAYER.sceneAt(fl, r ? r.t : 0);
+      return { yo: S.yo, back: S.lines.filter(function (l) { return !l.front; }).map(function (l) { return l.pts; }), front: S.lines.filter(function (l) { return l.front; }).map(function (l) { return l.pts; }) };
+    }
     if (!r) return { yo: TRAPEZE, back: REST, front: [] };
     if (e === 'rancid') {
       var A = RK.at(r.t);   // (js/zip-rancid.js holds its string ends on the yoyo itself now: ZIP and here alike)
@@ -287,6 +306,7 @@
   function setTrick(sh, k) {
     if (!TRICKS[k]) return;
     sh.kind = k; sh.run = null; pixText(sh.label, TRICKS[k].label + ' ▾', 26, COL.yellow); draw(sh); drawCard(k);
+    if (TRICKS[k].engine === 'lab') labLoad(k, function () { draw(sh); });
     if (window.ARCADE && window.ARCADE.tab === TAB) try { history.replaceState(null, '', location.pathname + '?game=library&trick=' + k); } catch (e) {}
   }
   var css = document.createElement('style');
@@ -309,13 +329,14 @@
     var pk = document.createElement('div'); pk.className = 'arc-pick';
     var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-haspopup', 'listbox'); pk.appendChild(b); sh.label = b;
     var ul = document.createElement('ul'); ul.setAttribute('role', 'listbox');
-    Object.keys(TRICKS).forEach(function (k) {
+    sh.addItem = function (k) {
       if (!have(k)) return;
       var li = document.createElement('li'), o = document.createElement('button'); o.type = 'button'; o.setAttribute('role', 'option'); o.setAttribute('aria-label', TRICKS[k].label);
       pixText(o, TRICKS[k].label, 22, 'rgba(255, 229, 41, 0.72)');   // (smaller and lighter than the trick's own name)
       o.addEventListener('click', function () { setTrick(sh, k); pk.classList.remove('open'); b.blur(); o.blur(); });
       li.appendChild(o); ul.appendChild(li);
-    });
+    };
+    Object.keys(TRICKS).forEach(sh.addItem);
     pk.appendChild(ul); box.appendChild(pk);
     b.addEventListener('click', function (e) { e.stopPropagation(); pk.classList.toggle('open'); });
     document.addEventListener('click', function (e) { if (!pk.contains(e.target)) pk.classList.remove('open'); });
@@ -323,6 +344,16 @@
     pixText(b, TRICKS[sh.kind].label + ' ▾', 26, COL.yellow);
     drawCard(sh.kind);
   });
+  // the approved Laboratory tricks, added to the dropdown (and opened, if the address asks for one: ?trick=lab12)
+  fetch(LAB_SRV + '/lab/tricks').then(function (r) { return r.json(); }).then(function (o) {
+    ((o && o.tricks) || []).forEach(function (x) {
+      var k = 'lab' + x.id; if (TRICKS[k]) return;
+      TRICKS[k] = { label: x.name, title: String(x.name).toUpperCase(), engine: 'lab', char: 'zip', by: x.inventor, credit: x.user, labId: x.id };
+      shows.forEach(function (sh) { if (sh.addItem) sh.addItem(k); });
+    });
+    var want = window.ARCADE && window.ARCADE.trick;
+    if (want && /^lab\d+$/.test(want) && TRICKS[want]) shows.forEach(function (sh) { setTrick(sh, want); });
+  }).catch(function () {});
   // (the box's width settles once the page is laid out: the lettering follows it)
   window.addEventListener('load', pickRedraw); setTimeout(pickRedraw, 500);
   // (the Trick Laboratory, js/trick-lab.js, draws with the same characters, sizes and button)
