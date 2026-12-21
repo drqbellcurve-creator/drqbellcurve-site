@@ -143,33 +143,43 @@
 
   // every button's tooltip: what it does and how, in two or three short lines, its key last (the user, 2026-12-21)
   var TIP = {
-    play: 'Plays the trick from this frame, smoothed between frames.\nStops by itself at the end.\nSpace',
-    back: 'Steps one posed frame back (as posed, no smoothing).\n←', fwd: 'Steps one posed frame on (as posed, no smoothing).\n→',
-    add: 'Adds a copy of this frame right after it, to move things a little.\nOn a path’s frame it goes after the path.\nN',
-    del: 'Deletes this frame, or every frame picked on the filmstrip (drag across it, or click a frame and Shift-click another). Path frames too: the yoyo skips that moment, and the rest of the path stays.\nUndo brings them back.',
-    'onion': 'Shows the frame before (green) and after (orange) faintly,\nand where each point goes at its next move.\nO',
-    showpath: 'Shows the yoyo’s way through the frames: the faint dotted line and a dot for each frame.',
-    sclear: 'Removes every string from this frame and every frame after it (frames before keep theirs). Strings drawn after that carry forward as usual.\nUndo brings them back.',
-    pspeed: 'Shows this path’s speed (×1 = the existing tricks’ pace) to change; Apply remakes its frames, the poses on them spread over the new length.',
-    papply: 'Remakes the path’s frames at this speed.', pcancel: 'Leaves the speed as it was.',
-    't-pose': 'Drag the yoyo, or a string’s point; grab a string anywhere to bend it. Drop a point on a finger, a point or one of the yoyo’s five points to stick it.\nA string end on a yoyo point grabs like any other (the ring shows when you’re on it); anywhere else on the yoyo moves the yoyo. Right-click or Delete removes a point.\nP',
-    't-path': 'Hold the mouse down and draw where the yoyo goes from here; the path makes its own frames at the path speed.\nA path after this frame (or the rest of the one it’s on) is replaced, its poses carried over; Undo brings it back.\nD',
-    't-string': 'Click where a new string starts (a finger, a point, a yoyo point or anywhere), then where it ends.\nIt’s on this frame and every frame after.\nS',
-    't-points': 'Drag a finger or your own point: it moves on this frame and later ones, until a frame where it’s moved again. Click empty space for a fixed point (P1, P2…): it stays where it’s put and never attaches to a string, even if dropped on one.\nClick a point and press Delete, or right-click it, to remove it from this frame on (strings on it let go and stay where they were).\nM',
-    't-ride': 'Click on a string: a point appears there and rides it, moving with the string on every later frame, even as it swings through the air. Other strings can stick to it: that’s how one string catches on another.\nDrag it along the string on any frame to change where it rides, or well away to detach it. Click it and press Delete, or right-click it, to remove it from this frame on. Finger points don’t ride strings.\nR',
-    'm-taut': 'The picked string runs straight between the points it’s stuck to; a point let go in the air pulls straight.\nThis frame and the ones after.\nT',
-    'm-slack': 'The picked string curves through all its points: grab the string to add a point, drag points to shape the curve.\nRight-click or Delete removes a point; drop one on a finger or yoyo point to stick it.\nL',
-    front: 'Puts the picked string in front of the yoyo or behind it, from this frame on.\nF',
-    sdel: 'Deletes the picked string from this frame on.\nDelete', ptdel: 'Deletes your picked point from this frame on (strings on it stay where they were).\nDelete',
-    redraw: 'Draw this path again from where it starts (hold the mouse down).\nOnly its frames are made again; the poses on them spread over the new length.\nEsc cancels',
-    pdel: 'Deletes this path and its frames.\nUndo brings it back.',
-    undo: 'Undoes the last change (named under the button).\nCtrl+Z', redo: 'Does again what was undone (named under the button).\nCtrl+Shift+Z or Ctrl+Y',
-    tnew: 'Starts a new trick from a breakaway; this one stays in My tricks (up to 10).', tren: 'Renames this trick.',
-    tdup: 'Makes a copy of this trick in My tricks.', tdel: 'Deletes this trick from this browser for good (Export it first to keep a copy).',
-    texp: 'Downloads this trick as a file.\nBrowser storage is wiped if you clear your browser data, so this is your backup.',
-    timp: 'Loads a trick file into a new entry in My tricks.',
-    submit: 'Sends this trick to be reviewed for the Trick Library,\nwith who invented it and your username as the animation credit.',
-    ssend: 'Sends it for review.', scancel: 'Closes the form without sending.'
+    play: 'Plays the trick smoothly from this frame. Press again to stop.\nSpace',
+    back: 'Goes to the frame before.\n←',
+    fwd: 'Goes to the next frame.\n→',
+    add: 'Adds a copy of this frame right after it. Change the copy a little to make the next step of the animation.\nN',
+    del: 'Deletes this frame. To delete several, pick them on the filmstrip first: drag across them, or click one and Shift-click another. Undo brings them back.\nDelete (with frames picked)',
+    onion: 'Shows the frame before in green and the frame after in orange, faintly. Also shows where each point moves next.\nO',
+    showpath: 'Shows the yo-yo’s path as a dotted line, with a dot for each frame.',
+    showpts: 'Shows the six finger points and their names while you edit.',
+    nextspeed: 'How fast the yo-yo travels along the next path you draw. ×1 is normal speed.',
+    sclear: 'Removes every string from this frame and all the frames after it. Undo brings them back.',
+    pspeed: 'Changes how fast the yo-yo travels along this path. Move the slider, then press Apply.',
+    papply: 'Uses the new speed. The path’s frames are made again, and its poses are spread to fit.',
+    pcancel: 'Keeps the speed as it was.',
+    't-pose': 'Drag the yo-yo to move it. Drag a string to bend it. Drag a string’s point onto a finger or a green yo-yo point to tie it there. To remove a point, click it and press Delete, or right-click it.\nP',
+    't-path': 'Hold the mouse down and draw where the yo-yo goes. The path makes the frames for you. Drawing from a frame replaces any path that comes after it.\nD',
+    't-string': 'Click where a new string starts, then where it ends. Click on a finger, a point or a green yo-yo point to tie that end to it. The string appears on this frame and every frame after it.\nS',
+    't-ride': 'Click on a string to add a point that rides along it. The point moves with the string on every frame after this one, and other strings can be tied to it. Drag it along the string to move it, or far away to unhook it. To remove it, click it and press Delete, or right-click it.\nR',
+    't-points': 'Drag a finger point to move it. Click empty space to add a point that stays where you put it. A moved point stays there on later frames until you move it again. To remove one of your points, click it and press Delete, or right-click it.\nM',
+    'm-taut': 'Makes the picked string pull straight between the points it’s tied to, on this frame and the frames after it.\nT',
+    'm-slack': 'Makes the picked string hang in a smooth curve, on this frame and the frames after it. Drag the string to add bend points and shape it.\nL',
+    front: 'Puts the picked string in front of the yo-yo or behind it, on this frame and the frames after it.\nF',
+    sdel: 'Deletes the picked string from this frame on. Undo brings it back.\nDelete',
+    ptdel: 'Deletes the picked point from this frame on. Strings tied to it stay where they are.\nDelete',
+    redraw: 'Draw this path again from its start. Only this path’s frames are made again.\nEsc cancels',
+    pdel: 'Deletes this path and its frames. Undo brings it back.',
+    undo: 'Undoes the last change. The change is named under the button.\nCtrl+Z',
+    redo: 'Redoes the change you just undid. It’s named under the button.\nCtrl+Shift+Z or Ctrl+Y',
+    tnew: 'Starts a new trick. Your other tricks stay in the list. You can keep up to 10.',
+    tren: 'Renames this trick.',
+    tdup: 'Makes a copy of this trick.',
+    tdel: 'Deletes this trick from this browser for good. Export it first if you want to keep a copy.',
+    texp: 'Saves this trick as a file on your computer. Your tricks are kept in this browser, and clearing its data deletes them, so export to keep a backup.',
+    timp: 'Opens a trick file and adds it to your tricks.',
+    submit: 'Sends this trick to be reviewed for the Trick Library, with who invented it and your username as the animator.',
+    ssend: 'Sends the trick for review.', scancel: 'Closes the form without sending.',
+    inv: 'The person who invented the trick. This is often not the person who animated it.',
+    uname: 'Your username. It’s shown as the animation credit.'
   };
   function btn(a, label, title) { var t = TIP[a] || title; return '<button type="button" class="arc-tb" data-a="' + a + '"' + (t ? ' title="' + esc(t) + '"' : '') + '>' + label + '</button>'; }
   function speedLabel(v) { return '×' + (+v).toFixed(2); }
@@ -179,10 +189,10 @@
       btn('add', '+ Frame', 'A copy of this frame, next: then move things a little') + btn('del', 'Delete frame', 'Delete this posed frame') +
       '<span class="sep"></span><label title="' + esc(TIP.onion) + '"><input type="checkbox" data-v="onion" checked> Onion skin</label>' +
       '<label title="' + esc(TIP.showpath) + '"><input type="checkbox" data-v="showpath" checked> Show path</label>' +
-      '<label title="Shows the finger points and their names while you edit (never during playback)."><input type="checkbox" data-v="showpts" checked> Show points</label>' +
+      '<label title="' + esc(TIP.showpts) + '"><input type="checkbox" data-v="showpts" checked> Show points</label>' +
       '<span class="soft">12 frames per second, smoothed to 60 on playback.</span></div>' +
     '<div class="arc-tlrow"><span class="lbl">Tools</span>' + btn('t-pose', 'Pose') + btn('t-path', 'Draw yoyo path') + btn('t-string', '+ String') + btn('t-ride', '+ Riding point') + btn('t-points', 'Move points') + '</div>' +
-    '<div class="arc-tlrow" data-v="speedL"><label title="Speed for the next path you draw (×1 = the existing tricks’ pace)">Path speed <input type="range" min="0.25" max="3" step="0.05" data-v="pspeed"> <span data-v="pspeedv"></span></label></div>' +
+    '<div class="arc-tlrow" data-v="speedL"><label title="' + esc(TIP.nextspeed) + '">Path speed <input type="range" min="0.25" max="3" step="0.05" data-v="pspeed"> <span data-v="pspeedv"></span></label></div>' +
     '<div class="arc-tlrow" data-v="pathrow"></div>' +
     '<div class="arc-tlrow" data-v="strrow"></div>' +
     '<div class="arc-tlrow" data-v="ptrow"></div>' +
@@ -196,11 +206,11 @@
   var film = tools.querySelector('.arc-film'), fr = tools.querySelector('.arc-fr'), playBtn = tools.querySelector('[data-a="play"]'), note = tools.querySelector('.arc-labnote'), impFile = tools.querySelector('[data-v="impfile"]');
   function q(x) { return tools.querySelector(x); }
   var HINT = {
-    pose: 'Drag the yoyo, or the strings: grab a string and drop it on a finger, a point or one of the yoyo’s five points to stick it there. A string end on a yoyo point grabs like any other (the ring shows when you’re on it). Click a string’s point to pick it (Delete takes it away; so does right-click).',
-    path: 'Draw where the yoyo goes from here (hold the mouse down). The path makes its own frames at the path speed. If a path comes after this frame (or this frame is partway along one), the new one replaces it, its poses carried over; Undo brings the old one back.',
-    string: 'Click where the new string starts (a finger, a point, the yoyo or anywhere), then where it ends. It’s on this frame and every frame after.',
-    points: 'Drag a point to move it on this frame and the ones after, until it’s moved again (the ghost shows where it goes next). Click empty space for a fixed point of your own (it never attaches to a string). A riding point drags along its string, or off it if dragged well away. Delete takes your point away from this frame on.',
-    ride: 'Click on a string: a point appears there and rides it from this frame on, moving with the string as it’s animated. Other strings can stick to it (one string catching on another). Click a riding point to pick it: drag it along its string, or well away to detach it; Delete or right-click removes it.'
+    pose: 'Drag the yo-yo to move it. Drag a string to bend it, or drag a string’s point onto a finger or a green yo-yo point to tie it there. Click a point and press Delete (or right-click it) to remove it.',
+    path: 'Hold the mouse down and draw where the yo-yo goes from here. The path makes the frames for you. Drawing from a frame replaces any path after it.',
+    string: 'Click where the new string starts, then where it ends. Click on a finger, a point or a green yo-yo point to tie that end to it.',
+    points: 'Drag a finger point to move it. Click empty space to add a point that stays where you put it. Click a point and press Delete (or right-click it) to remove it.',
+    ride: 'Click on a string to add a point that rides along it. Drag it along the string to move it, or far away to unhook it. Other strings can be tied to it.'
   };
 
   function syncUI() {
@@ -316,6 +326,11 @@
       if (snapRide) dot(snapRide.pos, 11, null, ORANGE);
       if (newStr) dot(newStr.pos, 7, GREEN);
       if (pathRaw) poly(pathRaw, COL.yellow, 2);
+    }
+    // a new trick (no path yet): a suggestion near the top, in the game's own lettering
+    if (!playing && !flat.some(function (x) { return !!x.path; })) {
+      g.font = 'bold ' + Math.round(22 * k) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = COL.yellow;
+      g.fillText('Suggestion: start by drawing the yo-yo’s path.', W / 2 * k, 40 * k);
     }
     ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, 0, 0, cv.width, cv.height);
     drawFilm();
@@ -651,8 +666,8 @@
     var u = username();
     subForm.innerHTML = '<span class="lbl">Submit to Trick Library</span>' +
       '<label>Trick name <input type="text" data-v="sname" maxlength="40"></label>' +
-      '<label title="Who invented the trick (often not who animated it)">Invented by <input type="text" data-v="sinv" maxlength="40"></label>' +
-      (u ? '<span class="soft">Animation credit: <b style="color:var(--yellow)"></b></span>' : '<label title="Your username for ZIP, Buddha 1v1 and the chat; it’s the animation credit">Your username <input type="text" data-v="suser" maxlength="12" placeholder="pick one"></label>') +
+      '<label title="' + esc(TIP.inv) + '">Invented by <input type="text" data-v="sinv" maxlength="40"></label>' +
+      (u ? '<span class="soft">Animation credit: <b style="color:var(--yellow)"></b></span>' : '<label title="' + esc(TIP.uname) + '">Your username <input type="text" data-v="suser" maxlength="12" placeholder="pick one"></label>') +
       btn('ssend', 'Send') + btn('scancel', 'Cancel');
     if (u) subForm.querySelector('b').textContent = u;
     subForm.querySelector('[data-v="sname"]').value = entry(curId).name === 'Untitled trick' ? '' : entry(curId).name;
