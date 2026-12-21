@@ -1293,7 +1293,7 @@ function pickTrickGame() {
   return TK || pool.length > 1 ? pick(pool) : null;
 }
 // Buddha's Revenge's rounds at the trick's own speed for round 1 (js/trick-player.js, shared with the cue editor)
-function labRound(n) { return window.TRICK_PLAYER.mgRound(n); }
+function labRound(n) { var TP = window.TRICK_PLAYER, c = s.trick; return TP.mgRound(n, TP.mgSpeed(c && c.lab && c.lab.game)); }   // (the game's start speed)
 function labScene(c, t) {
   var TP = window.TRICK_PLAYER, im = yoyoImgOf(yoyoNow());
   if (ready(im)) TP.setYoShape(TP.measureYo(im, im === yoyoImg));   // (the yoyo's points by the picked yoyo's own size)

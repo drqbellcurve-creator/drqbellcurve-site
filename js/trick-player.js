@@ -336,12 +336,15 @@
   }
   /* ---------- ZIP mini games from Lab tricks: Buddha's Revenge's rounds, played on the owner's pool of cues ----------
      game: { v: 2, cues: [{ f: frame, key }], loop: { a, b } (frames; none: the whole trick), frames: the trick's frame
-     count when the cues were saved }. Round 1 plays from the first frame (the intro, if the loop starts later) to loop
+     count when the cues were saved, speed: round 1's speed as a multiple of the animated speed (none: 1) }. Round 1 plays from the first frame (the intro, if the loop starts later) to loop
      end; later rounds the loop. Each round picks its discs at random from the cues in what it plays. */
-  // Buddha's Revenge's rounds at the Lab trick's own speed for round 1 (its speeds over 1.1), its windows and points
-  function mgRound(n) {
+  // Buddha's Revenge's rounds: round 1 at the game's start speed (a multiple of the trick's animated speed; 1 if none),
+  // later rounds faster from there as in Buddha's Revenge (its speeds over 1.1); its windows and points
+  function mgSpeed(game) { var v = game && +game.speed; return v >= 0.25 && v <= 3 ? v : 1; }
+  function mgRound(n, speed) {
     var k = n - 1, R = { rate: Math.min(1.2 + 0.15 * k, 2.6) / 1.1, good: Math.max(0.09, 0.17 - 0.008 * k), lead: Math.max(0.6, 0.9 - 0.03 * k), perfect: 100 * n, ok: 50 * n, bonus: 500 * n };
     if (n === 1) { R.rate = 1; R.good = 0.22; R.lead = 1.0; }
+    R.rate *= speed >= 0.25 && speed <= 3 ? speed : 1;
     return R;
   }
   // discs in a round: Buddha's Revenge's discs per second of play (round 1: 4 in 8.39 s; round 2: 6 in 3.92 s; then 7 a
@@ -369,10 +372,10 @@
   // start and end, at least MG.gap seconds apart at its speed, discs 145 picture pixels apart, clear of the round
   // before's last ones); fewer if the pool can't fill it. prev: the round before's discs (and n - 1)
   function mgPick(flat, game, n, prev) {
-    var N = flat.length, sp = mgSpec(game, N), R = mgRound(n), t0 = n === 1 ? 0 : sp.a / FPS, t1 = sp.b / FPS;
+    var N = flat.length, sp = mgSpec(game, N), R = mgRound(n, mgSpeed(game)), t0 = n === 1 ? 0 : sp.a / FPS, t1 = sp.b / FPS;
     var pool = ((game && game.cues) || []).filter(function (c) { return c.f < N && c.f / FPS >= t0 + MG.startPad && c.f / FPS <= t1 - MG.endPad; })
       .map(function (c) { return { t: c.f / FPS, f: c.f, key: c.key, at: flat[c.f].yo }; });
-    var want = Math.min(mgCount(n, t1 - t0), pool.length), Rp = n > 1 ? mgRound(n - 1) : null, best = [];
+    var want = Math.min(mgCount(n, t1 - t0), pool.length), Rp = n > 1 ? mgRound(n - 1, mgSpeed(game)) : null, best = [];
     function fits(list, h) {
       for (var i = 0; i < list.length; i++) { if (Math.abs(list[i].t - h.t) / R.rate < MG.gap) return false; if (dist(list[i].at, h.at) < MG.apart) return false; }
       if (prev && Rp && (h.t - t0) / R.rate <= 2) for (var j = 0; j < prev.length; j++) if ((t1 - prev[j].t) / Rp.rate <= 2 && dist(prev[j].at, h.at) < MG.apart) return false;
@@ -385,6 +388,6 @@
     }
     return best.sort(function (a, b) { return a.t - b.t; });
   }
-  window.TRICK_PLAYER = { mgRound: mgRound, mgCount: mgCount, mgSpec: mgSpec, mgAligned: mgAligned, mgPick: mgPick, MG: MG, FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, yoOff: yoOff, setYoShape: setYoShape, measureYo: measureYo, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
+  window.TRICK_PLAYER = { mgSpeed: mgSpeed, mgRound: mgRound, mgCount: mgCount, mgSpec: mgSpec, mgAligned: mgAligned, mgPick: mgPick, MG: MG, FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, yoOff: yoOff, setYoShape: setYoShape, measureYo: measureYo, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
     along: along, nearestOn: nearestOn, pointIds: pointIds, timing: timing, remap: remap, flatten: flatten, framesOf: framesOf, sceneOf: sceneOf, sceneAt: sceneAt, duration: duration, convert: convert };
 })();
