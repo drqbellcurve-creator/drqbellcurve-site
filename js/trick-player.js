@@ -3,7 +3,7 @@
    A trick (version 4, the user's changes of 2026-12-21):
      { v: 4, char: 'zip', blocks: [ block, ... ] }   in time order; every trick is 12 posed frames a second
      a block is a posed frame:  { type: 'pose', frame: FRAME (with yo: { x, y }) }
-              or a drawn path:  { type: 'path', id: 'p1', pts: [[dx, dy] ...] (from where the yoyo starts it), speed: 1,
+              or a drawn path:  { type: 'path', id: 'p1', pts: [[dx, dy] ...] (from where the yoyo starts it), speed: 1, easeIn?, easeOut?,
                                   frames: [ FRAME + { u (0 to 1: how far along, in time), nudge?: { x, y } } ] }
                  or a part:     { type: 'part', id: 'part1', name, lock, reps (1, or more for linked repeats), color,
                                   blocks: [ pose and path blocks ] }   (linked repeats: the same blocks played reps times)
@@ -134,16 +134,17 @@
   }
 
   /* ---------- drawn paths: where the yoyo is in each of a path's frames ---------- */
-  // the path at its speed, easing in (from 35% of its speed over the first 140 px) and out (to 30% over the last 220),
+  // the path at its speed, easing in (from 35% of its speed over the first 140 px) and out (to 30% over the last 220;
+  // a path's easeIn / easeOut false: not, where a path was split for a part),
   // cut into frames 1/12 s apart: the yoyo's place (from the path's start) in each, the last at the path's end
-  function timing(pts, speed) {
+  function timing(pts, speed, opt) {
     var L = (pts || []).map(P); if (!L.length) L = [{ x: 0, y: 0 }];
     var cum = cumul(L), len = cum[cum.length - 1];
     function at(s) { var j = 1; while (j < L.length - 1 && cum[j] < s) j++; var a = L[j - 1], b = L[j] || a, d = cum[j] - cum[j - 1], u = d ? Math.max(0, Math.min(1, (s - cum[j - 1]) / d)) : 0; return lerp(a, b, u); }
     if (len < 1) return [at(len)];
-    var V = SPEED * (speed || 1), IN = Math.min(140, len / 2), OUT = Math.min(220, len / 2), ds = 2, T = [0], S = [0];
+    var V = SPEED * (speed || 1), IN = opt && opt.easeIn === false ? 0 : Math.min(140, len / 2), OUT = opt && opt.easeOut === false ? 0 : Math.min(220, len / 2), ds = 2, T = [0], S = [0];
     for (var s = ds; s < len + ds; s += ds) {
-      var sm = Math.min(len, s) - ds / 2, k = (0.35 + 0.65 * Math.min(1, sm / IN)) * (0.3 + 0.7 * Math.min(1, (len - sm) / OUT));
+      var sm = Math.min(len, s) - ds / 2, k = (IN ? 0.35 + 0.65 * Math.min(1, sm / IN) : 1) * (OUT ? 0.3 + 0.7 * Math.min(1, (len - sm) / OUT) : 1);
       T.push(T[T.length - 1] + (Math.min(len, s) - S[S.length - 1]) / (V * k)); S.push(Math.min(len, s));
     }
     var tot = T[T.length - 1], N = Math.max(1, Math.round(tot * FPS)), out = [], q = 0;
@@ -185,7 +186,7 @@
         var T = top == null ? li : top;
         if (b.type === 'part') { var n = Math.max(1, b.reps || 1); for (var r = 0; r < n; r++) walk(b.blocks || [], li, b, r); return; }
         if (b.type === 'pose') { var y = P(b.frame.yo); out.push({ f: b.frame, list: list, li: li, top: T, part: part, rep: rep, k: 0, yo: y }); prev = y; prevF = b.frame; return; }
-        var tm = timing(b.pts, b.speed);
+        var tm = timing(b.pts, b.speed, b);
         if (!b.frames || b.frames.length !== tm.length) remap(b, tm.length, (b.frames && b.frames[b.frames.length - 1]) || prevF);   // (no frames yet: posed as the frame before)
         var st = { x: prev.x, y: prev.y };
         b.frames.forEach(function (f, j) { var q = tm[j], n2 = f.nudge || { x: 0, y: 0 }; out.push({ f: f, list: list, li: li, top: T, part: part, rep: rep, k: j, path: b, start: st, yo: { x: st.x + q.x + n2.x, y: st.y + q.y + n2.y } }); });

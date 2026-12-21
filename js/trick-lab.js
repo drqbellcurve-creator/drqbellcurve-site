@@ -153,10 +153,12 @@
     sdel: 'Deletes the picked string from this frame on.\nDelete', ptdel: 'Deletes your picked point from this frame on (strings on it stay where they were).\nDelete',
     redraw: 'Draw this path again from where it starts (hold the mouse down).\nOnly its frames are made again; the poses on them spread over the new length.\nEsc cancels',
     pdel: 'Deletes this path and its frames.',
-    mkpart: 'Shift-click the filmstrip to pick a run of frames, then make them a named part, like Mount.\nPaths are taken whole.',
+    mkpart: 'Pick frames on the filmstrip: drag from one frame to another, or click one and Shift-click another; then this makes them a named part, like Mount.\nParts keep finished work safe: lock one and “from this frame on” changes stop at its edge. A move that repeats can be animated once and set to repeat, so fixing one rep fixes them all.',
     unpick: 'Lets go of the picked frames.\nEsc',
-    plock: 'Locks or unlocks this part. A locked part can’t be changed,\nand changes made “from this frame on” skip over it.',
-    pren: 'Renames this part.', pcopy: 'Puts an independent copy of this part right after it.',
+    plock: 'Locks or unlocks this part. Lock it once it’s finished: nothing inside it can be changed,\nand “from this frame on” changes (strings added or deleted, taut or slack, moved points) stop at its edge and carry on after it.',
+    pren: 'Renames this part.',
+    pcopy: 'Puts a copy of this part right after it, to change on its own (changing the copy leaves this one as it is).\nFor a move that repeats exactly, use Linked repeats instead, so fixing one fixes all.',
+    reps: 'Linked repeats: how many times this part plays in a row. Animate one rep and set it to repeat:\nthe repeats are the same frames, so fixing any one fixes them all (good for tricks like Yuuki Slack).',
     prem: 'Takes the part away; its frames stay (linked repeats become separate copies).',
     match: 'Makes this part’s first frame match the frame before it: the yoyo, the strings and the points.',
     undo: 'Undoes the last change.\nCtrl+Z', redo: 'Does again what was undone.\nCtrl+Shift+Z or Ctrl+Y',
@@ -240,14 +242,14 @@
     // parts
     var prow = q('[data-v="partrow"]'), js = joins();
     var pk = picked();
-    if (pk) prow.innerHTML = '<span class="lbl">Parts</span><span class="soft">Frames ' + (pk.a + 1) + '–' + (pk.b + 1) + ' picked' + (pk.a !== Math.min(range.a, range.b) || pk.b !== Math.max(range.a, range.b) ? ' (a path is taken whole)' : '') + '.</span>' +
+    if (pk) prow.innerHTML = '<span class="lbl">Parts</span><span class="soft">' + (pk.a === pk.b ? 'Frame ' + (pk.a + 1) : 'Frames ' + (pk.a + 1) + '–' + (pk.b + 1)) + ' picked.</span>' +
       (pk.inPart ? '<span class="warn">That run takes in a part: a part can’t hold another part.</span>' : btn('mkpart', 'Make part')) + btn('unpick', 'Cancel');
     else if (e.part) {
       var pt = e.part, bad = js.filter(function (j) { return j.part === pt && !j.ok; });
       prow.innerHTML = '<span class="lbl" style="color:' + PART_COLS[(pt.color || 0) % PART_COLS.length] + '">Part “' + esc(pt.name) + '”</span>' + (pt.reps > 1 ? '<span class="soft">repeat ' + (e.rep + 1) + ' of ' + pt.reps + '</span>' : '') +
         btn('plock', pt.lock ? 'Unlock' : 'Lock', pt.lock ? 'Let it be changed again' : 'Nothing can change it, and changes from outside stop at its edges') + btn('pren', 'Rename') +
         btn('pcopy', 'Copy', 'An independent copy, right after it') +
-        '<label title="Linked repeats: the part plays this many times; change any one and they all change">Linked repeats <input type="number" min="1" max="20" data-v="reps" value="' + (pt.reps || 1) + '"></label>' +
+        '<label title="' + esc(TIP.reps) + '">Linked repeats <input type="number" min="1" max="20" data-v="reps" value="' + (pt.reps || 1) + '"></label>' +
         btn('prem', 'Remove part', 'Takes the part away; its frames stay') +
         bad.map(function (j) { return j.kind === 'join' ? '<span class="warn">Its first frame doesn’t match the frame before.</span>' + btn('match', 'Match', 'Make its first frame match the frame before (yoyo, strings and points)') : '<span class="warn">The end of a repeat doesn’t line up with its start.</span>'; }).join('');
     } else prow.innerHTML = '<span class="lbl">Parts</span>' + btn('mkpart', 'Make part', 'Makes the frames picked (or this frame’s block) a part, like “Mount”') + '<span class="soft">Drag across the filmstrip (or click a frame, then Shift-click another) to pick a run of frames.</span>' +
@@ -373,17 +375,9 @@
     var every = cw >= 16 * dpr ? 1 : cw >= 4 * dpr ? 5 : 20, pk = picked(), ra = pk ? pk.a : -1, rb = pk ? pk.b : -1;
     for (var i = 0; i < n; i++) {
       var xx = 2 * dpr + i * cw;
-      x.fillStyle = i === at ? COL.yellow : (i >= ra && i <= rb) ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.12)'; x.fillRect(xx + 1 * dpr, top, Math.max(1, cw - 2 * dpr), h - top - 7 * dpr);
+      x.fillStyle = i === at ? COL.yellow : (i >= ra && i <= rb) ? (pk.inPart ? 'rgba(255,90,70,.55)' : 'rgba(255,229,41,.45)') : 'rgba(255,255,255,.12)'; x.fillRect(xx + 1 * dpr, top, Math.max(1, cw - 2 * dpr), h - top - 7 * dpr);
       if (flat[i].path) { x.fillStyle = 'rgba(255,229,41,.75)'; x.fillRect(xx, h - 5 * dpr, cw, 3 * dpr); }
       if ((i + 1) % every === 0 || i === 0 || i === at) { x.fillStyle = i === at ? COL.blue : 'rgba(255,255,255,.8)'; if (cw >= 10 * dpr || i === at) x.fillText(String(i + 1), xx + cw / 2, top + (h - top - 7 * dpr) / 2); }
-    }
-    // the picked run: a white frame round it, and its count in the band above
-    if (pk) {
-      var px0 = 2 * dpr + ra * cw, px1 = 2 * dpr + (rb + 1) * cw;
-      x.strokeStyle = pk.inPart ? RED : '#ffffff'; x.lineWidth = 2 * dpr; x.strokeRect(px0 + 1 * dpr, top - 1 * dpr, px1 - px0 - 2 * dpr, h - top - 5 * dpr);
-      x.fillStyle = pk.inPart ? RED : '#ffffff'; x.fillRect(px0 + 1 * dpr, 1 * dpr, px1 - px0 - 2 * dpr, BAND * dpr);
-      x.save(); x.beginPath(); x.rect(px0, 0, px1 - px0, BAND * dpr); x.clip(); x.fillStyle = COL.blue; x.textAlign = 'left'; x.font = 'bold ' + (10 * dpr) + 'px Georgia, serif';
-      x.fillText('Picked: ' + (rb - ra + 1) + (rb - ra ? ' frames' : ' frame'), px0 + 4 * dpr, (BAND / 2 + 1) * dpr); x.restore();
     }
     // joins that don't match: a red ! at the join
     x.font = 'bold ' + (13 * dpr) + 'px Georgia, serif';
@@ -605,20 +599,20 @@
   function pathDone(raw) {
     if (raw.length < 3) { draw(); return; }
     var o = raw[0], rel = raw.map(function (p) { return [Math.round(p.x - o.x), Math.round(p.y - o.y)]; });
-    if (redrawing) { var b0 = redrawing.block; redrawing = null; change(function () { b0.pts = rel; TP.remap(b0, TP.timing(b0.pts, b0.speed).length); }); return; }
+    if (redrawing) { var b0 = redrawing.block; redrawing = null; change(function () { b0.pts = rel; TP.remap(b0, TP.timing(b0.pts, b0.speed, b0).length); }); return; }
     var e = E(), base = clone(e.f); delete base.yo; delete base.nudge; delete base.u;
     Object.keys(base.points || {}).forEach(function (id) { delete base.points[id].key; });
     var n = TP.timing(rel, pathSpeed).length;
     // drawn from the middle of a path: that path ends here, and the new one replaces the rest of it (the user,
     // 2026-12-21); the poses on the rest go onto the new path's frames, spread by how far along they were
     if (e.path && e.k < e.path.frames.length - 1) {
-      var A = e.path, k = e.k, AL = A.pts.map(function (p) { return { x: p[0], y: p[1] }; }), here = TP.nearestOn(AL, TP.timing(A.pts, A.speed)[k]);
+      var A = e.path, k = e.k, AL = A.pts.map(function (p) { return { x: p[0], y: p[1] }; }), here = TP.nearestOn(AL, TP.timing(A.pts, A.speed, A)[k]);
       var keep = A.frames.slice(0, k + 1), rest = A.frames.slice(k + 1);
       var nb = { type: 'path', id: newPid(), pts: rel, speed: pathSpeed, frames: rest.map(function (f, j) { var c = clone(f); c.u = (j + 1) / rest.length; delete c.nudge; return c; }) };
       TP.remap(nb, n, base);
       change(function () {
         A.pts = cutAt(A.pts, here ? here.at : 1);
-        A.frames = keep.map(function (f, j) { f.u = (j + 1) / keep.length; return f; }); TP.remap(A, TP.timing(A.pts, A.speed).length);
+        A.frames = keep.map(function (f, j) { f.u = (j + 1) / keep.length; return f; }); TP.remap(A, TP.timing(A.pts, A.speed, A).length);
         e.list.splice(e.li + 1, 0, nb);
       });
       return landOn(nb, 'Path ' + A.id + ' now ends here, and path ' + nb.id + ' replaces the rest of it (Undo brings it back)');
@@ -654,7 +648,7 @@
   // a path's speed changed: its frames made again; stay at the same point along it
   function setPathSpeed(b, v) {
     var u = E().path === b ? E().f.u : null;
-    change(function () { b.speed = v; TP.remap(b, TP.timing(b.pts, v).length); });
+    change(function () { b.speed = v; TP.remap(b, TP.timing(b.pts, v, b).length); });
     if (u != null) { var best = cur, bd = 9; flat.forEach(function (x, i) { if (x.path === b && Math.abs(x.f.u - u) < bd) { bd = Math.abs(x.f.u - u); best = i; } }); cur = best; draw(); syncUI(); }
   }
 
@@ -664,20 +658,40 @@
   function partIndex(pt) { return trick.blocks.indexOf(pt); }
   function picked() {
     if (!range) return null;
-    var a0 = Math.min(range.a, range.b), b0 = Math.max(range.a, range.b), t0 = flat[a0].top, t1 = flat[b0].top, a = a0, b = b0, inPart = false;
-    while (a > 0 && flat[a - 1].top === t0) a--; while (b < flat.length - 1 && flat[b + 1].top === t1) b++;
-    for (var t = t0; t <= t1; t++) if (trick.blocks[t].type === 'part') inPart = true;
-    return { a: a, b: b, t0: t0, t1: t1, inPart: inPart };
+    var a = Math.min(range.a, range.b), b = Math.max(range.a, range.b), inPart = false;
+    for (var i = a; i <= b; i++) if (flat[i].part) inPart = true;
+    return { a: a, b: b, inPart: inPart };
+  }
+  // a path split in two after its frame k: its frames up to k stay, the rest go to a new path right after it; the yoyo
+  // keeps going across the split (no ease out before it or in after it). Returns the new path
+  function splitPath(A, list, k) {
+    var tm = TP.timing(A.pts, A.speed, A), here = TP.nearestOn(A.pts.map(function (p) { return { x: p[0], y: p[1] }; }), tm[k]), at = here ? here.at : 1;
+    var c = [0], i; for (i = 1; i < A.pts.length; i++) c.push(c[i - 1] + Math.hypot(A.pts[i][0] - A.pts[i - 1][0], A.pts[i][1] - A.pts[i - 1][1]));
+    var cutP = cutAt(A.pts, at), O = cutP[cutP.length - 1], want = c[c.length - 1] * at, p2 = [[0, 0]];
+    for (i = 1; i < A.pts.length; i++) if (c[i] > want) p2.push([A.pts[i][0] - O[0], A.pts[i][1] - O[1]]);
+    var keep = A.frames.slice(0, k + 1), rest = A.frames.slice(k + 1);
+    var B = { type: 'path', id: newPid(), pts: p2.length > 1 ? p2 : [[0, 0], [0, 0]], speed: A.speed, easeIn: false, easeOut: A.easeOut, frames: rest.map(function (f, j) { f.u = (j + 1) / rest.length; return f; }) };
+    A.pts = cutP; A.easeOut = false; A.frames = keep.map(function (f, j) { f.u = (j + 1) / keep.length; return f; });
+    [A, B].forEach(function (P) { var n = TP.timing(P.pts, P.speed, P).length; if (n !== P.frames.length) TP.remap(P, n); });   // (the same number of frames: kept as they are)
+    list.splice(list.indexOf(A) + 1, 0, B);
+    return B;
   }
   function makePart() {
-    var pk = picked() || (function () { var t = flat[cur].top, a = cur, b = cur; while (a > 0 && flat[a - 1].top === t) a--; while (b < flat.length - 1 && flat[b + 1].top === t) b++; return { a: a, b: b, t0: t, t1: t, inPart: trick.blocks[t].type === 'part' }; })();
+    var pk = picked() || { a: cur, b: cur, inPart: !!flat[cur].part };
     if (pk.inPart) { noteOverride = 'A part can’t hold another part: pick frames outside the parts.'; syncUI(); return; }
     var n = trick.blocks.filter(function (x) { return x.type === 'part'; }).length;
     ask({ text: 'Name the part (frames ' + (pk.a + 1) + '–' + (pk.b + 1) + '):', value: 'Part ' + (n + 1), yes: 'Make part', max: 30, after: q('[data-v="partrow"]'), onYes: function (name) {
       name = name.slice(0, 30) || 'Part ' + (n + 1);
       var used = []; trick.blocks.forEach(function (x) { if (x.type === 'part') used.push(x.color || 0); });
       var color = 0; while (used.indexOf(color) >= 0 && color < PART_COLS.length) color++;
-      change(function () { var inner = trick.blocks.splice(pk.t0, pk.t1 - pk.t0 + 1); trick.blocks.splice(pk.t0, 0, { type: 'part', id: newPartId(), name: name, lock: false, reps: 1, color: color % PART_COLS.length, blocks: inner }); range = null; rangeFrom = null; });
+      change(function () {
+        // (a pick that starts or ends partway along a path: the path split there, so the part is just those frames)
+        var ea = flat[pk.a], eb = flat[pk.b], first = ea.path || trick.blocks[ea.top], last = eb.path || trick.blocks[eb.top];
+        if (eb.path && eb.k < eb.path.frames.length - 1) splitPath(eb.path, trick.blocks, eb.k);
+        if (ea.path && ea.k > 0) { var nb = splitPath(ea.path, trick.blocks, ea.k - 1); if (last === ea.path) last = nb; first = nb; }
+        var t0 = trick.blocks.indexOf(first), t1 = trick.blocks.indexOf(last);
+        var inner = trick.blocks.splice(t0, t1 - t0 + 1); trick.blocks.splice(t0, 0, { type: 'part', id: newPartId(), name: name, lock: false, reps: 1, color: color % PART_COLS.length, blocks: inner }); range = null; rangeFrom = null;
+      });
     } });
   }
   function removePart(pt) {
