@@ -93,8 +93,8 @@
       btn('t-curve', 'Curve', 'A smooth curve through points you click') + btn('t-free', 'Freehand') + '<span class="sep"></span>' + btn('del', 'Delete piece') + btn('undo', 'Undo', 'Undo (Ctrl+Z)') +
       '<span class="sep"></span><label>Speed <input type="range" min="0.25" max="3" step="0.05" data-v="speed"></label><span class="arc-fr" data-v="speedv"></span>' +
       '<span class="sep"></span><label><input type="checkbox" data-v="snap" checked> Snap to fingers</label></div>' +
-    '<div class="arc-tlrow"><span class="lbl">Strings</span>' + btn('t-string', '+ String', 'Click one end, then the other: a finger, a pivot, the yoyo or another string') + btn('t-pivot', '+ Pivot', 'Click to place a pivot; click one to take it away') + '<span class="sep"></span><span class="arc-warn"></span></div>' +
-    '<div class="arc-ask" hidden></div><div class="arc-strs"></div>' +
+    '<div class="arc-tlrow"><span class="lbl">Strings</span>' + btn('t-string', '+ String', 'Click one end, then the other: a finger, a pivot, the yoyo or another string') + btn('t-pivot', '+ Pivot', 'Click to place a pivot; click one to take it away') + btn('t-pmove', 'Animate point', 'Press on a finger point or one of your pivots and draw where it goes') + '<span class="sep"></span><span class="arc-warn"></span></div>' +
+    '<div class="arc-ask" hidden></div><div class="arc-strs"></div><div class="arc-strs arc-pvs"></div>' +
     '<div class="arc-tlrow">' + btn('new', 'New trick', 'Start again from a breakaway') + btn('test', 'Load the test trick') + '</div>' +
     '<p class="arc-labnote"></p>';
   var tl = tools.querySelector('.arc-tl'), fr = tools.querySelector('.arc-fr'), playBtn = tools.querySelector('[data-a="play"]'), note = tools.querySelector('.arc-labnote');
@@ -106,6 +106,7 @@
     curve: 'Click points for the curve to pass through; double-click or press Enter to finish (Esc to drop it).',
     string: 'Click where the new string’s first end goes (a finger, a pivot, the yoyo or another string), then its other end. It appears at the playhead.',
     pivot: 'Click to place a pivot a string can catch on (it has no finger: anywhere you like). Click a pivot to take it away.',
+    pmove: 'Press on a finger point (K, B, W, NI, J, M) or one of your pivots and draw where it goes. It sets off at the playhead’s frame; its speed is in the list below.',
     free: 'Hold the mouse down and draw; it becomes a smooth curve through points when you let go.'
   };
   function syncUI() {
@@ -147,11 +148,18 @@
     // the finger pivots: small rings, named
     g.font = 'bold ' + Math.round(14 * k) + 'px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
     Object.keys(E.fingers).forEach(function (n) {
-      dot(E.fingers[n], k, 5, null, COL.yellow);
-      var m = VIEW.map(E.fingers[n]); g.fillStyle = COL.yellow; g.fillText(n, (m.x + 8) * k, (m.y - 10) * k);
+      if (((trick.fingerMoves || {})[n] || []).length) { var tr = []; for (var i = 0; i <= 120; i++) tr.push(E.fingerAt(n, E.total * i / 120)); poly(tr, k, 'rgba(255,229,41,.4)', 1.5, [5, 4]); }
+      var fp = E.fingerAt(n, t);
+      dot(fp, k, 5, null, COL.yellow);
+      var m = VIEW.map(fp); g.fillStyle = COL.yellow; g.fillText(n, (m.x + 8) * k, (m.y - 10) * k);
     });
     // the maker's own pivots: white
-    (trick.pivots || []).forEach(function (pv) {
+    (trick.pivots || []).forEach(function (pv0) {
+      (pv0.moves || []).length && (function () {   // (where it goes: faint)
+        var tr = []; for (var i = 0; i <= 120; i++) tr.push(E.pivotAt(pv0.id, E.total * i / 120));
+        poly(tr, k, 'rgba(255,255,255,.4)', 1.5, [5, 4]);
+      })();
+      var pv = E.pivotAt(pv0.id, t); pv.id = pv0.id;
       dot(pv, k, 5, null, '#ffffff');
       var m = VIEW.map(pv); g.fillStyle = '#ffffff'; g.fillText(pv.id, (m.x + 8) * k, (m.y - 10) * k);
     });
@@ -200,7 +208,7 @@
   }
 
   /* ---------- the timeline ---------- */
-  var MARK = { catch: COL.yellow, release: '#ffffff', add: 'rgb(242, 32, 15)', remove: 'rgb(242, 32, 15)', anchor: 'rgb(120, 220, 255)', land: 'rgb(255, 120, 220)', yopass: 'rgba(255,255,255,.55)', front: 'rgba(255,255,255,.55)', slack: 'rgb(140, 255, 140)', taut: 'rgb(140, 255, 140)' };
+  var MARK = { catch: COL.yellow, release: '#ffffff', add: 'rgb(242, 32, 15)', remove: 'rgb(242, 32, 15)', anchor: 'rgb(120, 220, 255)', land: 'rgb(255, 120, 220)', pmove: '#ffffff', yopass: 'rgba(255,255,255,.55)', front: 'rgba(255,255,255,.55)', slack: 'rgb(140, 255, 140)', taut: 'rgb(140, 255, 140)' };
   function drawTimeline() {
     var dpr = window.devicePixelRatio || 1, w = Math.round(tl.clientWidth * dpr), h = Math.round(tl.clientHeight * dpr);
     if (!w || !h) return;
@@ -263,8 +271,8 @@
   function snap(p) {
     if (!snapOn) return p;
     var best = null, bd = 14 / (PIC.s * ZL);   // (14 of the box's units)
-    Object.keys(E.fingers).forEach(function (n) { var f = E.fingers[n], d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bd) { bd = d; best = f; } });
-    (trick.pivots || []).forEach(function (f) { var d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bd) { bd = d; best = f; } });
+    Object.keys(E.fingers).forEach(function (n) { var f = E.fingerAt(n, t), d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bd) { bd = d; best = f; } });
+    (trick.pivots || []).forEach(function (pv) { var f = E.pivotAt(pv.id, t), d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bd) { bd = d; best = f; } });
     return best ? { x: best.x, y: best.y } : p;
   }
   function evPoint(e) { var r = cv.getBoundingClientRect(); return VIEW.inv({ x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }); }
@@ -295,8 +303,15 @@
     t = E.sections[cs].t1 - 1e-6; draw();
   }
   // simplify a freehand line into points for a smooth curve: one every SPACE picture pixels along it
-  function simplify(raw) {
-    var SPACE = 60, out = [], acc = 0;
+  // a finger's or pivot's list of moves (made if asked)
+  function moveList(id, isF, make) {
+    if (isF) { trick.fingerMoves = trick.fingerMoves || {}; if (!trick.fingerMoves[id] && make) trick.fingerMoves[id] = []; return trick.fingerMoves[id] || []; }
+    var pv = (trick.pivots || []).filter(function (x) { return x.id === id; })[0]; if (!pv) return [];
+    if (!pv.moves && make) pv.moves = []; return pv.moves || [];
+  }
+  function allMoveLists() { var L = []; (trick.pivots || []).forEach(function (pv) { if (pv.moves) L.push(pv.moves); }); Object.keys(trick.fingerMoves || {}).forEach(function (n) { L.push(trick.fingerMoves[n]); }); return L; }
+  function simplify(raw, space) {
+    var SPACE = space || 60, out = [], acc = 0;
     for (var i = 1; i < raw.length; i++) { acc += Math.hypot(raw[i].x - raw[i - 1].x, raw[i].y - raw[i - 1].y); if (acc >= SPACE) { out.push(raw[i]); acc = 0; } }
     var lastP = raw[raw.length - 1]; if (!out.length || out[out.length - 1] !== lastP) out.push(lastP);
     return out;
@@ -307,6 +322,12 @@
     stop();
     var p = evPoint(e), S = chainEnd();
     if (stringClick(p)) return;
+    if (tool === 'pmove') {
+      var hit = null, hd = 14 / U;
+      points(t).forEach(function (pt) { var d = Math.hypot(pt.x - p.x, pt.y - p.y); if (d < hd) { hd = d; hit = { id: pt.a.f || pt.a.p, finger: !!pt.a.f, x: pt.x, y: pt.y }; } });
+      if (!hit) { note.textContent = 'Press on a finger point or one of your pivots, and draw where it goes.'; return; }
+      pending = { kind: 'pfree', id: hit.id, finger: hit.finger, raw: [{ x: hit.x, y: hit.y }] }; draw(); return;
+    }
     if (tool === 'edit') { drag = pick(p); if (!drag) { sel = pieceAt(p); syncUI(); draw(); } else { undo.push(JSON.stringify(trick)); sel = drag.j; syncUI(); } return; }
     if (tool === 'free') { pending = { kind: 'free', raw: [S, p] }; draw(); return; }
     var sp = snap(p);
@@ -328,6 +349,7 @@
     var p = evPoint(e);
     if (drag) { dragTo(drag, snap(p)); return; }
     if (!pending) return;
+    if (pending.kind === 'pfree') { var lq = pending.raw[pending.raw.length - 1]; if (Math.hypot(lq.x - p.x, lq.y - p.y) > 6) pending.raw.push(p); draw(); return; }
     if (pending.kind === 'free') { var lp = pending.raw[pending.raw.length - 1]; if (Math.hypot(lp.x - p.x, lp.y - p.y) > 8) pending.raw.push(p); draw(); return; }
     if (pending.kind === 'circle') {
       var a = ang(pending.c, p);
@@ -337,6 +359,13 @@
   });
   window.addEventListener('mouseup', function () {
     if (drag) { drag = null; rebuild(); save(); draw(); syncUI(); }
+    if (pending && pending.kind === 'pfree') {
+      var o = pending.raw[0], pts2 = simplify(pending.raw.slice(1), 30), id = pending.id, isF = pending.finger; pending = null;
+      if (pts2.length && Math.hypot(pts2[pts2.length - 1].x - o.x, pts2[pts2.length - 1].y - o.y) + pts2.length > 4) {
+        var si = secAt(t), rel = pts2.map(function (q4) { return [Math.round(q4.x - o.x), Math.round(q4.y - o.y)]; });
+        change(function () { moveList(id, isF, true).push({ sec: si, t: Math.max(0, t - E.sections[si].t0), pts: rel, speed: 0.4 }); });
+      } else draw();
+    }
     if (pending && pending.kind === 'free') {
       var pts = simplify(pending.raw.slice(1));
       if (pts.length) addPiece({ type: 'curve', pts: pts.map(function (q2) { return [q2.x, q2.y]; }) }); else { pending = null; draw(); }
@@ -386,19 +415,19 @@
   function sameA(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function lenOf(id) { return (trick.lens && trick.lens[id]) || 700; }
   function polyLen(L) { var d = 0; for (var i = 1; i < L.length; i++) d += Math.hypot(L[i].x - L[i - 1].x, L[i].y - L[i - 1].y); return d; }
-  function points() {   // the fingers and pivots a string can catch
+  function points(tt) {   // the fingers and pivots a string can catch (pivots where they are at tt)
     var out = [];
-    Object.keys(E.fingers).forEach(function (n) { out.push({ a: { f: n }, x: E.fingers[n].x, y: E.fingers[n].y }); });
-    (trick.pivots || []).forEach(function (p) { out.push({ a: { p: p.id }, x: p.x, y: p.y }); });
+    Object.keys(E.fingers).forEach(function (n) { var q = E.fingerAt(n, tt == null ? t : tt); out.push({ a: { f: n }, x: q.x, y: q.y }); });
+    (trick.pivots || []).forEach(function (p) { var q = E.pivotAt(p.id, tt == null ? t : tt); out.push({ a: { p: p.id }, x: q.x, y: q.y }); });
     return out;
   }
   // every place, through the trick, a string sweeps across a finger or pivot (and whether the maker has said what
   // happens there), and where a string stretches past its length
   function scan() {
-    var dt = 1 / 120, prev = null, found = [], over = [], P = points(), decided = [];
+    var dt = 1 / 120, prev = null, found = [], over = [], P = points(0), P0 = P, decided = [];
     trick.sections.forEach(function (sec, i) { (sec.events || []).forEach(function (e) { if (E.sections[i] && /^(catch|pass|land|yopass)$/.test(e.type)) decided.push({ yo: e.type === 'land' || e.type === 'yopass', s: e.s, at: e.at, seg: e.seg, time: E.sections[i].t0 + (e.t || 0) }); }); });
     for (var n = 0, N = Math.ceil(E.total / dt), tt = 0; n <= N; n++, tt = Math.min(E.total, n * dt)) {
-      var sc = E.at(tt), now = {};
+      var sc = E.at(tt), now = {}; P0 = P; P = points(tt);
       sc.strs.forEach(function (L, k) {
         now[L.id] = { L: L, route: sc.routes[k].route };
         if (polyLen(L) > lenOf(L.id)) over.push({ time: tt, s: L.id });
@@ -416,9 +445,10 @@
                 found.push({ yo: true, time: tt, s: L.id, i: j + 1, seg: [r0, r1], key: key, x: Y.x, y: Y.y });
             }
           }
-          P.forEach(function (pt) {
+          P.forEach(function (pt, pi) {
+            var pt0 = P0[pi] || pt;   // (a pivot moving across a string counts too)
             if (sameA(pt.a, r0) || sameA(pt.a, r1) || Math.hypot(pt.x - A.x, pt.y - A.y) < 6 || Math.hypot(pt.x - B.x, pt.y - B.y) < 6) return;
-            var c0 = (B0.x - A0.x) * (pt.y - A0.y) - (B0.y - A0.y) * (pt.x - A0.x), c1 = (B.x - A.x) * (pt.y - A.y) - (B.y - A.y) * (pt.x - A.x);
+            var c0 = (B0.x - A0.x) * (pt0.y - A0.y) - (B0.y - A0.y) * (pt0.x - A0.x), c1 = (B.x - A.x) * (pt.y - A.y) - (B.y - A.y) * (pt.x - A.x);
             if (!(c0 * c1 < 0)) return;
             var l2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), u = ((pt.x - A.x) * (B.x - A.x) + (pt.y - A.y) * (B.y - A.y)) / l2;
             if (u < 0.02 || u > 0.98) return;
@@ -485,7 +515,7 @@
       addEvent({ type: 'add', s: newId(), route: [a1, tg2.a], front: false }); syncUI(); return true;
     }
     if (tool === 'pivot') {
-      var hit = null; (trick.pivots || []).forEach(function (pv) { if (Math.hypot(pv.x - p.x, pv.y - p.y) < 12 / U) hit = pv; });
+      var hit = null; (trick.pivots || []).forEach(function (pv) { var q = E.pivotAt(pv.id, t); if (Math.hypot(q.x - p.x, q.y - p.y) < 12 / U) hit = pv; });
       if (hit) {
         if (JSON.stringify(trick.sections) .indexOf('"p":"' + hit.id + '"') >= 0 || JSON.stringify(trick.start).indexOf('"p":"' + hit.id + '"') >= 0) { note.textContent = 'Pivot ' + hit.id + ' has a string on it in this trick, so it stays.'; return true; }
         change(function () { trick.pivots.splice(trick.pivots.indexOf(hit), 1); }); return true;
@@ -496,11 +526,11 @@
     return false;
   }
   // the list of the strings at the playhead, and the question when one sweeps across a finger
-  var strsBox = tools.querySelector('.arc-strs'), askBox = tools.querySelector('.arc-ask'), warn = tools.querySelector('.arc-warn');
+  var strsBox = tools.querySelector('.arc-strs'), pvsBox = tools.querySelector('.arc-pvs'), askBox = tools.querySelector('.arc-ask'), warn = tools.querySelector('.arc-warn');
   function firstAsk() { return CROSS.length ? CROSS[0] : null; }
   function renderStrs() {
     var sc = E.at(t), c = firstAsk(), ask = c && t >= c.time - 0.5 / FPS ? c : null;
-    var sig = JSON.stringify([sc.routes, trick.lens, moving, ask && [ask.s, ask.time], CROSS.length, STRETCH.length]);
+    var sig = JSON.stringify([sc.routes, trick.pivots, trick.fingerMoves, trick.lens, moving, ask && [ask.s, ask.time], CROSS.length, STRETCH.length]);
     if (sig === strSig) return; strSig = sig;
     strsBox.innerHTML = sc.routes.map(function (r) {
       var mids = r.route.slice(1, -1).map(function (a, i) {
@@ -515,6 +545,15 @@
         ' <label>Length <input type="number" min="100" max="3000" step="10" data-v="len" data-s="' + r.id + '" value="' + lenOf(r.id) + '"></label> ' +
         btn('sdel" data-s="' + r.id, 'Remove') + '</div>';
     }).join('') || '<div class="arc-str"><i>No strings here. “+ String” adds one at the playhead.</i></div>';
+    var movers = Object.keys(E.fingers).filter(function (n) { return ((trick.fingerMoves || {})[n] || []).length; }).map(function (n) { return { id: n, f: 1, moves: trick.fingerMoves[n] }; })
+      .concat((trick.pivots || []).map(function (pv) { return { id: pv.id, f: 0, moves: pv.moves }; }));
+    pvsBox.innerHTML = movers.map(function (pv) {
+      var mv = (pv.moves || []).map(function (m, i) {
+        var at0 = E.sections[m.sec] ? E.sections[m.sec].t0 + (m.t || 0) : 0;
+        return ' <span>moves at frame ' + Math.round(at0 * FPS) + '</span> <label>Speed <input type="range" min="0.1" max="2" step="0.05" data-v="pspeed" data-f="' + pv.f + '" data-id="' + pv.id + '" data-m="' + i + '" value="' + (m.speed || 0.4) + '"></label>' + btn('pmdel" data-f="' + pv.f + '" data-id="' + pv.id + '" data-m="' + i, 'Delete move');
+      }).join('');
+      return '<div class="arc-str"><b>' + pv.id + '</b>' + (mv || ' <i>stays put (Animate point to move it)</i>') + '</div>';
+    }).join('');
     if (ask) {
       askBox.hidden = false;
       askBox.innerHTML = ask.yo
@@ -550,14 +589,15 @@
     else if (a === 'sfront') { var id = b.getAttribute('data-s'), r0 = E.at(t).routes.filter(function (r) { return r.id === id; })[0]; if (r0) addEvent({ type: 'front', s: id, front: !r0.front }); }
     else if (a === 'srel') { var id2 = b.getAttribute('data-s'), r1 = E.at(t).routes.filter(function (r) { return r.id === id2; })[0]; if (r1) addEvent({ type: 'release', s: id2, at: r1.route[+b.getAttribute('data-i')] }); }
     else if (a === 'smove') { var mv = { s: b.getAttribute('data-s'), end: +b.getAttribute('data-end') }; moving = moving && moving.s === mv.s && moving.end === mv.end ? null : mv; strPend = null; note.textContent = moving ? 'Click where this end goes now: a finger, a pivot, the yoyo or another string.' : HINT[tool]; strSig = ''; draw(); }
+    else if (a === 'pmdel') { var pid = b.getAttribute('data-id'), pf = b.getAttribute('data-f') === '1', mi = +b.getAttribute('data-m'); change(function () { moveList(pid, pf).splice(mi, 1); }); }
     else if (a === 'sdel') { var id3 = b.getAttribute('data-s'); if (confirm('Take string ' + id3 + ' away from here on?')) addEvent({ type: 'remove', s: id3 }); }
     else if (a === 'secprev' || a === 'secnext') { cs = Math.max(0, Math.min(trick.sections.length - 1, cs + (a === 'secnext' ? 1 : -1))); sel = -1; pending = null; t = E.sections[cs].t0; syncUI(); draw(); }
     else if (a === 'secadd') {
       var end = E.sections[cs].end;
-      change(function () { trick.sections.splice(cs + 1, 0, { from: { x: Math.round(end.x), y: Math.round(end.y) }, path: [], easeIn: false, easeOut: true, events: [] }); cs++; sel = -1; });
+      change(function () { allMoveLists().forEach(function (L) { L.forEach(function (m) { if (m.sec > cs) m.sec++; }); }); trick.sections.splice(cs + 1, 0, { from: { x: Math.round(end.x), y: Math.round(end.y) }, path: [], easeIn: false, easeOut: true, events: [] }); cs++; sel = -1; });
       t = E.sections[cs].t0; if (tool === 'edit') tool = 'line'; syncUI(); draw();
     }
-    else if (a === 'secdel') { if (trick.sections.length > 1 && confirm('Delete section ' + (cs + 1) + '?')) change(function () { trick.sections.splice(cs, 1); cs = Math.max(0, cs - 1); sel = -1; }); }
+    else if (a === 'secdel') { if (trick.sections.length > 1 && confirm('Delete section ' + (cs + 1) + '?')) change(function () { allMoveLists().forEach(function (L) { for (var i = L.length - 1; i >= 0; i--) { if (L[i].sec === cs) L.splice(i, 1); else if (L[i].sec > cs) L[i].sec--; } }); trick.sections.splice(cs, 1); cs = Math.max(0, cs - 1); sel = -1; }); }
     else if (a === 'del') { var sec = trick.sections[cs]; if (sec.path.length) change(function () { sec.path.splice(sel >= 0 ? sel : sec.path.length - 1, 1); sel = -1; }); }
     else if (a === 'undo') undoIt();
     else if (a === 'new') { if (confirm('Start a new trick? This one goes (there’s Undo).')) change(function () { trick = blank(); cs = 0; sel = -1; t = 0; }); }
@@ -568,6 +608,7 @@
     var v = e.target.getAttribute('data-v'); if (!v) return;
     if (v === 'easeIn' || v === 'easeOut') { var c2 = e.target.checked; change(function () { trick.sections[cs][v] = c2; }); }
     else if (v === 'snap') snapOn = e.target.checked;
+    else if (v === 'pspeed') { var pid = e.target.getAttribute('data-id'), pf = e.target.getAttribute('data-f') === '1', mi = +e.target.getAttribute('data-m'), spv = +e.target.value; change(function () { var L = moveList(pid, pf); if (L[mi]) L[mi].speed = spv; }); }
     else if (v === 'bend') { var lid = e.target.getAttribute('data-lid'), bv = +e.target.value / 100; change(function () { trick.sections.forEach(function (sec) { (sec.events || []).forEach(function (ev) { if (ev.lid === lid) ev.bend = bv; }); }); }); }
     else if (v === 'len') { var id = e.target.getAttribute('data-s'), L = Math.max(100, Math.min(3000, +e.target.value || 700)); change(function () { trick.lens = trick.lens || {}; trick.lens[id] = L; }); }
   });

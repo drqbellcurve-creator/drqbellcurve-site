@@ -19,6 +19,8 @@
        yopass { s, seg: [end, end], side: 'front' | 'behind' } (the yoyo's path crossed that piece of the string, in front
        of it or behind it), land { s, i, seg, bend, lid } (the yoyo landed on the string: it folds there, two segments out of the yoyo; bend 0 to 1).
 
+     pivots can move: { id, x, y, moves: [{ sec, t, pts: [[dx, dy] ...] from where it is, speed }] }.
+     the fingers too: trick.fingerMoves { K: [the same moves] }.
      trick.lens: { stringId: most picture pixels it can stretch to } (700 if not set): only for the stretch warning. */
 (function () {
   'use strict';
@@ -105,7 +107,37 @@
       t0 = b.t1; S = b.end;
     });
     events.sort(function (a, b) { return a.time - b.time; });
-    var total = Math.max(t0, 1 / FPS);
+    // the maker's pivots can move (phase 3b): each move a path drawn by hand from where the pivot is, starting at a
+    // time in a section and going at a steady speed; moves add up, so each starts where the pivot has got to
+    var PV = {}, FV = {}, moveEnds = 0;
+    function moves(list) {
+      return (list || []).map(function (m) {
+        var sec = secs[m.sec]; if (!sec || !m.pts || !m.pts.length) return null;
+        var pts = [{ x: 0, y: 0 }].concat(m.pts.map(P)), cu = catmull(pts), n = pts.length - 1, sm = [{ x: 0, y: 0, d: 0 }], N = 60 * n;
+        for (var i = 1; i <= N; i++) { var q = cu(i / N * n), l = sm[sm.length - 1]; sm.push({ x: q.x, y: q.y, d: l.d + Math.hypot(q.x - l.x, q.y - l.y) }); }
+        var len = sm[sm.length - 1].d, t0m = sec.t0 + (m.t || 0), dur = Math.max(1 / FPS, len / (SPEED * (m.speed || 0.4)));
+        moveEnds = Math.max(moveEnds, t0m + dur);
+        return { t0: t0m, dur: dur, len: len, sm: sm };
+      }).filter(Boolean).sort(function (a, b) { return a.t0 - b.t0; });
+    }
+    (trick.pivots || []).forEach(function (p) { PV[p.id] = { x: p.x, y: p.y, moves: moves(p.moves) }; });
+    // the fingers can move the same way (the user: K, B, W, NI, J and M too): trick.fingerMoves { K: [moves] }
+    Object.keys(ch).forEach(function (n) { FV[n] = { x: ch[n].x, y: ch[n].y, moves: moves((trick.fingerMoves || {})[n]) }; });
+    function pivotAt(id, t) { return moverAt(PV[id], t); }
+    function fingerAt(n, t) { return moverAt(FV[n], t); }
+    function moverAt(p, t) {
+      if (!p) return { x: 0, y: 0 };
+      var x = p.x, y = p.y;
+      p.moves.forEach(function (m) {
+        var f = (t - m.t0) / m.dur; if (f <= 0) return; f = Math.min(1, f);
+        var want = f * m.len, A = m.sm, lo = 0, hi = A.length - 1;
+        while (hi - lo > 1) { var md = (lo + hi) >> 1; if (A[md].d < want) lo = md; else hi = md; }
+        var a = A[lo], b = A[hi], u = b.d > a.d ? (want - a.d) / (b.d - a.d) : 0;
+        x += a.x + (b.x - a.x) * u; y += a.y + (b.y - a.y) * u;
+      });
+      return { x: x, y: y };
+    }
+    var total = Math.max(t0, moveEnds, 1 / FPS);
     function yoAt(t) {
       if (!secs.length) return P(trick.start.yo);
       t = Math.max(0, Math.min(total, t));
@@ -141,8 +173,8 @@
     function at(t) {
       var yo0 = yoAt(t), yo = yo0, S2 = stringsAt(t);
       function where(a, depth) {
-        if (a.f) return ch[a.f] || { x: 0, y: 0 };
-        if (a.p) return pivots[a.p] || { x: 0, y: 0 };
+        if (a.f) return fingerAt(a.f, t);
+        if (a.p) return pivotAt(a.p, t);
         if (a.yo) return yo;
         if (a.s && depth < 4) { var o = null; S2.forEach(function (x) { if (x.id === a.s) o = x; }); return o ? along(pts(o, depth + 1), a.u == null ? 0.5 : a.u) : { x: 0, y: 0 }; }
         return { x: 0, y: 0 };
@@ -172,8 +204,9 @@
     }
     var markers = [];
     secs.forEach(function (s, i) { if (i) markers.push({ time: s.t0, type: 'section', label: 'Section ' + (i + 1) }); });
+    [PV, FV].forEach(function (V) { Object.keys(V).forEach(function (id) { V[id].moves.forEach(function (m) { markers.push({ time: m.t0, type: 'pmove', label: id + ' moves' }); }); }); });
     events.forEach(function (e) { if (e.type === 'pass') return; markers.push({ time: e.time, type: e.type, label: e.type + ' ' + e.s + (e.at ? ' ' + aName(e.at) : '') + (e.seg ? ' ' + aName(e.seg[0]) + '–' + aName(e.seg[1]) : '') }); });
-    return { total: total, fps: FPS, frames: Math.max(1, Math.round(total * FPS)), sections: secs, at: at, markers: markers, fingers: ch, pivots: pivots };
+    return { total: total, fps: FPS, frames: Math.max(1, Math.round(total * FPS)), sections: secs, at: at, markers: markers, fingers: ch, pivots: pivots, pivotAt: pivotAt, fingerAt: fingerAt };
   }
   window.TRICK_ENGINE = { build: build, segKey: segKey, pieceFn: pieceFn, FINGERS: FINGERS, FINGER_NAMES: FINGER_NAMES, TRAPEZE: TRAPEZE, FPS: FPS, SPEED: SPEED };
 })();
