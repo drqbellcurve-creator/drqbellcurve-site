@@ -227,6 +227,7 @@
       var pos = w.resolveS(s), pins = [];
       s.pts.forEach(function (p, i) { if (stuck(p) || i === 0 || i === s.pts.length - 1) pins.push(i); });
       return { id: s.id, front: !!s.front, mode: s.mode, pts: w.lineOfS(s, show && show.id === s.id ? show.i : -1), ctrl: pos, pins: pins,
+        pinSig: pins.map(function (i) { return stuck(s.pts[i]) ? JSON.stringify(s.pts[i]) : '~'; }), split: s.split || null,
         sig: s.mode + '|' + pins.map(function (i) { return stuck(s.pts[i]) ? JSON.stringify(s.pts[i]) : '~'; }).join('|') };
     }) };
   }
@@ -262,23 +263,53 @@
     var pts = la.mode === 'taut' ? P.map(function (i, k2) { return lerp(la.ctrl[i], lb.ctrl[Q[k2]], f); }) : catmull(ctrl);
     return { id: la.id, front: f < 0.5 ? la.front : lb.front, pts: pts };
   }
-  function blend(A, B, f, M) {
-    var points = {};
-    Object.keys(A.points).forEach(function (id) { var a = A.points[id], b = B.points[id]; points[id] = b ? { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ride: a.ride } : (M && M.points[id]) || a; });
-    return { yo: lerp(A.yo, B.yo, f), yoPts: A.yoPts.map(function (p, i) { return lerp(p, B.yoPts[i], f); }), points: points, lines: A.lines.map(function (la) {
-      var lb = null; B.lines.forEach(function (x) { if (x.id === la.id) lb = x; });
-      if (!lb) { var lm = null; if (M) M.lines.forEach(function (x) { if (x.id === la.id) lm = x; }); return lm || la; }   // (gone in the next frame: it goes at the change, on the yoyo till then)
-      if (la.sig && la.sig === lb.sig) return blendPinned(la, lb, f);   // (stuck to the same things in both: by its stuck points)
-      var ra = resample(la.pts, N_BLEND), rb = resample(lb.pts, N_BLEND);
-      return { id: la.id, front: f < 0.5 ? la.front : lb.front, pts: ra.map(function (p, i) { return lerp(p, rb[i], f); }) };
-    }) };
+  // MA / MB: each frame's own strings worked out with everything they're tied to (the yoyo, the fingers, the points) at
+  // this moment's blended places. A string in only one of the two frames is drawn from these, and the change happens
+  // halfway: the first frame's until then, the second's after. A string split in two at the second frame (its halves
+  // say which string they came from) blends as the one string it was, dividing at the halfway point.
+  function morph(a, b, f) { var n = Math.max(a.length, b.length, 2), ra = resample(a, n), rb = resample(b, n); return ra.map(function (p, i) { return lerp(p, rb[i], f); }); }
+  function blend(A, B, f, MA, MB) {
+    var points = {}, lines = [], used = {};
+    Object.keys(A.points).forEach(function (id) { var a = A.points[id], b = B.points[id]; points[id] = b ? { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ride: a.ride } : (MA && MA.points[id]) || a; });
+    function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+    A.lines.forEach(function (la) {
+      var lb = find(B.lines, la.id);
+      if (lb) {
+        used[lb.id] = 1;
+        if (la.sig && la.sig === lb.sig) { lines.push(blendPinned(la, lb, f)); return; }   // (stuck to the same things in both: by its stuck points)
+        var ra = resample(la.pts, N_BLEND), rb = resample(lb.pts, N_BLEND);
+        lines.push({ id: la.id, front: f < 0.5 ? la.front : lb.front, pts: ra.map(function (p, i) { return lerp(p, rb[i], f); }) });
+        return;
+      }
+      // split in two at the next frame: blended as the one string, divided at the halfway point
+      var h0 = null, h1 = null; B.lines.forEach(function (x) { if (x.split && x.split.from === la.id) { if (x.split.half === 0) h0 = x; else h1 = x; } });
+      if (h0 && h1 && !find(A.lines, h0.id) && !find(A.lines, h1.id)) {
+        var off = h0.ctrl.length - 1, comb = { mode: h0.mode, ctrl: h0.ctrl.concat(h1.ctrl.slice(1)), pins: h0.pins.concat(h1.pins.slice(1).map(function (i) { return i + off; })) };
+        comb.sig = h0.mode + '|' + h0.pinSig.concat(h1.pinSig.slice(1)).join('|');
+        if (comb.sig === la.sig) {
+          used[h0.id] = used[h1.id] = 1;
+          // its shape eases from the one string's (cut at the split point) to the two halves' own, over the step
+          var kp = h0.pins.length - 1, at = la.pins[kp], full = blendPinned(la, comb, f).pts, cut = la.mode === 'taut' ? kp : comb.pins[kp] * 10;
+          var la0 = { mode: la.mode, ctrl: la.ctrl.slice(0, at + 1), pins: la.pins.slice(0, kp + 1) }, la1 = { mode: la.mode, ctrl: la.ctrl.slice(at), pins: la.pins.slice(kp).map(function (i) { return i - at; }) };
+          var m0 = morph(full.slice(0, cut + 1), blendPinned(la0, h0, f).pts, f), m1 = morph(full.slice(cut), blendPinned(la1, h1, f).pts, f);
+          if (f < 0.5) lines.push({ id: la.id, front: la.front, pts: m0.concat(m1.slice(1)) });
+          else lines.push({ id: h0.id, front: h0.front, pts: m0 }, { id: h1.id, front: h1.front, pts: m1 });
+          return;
+        }
+      }
+      if (f < 0.5) lines.push((MA && find(MA.lines, la.id)) || la);   // (gone at the next frame: till halfway, on the yoyo and fingers as they move)
+    });
+    B.lines.forEach(function (lb) { if (!used[lb.id] && !find(A.lines, lb.id) && f >= 0.5) lines.push((MB && find(MB.lines, lb.id)) || lb); });   // (new at the next frame: from halfway)
+    return { yo: lerp(A.yo, B.yo, f), yoPts: A.yoPts.map(function (p, i) { return lerp(p, B.yoPts[i], f); }), points: points, lines: lines };
   }
   function duration(flat) { return Math.max(0, flat.length - 1) / FPS; }
   function sceneAt(flat, t) {
     var x = Math.max(0, t) * FPS, k = Math.floor(x);
     if (k >= flat.length - 1) return sceneOf(flat[flat.length - 1]);
-    var A = flat[k], B = flat[k + 1], f = x - k;
-    return blend(sceneOf(A), sceneOf(B), f, sceneOf({ f: A.f, yo: lerp(A.yo, B.yo, f) }));
+    var A = flat[k], B = flat[k + 1], f = x - k, SA = sceneOf(A), SB = sceneOf(B), yo = lerp(A.yo, B.yo, f), pts = {};
+    // everything strings can be tied to, at this moment: the fingers and points blended (a point only in one frame: there)
+    Object.keys(SA.points).concat(Object.keys(SB.points)).forEach(function (id) { var a = SA.points[id], b = SB.points[id]; pts[id] = a && b ? lerp(a, b, f) : { x: (a || b).x, y: (a || b).y }; });
+    return blend(SA, SB, f, sceneOf({ f: { points: pts, strings: A.f.strings || [] }, yo: yo }), sceneOf({ f: { points: pts, strings: B.f.strings || [] }, yo: yo }));
   }
 
   /* ---------- tricks saved before: version 2 (frames only), version 3 (blocks, fingers moved per frame) ---------- */

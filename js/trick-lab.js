@@ -67,8 +67,8 @@
 
   /* ---------- the open trick ---------- */
   var flat = TP.flatten(trick), cur = 0, playing = false, tool = 'pose', onion = true, undo = [], redo = [];
-  var selS = null, selPt = null, selPoint = null, drag = null, newStr = null, pathRaw = null, redrawing = null, pathSpeed = 1, snapTo = null, snapRide = null;
-  var range = null, rangeFrom = null, noteOverride = '', showPath = true, showPts = true, speedEdit = null, speedTmp = 1, hoverYo = null;
+  var selS = null, selPt = null, selPoint = null, drag = null, newStr = null, pathRaw = null, redrawing = null, pathSpeed = 1.5, snapTo = null, snapRide = null;
+  var range = null, rangeFrom = null, noteOverride = '', showPath = true, showPts = true, splitting = false, speedEdit = null, speedTmp = 1, hoverYo = null;
   function E() { return flat[cur]; }
   function locked(e) { return !!(e && e.part && e.part.lock); }
   function lockNote(e) { noteOverride = 'This frame is in the locked part “' + e.part.name + '”. Unlock it to change it.'; syncUI(); }
@@ -151,7 +151,8 @@
     onion: 'Shows the frame before in green and the frame after in orange, faintly. Also shows where each point moves next.\nO',
     showpath: 'Shows the yo-yo’s path as a dotted line, with a dot for each frame.',
     showpts: 'Shows the six finger points and their names while you edit.',
-    nextspeed: 'How fast the yo-yo travels along the next path you draw. ×1 is normal speed.',
+    nextspeed: 'How fast the yo-yo travels along the next path you draw. New paths start at ×1.50.',
+    ssplit: 'Splits the picked string in two at one of its tied points, on this frame and the frames after it. Press Split string, then click the point. Each new string can then go in front of the yo-yo or behind it on its own.',
     sclear: 'Removes every string from this frame and all the frames after it. Undo brings them back.',
     pspeed: 'Changes how fast the yo-yo travels along this path. Move the slider, then press Apply.',
     papply: 'Uses the new speed. The path’s frames are made again, and its poses are spread to fit.',
@@ -239,7 +240,7 @@
     var s = selS && findS(e.f, selS), row = q('[data-v="strrow"]');
     row.innerHTML = s ? '<span class="lbl">String ' + s.id + '</span>' +
       btn('m-taut', 'Taut', 'Straight between the points it’s stuck to') + btn('m-slack', 'Slack', 'A smooth curve through all its points') +
-      btn('front', s.front ? 'In front of the yoyo' : 'Behind the yoyo', 'Click to swap') + btn('sdel', 'Delete string', 'Delete this string from this frame on (Delete)') +
+      btn('front', s.front ? 'In front of the yoyo' : 'Behind the yoyo', 'Click to swap') + btn('ssplit', splitting ? 'Click a tied point…' : 'Split string') + btn('sdel', 'Delete string', 'Delete this string from this frame on (Delete)') +
       '<span class="soft">(this frame and the ones after it)</span>'
       : '<span class="lbl">Strings</span><span class="soft">Click a string to pick it: taut or slack, in front of the yoyo or behind.</span>';
     row.innerHTML += btn('sclear', 'Clear strings');
@@ -396,6 +397,24 @@
     return null;
   }
   function allFrames(fn) { TP.framesOf(trick.blocks, fn); }
+  function splitAt(i) {
+    var s0 = findS(E().f, selS); if (!s0) return;
+    var anchor = JSON.stringify(s0.pts[i]), n = 0, name = s0.pts[i].f || s0.pts[i].p || 'yoyo point ' + s0.pts[i].yo, from = s0.id;
+    allFrames(function (f) { (f.strings || []).forEach(function (x) { var m = /^s(\d+)$/.exec(x.id); if (m) n = Math.max(n, +m[1]); }); });
+    var a = 's' + (n + 1), b = 's' + (n + 2);
+    change(function () {
+      laterFrames(function (x) {
+        var k = -1, s = null; (x.f.strings || []).forEach(function (y, j) { if (y.id === from) { k = j; s = y; } });
+        if (!s) return;
+        var at = -1; for (var j = 1; j < s.pts.length - 1; j++) if (JSON.stringify(s.pts[j]) === anchor) { at = j; break; }
+        if (at < 0) return;   // (not tied there on this frame: left whole)
+        var h0 = { id: a, mode: s.mode, front: !!s.front, split: { from: from, half: 0 }, pts: s.pts.slice(0, at + 1) }, h1 = { id: b, mode: s.mode, front: !!s.front, split: { from: from, half: 1 }, pts: s.pts.slice(at) };
+        x.f.strings.splice(k, 1, h0, h1);
+      });
+      selS = a; selPt = null;
+    }, 'Split string ' + from + ' at ' + name);
+    noteOverride = 'String ' + from + ' is now ' + a + ' and ' + b + ', split at ' + name + ' from this frame on. Each can go in front of the yo-yo or behind it.'; syncUI();
+  }
   function newId() { var n = 0; allFrames(function (f) { (f.strings || []).forEach(function (s) { var m = /^s(\d+)$/.exec(s.id); if (m) n = Math.max(n, +m[1]); }); }); return 's' + (n + 1); }
   function newPointId() { var n = 0; allFrames(function (f) { Object.keys(f.points || {}).forEach(function (id) { var m = /^P(\d+)$/.exec(id); if (m) n = Math.max(n, +m[1]); }); }); return 'P' + (n + 1); }
   function maxIn(re, list) { var n = 0; function walk(bs) { bs.forEach(function (b) { var m = re.exec(b.id || ''); if (m) n = Math.max(n, +m[1]); if (b.blocks) walk(b.blocks); }); } walk(list); return n; }
@@ -481,6 +500,13 @@
     var p = evPoint(ev), e = E();
     if (ev.button !== 0 && ev.button !== 2) return;
     if (locked(e)) { lockNote(e); return; }
+    if (splitting && ev.button === 0) {
+      splitting = false;
+      var ss = findS(e.f, selS), spos = ss ? TP.resolve(e, ss) : [], si = -1;
+      if (ss) for (var j3 = 1; j3 < ss.pts.length - 1; j3++) if (TP.stuck(ss.pts[j3]) && near(spos[j3], p, 12)) si = j3;
+      if (si < 0) { noteOverride = 'That isn’t one of the string’s tied points. Press Split string and click a point it’s tied to, between its ends.'; syncUI(); return; }
+      splitAt(si); return;
+    }
     if (ev.button === 2) {
       var own = pointHit(p); if (own && !FINGERS[own]) { deletePoint(own); return; }
       var hit = pointAt(p); if (hit) { selS = hit.s.id; removePoint(hit.s.id, hit.i); } return;
@@ -775,6 +801,11 @@
     else if (a === 'm-taut' || a === 'm-slack') { var m = a.slice(2); fromHere(function (s) { s.mode = m; }, (m === 'taut' ? 'Taut' : 'Slack') + ' string ' + selS); }
     else if (a === 'front') { var f0 = !findS(e.f, selS).front; fromHere(function (s) { s.front = f0; }, 'String ' + selS + (f0 ? ' in front of the yoyo' : ' behind the yoyo')); }
     else if (a === 'sdel') deleteString();
+    else if (a === 'ssplit') {
+      var sp = findS(e.f, selS), has = sp && sp.pts.some(function (x, j) { return j > 0 && j < sp.pts.length - 1 && TP.stuck(x); });
+      if (!has) { noteOverride = 'This string isn’t tied to anything between its ends, so there’s nowhere to split it.'; syncUI(); }
+      else { splitting = !splitting; noteOverride = splitting ? 'Click one of the string’s tied points (between its ends) to split it there.' : ''; syncUI(); }
+    }
     else if (a === 'sclear') { selS = null; selPt = null; change(function () { laterFrames(function (x) { x.f.strings = []; }); }, 'Clear strings'); noteOverride = 'Strings cleared from this frame on (Undo brings them back).'; syncUI(); }
     else if (a === 'ptdel') deletePoint(selPoint);
     // paths
@@ -829,7 +860,7 @@
     if (key === 'ArrowLeft') { ev.preventDefault(); stop(); go(cur - 1); }
     else if (key === 'ArrowRight') { ev.preventDefault(); stop(); go(cur + 1); }
     else if (key === ' ') { ev.preventDefault(); if (playing) stop(); else play(); }
-    else if (key === 'Escape') { newStr = null; selS = null; selPt = null; selPoint = null; redrawing = null; range = null; rangeFrom = null; syncUI(); draw(); }
+    else if (key === 'Escape') { splitting = false; newStr = null; selS = null; selPt = null; selPoint = null; redrawing = null; range = null; rangeFrom = null; syncUI(); draw(); }
   });
   window.addEventListener('resize', draw);
   if (BASE.pic && !ready(BASE.pic)) BASE.pic.addEventListener('load', draw);
