@@ -90,7 +90,7 @@
     reflat(); save(); draw(); syncUI();
   }
   function addEntry(name, t) {
-    if (index.list.length >= MAX) { noteOverride = 'My tricks is full (' + MAX + '). Delete or export one first.'; syncUI(); return false; }
+    if (index.list.length >= MAX || !t) { noteOverride = 'My tricks is full (' + MAX + '). Delete or export one first.'; syncUI(); return false; }
     var id = newEntryId(); index.list.push({ id: id, name: uniqueName(name), updated: Date.now() });
     if (!lsSet(tkey(id), JSON.stringify(t))) { index.list.pop(); noteOverride = 'This browser’s storage is full. Delete or export a trick first.'; syncUI(); return false; }
     openTrick(id); return true;
@@ -124,8 +124,10 @@
     '.arc-fr{font:bold 13px Georgia,serif;color:var(--yellow);margin-left:6px}' +
     '.arc-tlrow label{font:13px "Times New Roman",Times,serif;color:#fff;display:inline-flex;align-items:center;gap:4px;cursor:pointer}' +
     '.arc-tlrow input[type=range]{width:110px;accent-color:var(--yellow)}' +
-    '.arc-tlrow input[type=number]{width:48px;font:13px Georgia,serif}' +
-    '.arc-tlrow input[type=text]{font:13px Georgia,serif;width:170px;padding:1px 4px}' +
+    '.arc-labtools input[type=text],.arc-labtools input[type=number]{font:15px "Times New Roman",Times,serif;color:#fff;caret-color:#fff;background:transparent;border:0;border-bottom:2px solid #fff;border-radius:0;padding:2px 2px 1px;outline:0;width:170px}' +
+    '.arc-labtools input[type=number]{width:44px}' +
+    '.arc-labtools input[type=text]:focus,.arc-labtools input[type=number]:focus{border-bottom-color:var(--yellow)}' +
+    '.arc-askrow{padding:4px 0 2px}.arc-askrow .q{color:#fff}' +
     '.arc-tlrow select{font:bold 13px Georgia,serif;color:var(--blue);background:#fff;border:2px solid var(--yellow);max-width:230px}' +
     '.arc-labnote{margin:8px 0 0;font-style:italic;color:rgba(255,255,255,.85);min-height:1.2em}';
   document.head.appendChild(css);
@@ -176,10 +178,10 @@
     '<div class="arc-tlrow"><span class="lbl">Tools</span>' + btn('t-pose', 'Pose', 'Drag the yoyo and the strings') + btn('t-path', 'Draw yoyo path', 'Draw where the yoyo goes: frames are made along it') +
       '<label data-v="speedL">Path speed <input type="range" min="0.25" max="3" step="0.05" data-v="pspeed"> <span data-v="pspeedv"></span></label>' +
       btn('t-string', '+ String', 'Click where it starts, then where it ends') + btn('t-points', 'Move points', 'Move the fingers, or add points of your own (they can ride a string)') + '</div>' +
-    '<div class="arc-tlrow" data-v="partrow"></div>' +
     '<div class="arc-tlrow" data-v="pathrow"></div>' +
     '<div class="arc-tlrow" data-v="strrow"></div>' +
     '<div class="arc-tlrow" data-v="ptrow"></div>' +
+    '<div class="arc-tlrow" data-v="partrow"></div>' +
     '<div class="arc-tlrow">' + btn('undo', 'Undo', 'Undo (Ctrl+Z)') + btn('redo', 'Redo', 'Redo (Ctrl+Shift+Z or Ctrl+Y)') + '</div>' +
     '<div class="arc-tlrow"><span class="lbl">My tricks</span><select data-v="mytricks" aria-label="My tricks"></select>' +
       btn('tnew', 'New') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') + btn('texp', 'Export') + btn('timp', 'Import') +
@@ -237,7 +239,9 @@
     q('[data-a="t-path"]').textContent = flat.some(function (x) { return !!x.path; }) ? 'Continue yoyo path' : 'Draw yoyo path';
     // parts
     var prow = q('[data-v="partrow"]'), js = joins();
-    if (range) prow.innerHTML = '<span class="lbl">Parts</span><span class="soft">Frames ' + (Math.min(range.a, range.b) + 1) + '–' + (Math.max(range.a, range.b) + 1) + ' picked (paths are taken whole).</span>' + btn('mkpart', 'Make part') + btn('unpick', 'Cancel');
+    var pk = picked();
+    if (pk) prow.innerHTML = '<span class="lbl">Parts</span><span class="soft">Frames ' + (pk.a + 1) + '–' + (pk.b + 1) + ' picked' + (pk.a !== Math.min(range.a, range.b) || pk.b !== Math.max(range.a, range.b) ? ' (a path is taken whole)' : '') + '.</span>' +
+      (pk.inPart ? '<span class="warn">That run takes in a part: a part can’t hold another part.</span>' : btn('mkpart', 'Make part')) + btn('unpick', 'Cancel');
     else if (e.part) {
       var pt = e.part, bad = js.filter(function (j) { return j.part === pt && !j.ok; });
       prow.innerHTML = '<span class="lbl" style="color:' + PART_COLS[(pt.color || 0) % PART_COLS.length] + '">Part “' + esc(pt.name) + '”</span>' + (pt.reps > 1 ? '<span class="soft">repeat ' + (e.rep + 1) + ' of ' + pt.reps + '</span>' : '') +
@@ -246,7 +250,7 @@
         '<label title="Linked repeats: the part plays this many times; change any one and they all change">Linked repeats <input type="number" min="1" max="20" data-v="reps" value="' + (pt.reps || 1) + '"></label>' +
         btn('prem', 'Remove part', 'Takes the part away; its frames stay') +
         bad.map(function (j) { return j.kind === 'join' ? '<span class="warn">Its first frame doesn’t match the frame before.</span>' + btn('match', 'Match', 'Make its first frame match the frame before (yoyo, strings and points)') : '<span class="warn">The end of a repeat doesn’t line up with its start.</span>'; }).join('');
-    } else prow.innerHTML = '<span class="lbl">Parts</span>' + btn('mkpart', 'Make part', 'Makes the frames picked (or this frame’s block) a part, like “Mount”') + '<span class="soft">Shift-click the filmstrip to pick a run of frames.</span>' +
+    } else prow.innerHTML = '<span class="lbl">Parts</span>' + btn('mkpart', 'Make part', 'Makes the frames picked (or this frame’s block) a part, like “Mount”') + '<span class="soft">Drag across the filmstrip (or click a frame, then Shift-click another) to pick a run of frames.</span>' +
       (js.some(function (j) { return !j.ok; }) ? '<span class="warn">A part’s join doesn’t match (! on the filmstrip).</span>' : '');
     // the path this frame is on
     var parow = q('[data-v="pathrow"]');
@@ -330,7 +334,7 @@
       dot(p, tool === 'points' ? 7 : 5, p.ride ? col : null, col); label(p, id, col);
     });
     if (!playing) {
-      dot(sc.yo, 3, 'rgba(255,255,255,.7)'); dot(sc.yo2, 3, 'rgba(255,255,255,.7)');   // (the yoyo's two points)
+      dot(sc.yo, 3, 'rgba(255,255,255,.7)'); dot(sc.yo2, 3, 'rgba(255,255,255,.7)'); dot(sc.yo3, 3, 'rgba(255,255,255,.7)');   // (the yoyo's three points)
       // the picked string's points: stuck ones green rings, free ones white, the picked point orange
       var s = selS && findS(e.f, selS);
       if (s) {
@@ -366,12 +370,20 @@
     });
     // the frames
     x.textAlign = 'center';
-    var every = cw >= 16 * dpr ? 1 : cw >= 4 * dpr ? 5 : 20, ra = range ? Math.min(range.a, range.b) : -1, rb = range ? Math.max(range.a, range.b) : -1;
+    var every = cw >= 16 * dpr ? 1 : cw >= 4 * dpr ? 5 : 20, pk = picked(), ra = pk ? pk.a : -1, rb = pk ? pk.b : -1;
     for (var i = 0; i < n; i++) {
       var xx = 2 * dpr + i * cw;
       x.fillStyle = i === at ? COL.yellow : (i >= ra && i <= rb) ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.12)'; x.fillRect(xx + 1 * dpr, top, Math.max(1, cw - 2 * dpr), h - top - 7 * dpr);
       if (flat[i].path) { x.fillStyle = 'rgba(255,229,41,.75)'; x.fillRect(xx, h - 5 * dpr, cw, 3 * dpr); }
       if ((i + 1) % every === 0 || i === 0 || i === at) { x.fillStyle = i === at ? COL.blue : 'rgba(255,255,255,.8)'; if (cw >= 10 * dpr || i === at) x.fillText(String(i + 1), xx + cw / 2, top + (h - top - 7 * dpr) / 2); }
+    }
+    // the picked run: a white frame round it, and its count in the band above
+    if (pk) {
+      var px0 = 2 * dpr + ra * cw, px1 = 2 * dpr + (rb + 1) * cw;
+      x.strokeStyle = pk.inPart ? RED : '#ffffff'; x.lineWidth = 2 * dpr; x.strokeRect(px0 + 1 * dpr, top - 1 * dpr, px1 - px0 - 2 * dpr, h - top - 5 * dpr);
+      x.fillStyle = pk.inPart ? RED : '#ffffff'; x.fillRect(px0 + 1 * dpr, 1 * dpr, px1 - px0 - 2 * dpr, BAND * dpr);
+      x.save(); x.beginPath(); x.rect(px0, 0, px1 - px0, BAND * dpr); x.clip(); x.fillStyle = COL.blue; x.textAlign = 'left'; x.font = 'bold ' + (10 * dpr) + 'px Georgia, serif';
+      x.fillText('Picked: ' + (rb - ra + 1) + (rb - ra ? ' frames' : ' frame'), px0 + 4 * dpr, (BAND / 2 + 1) * dpr); x.restore();
     }
     // joins that don't match: a red ! at the join
     x.font = 'bold ' + (13 * dpr) + 'px Georgia, serif';
@@ -392,10 +404,11 @@
       range = null; go(first); return;
     }
     if (ev.shiftKey) { if (rangeFrom == null) rangeFrom = cur; range = { a: rangeFrom, b: h.i }; go(h.i, true); return; }
-    range = null; rangeFrom = h.i; filmDrag = true; go(h.i);
+    range = null; rangeFrom = h.i; filmDrag = { from: h.i }; go(h.i);
   });
-  window.addEventListener('mousemove', function (ev) { if (filmDrag) go(filmAt(ev).i); });
-  window.addEventListener('mouseup', function () { filmDrag = false; });
+  // dragging across it picks the run from where it was pressed (either way); a plain click only goes to the frame
+  window.addEventListener('mousemove', function (ev) { if (!filmDrag) return; var i = filmAt(ev).i; if (i !== filmDrag.from || range) range = { a: filmDrag.from, b: i }; go(i, true); });
+  window.addEventListener('mouseup', function () { filmDrag = null; });
   function go(i, keepRange) { var c = Math.max(0, Math.min(flat.length - 1, i)); if (c !== cur) { selPt = null; noteOverride = ''; } if (!keepRange) range = null; cur = c; draw(); syncUI(); }
 
   /* ---------- playing: smooth, at the screen's rate ---------- */
@@ -418,7 +431,9 @@
     var e = E(), w = TP.world(e), best = null, bd = 14 / U;
     TP.pointIds(e.f).forEach(function (id) { var q2 = w.pt(id); if (!q2) return; var d = Math.hypot(q2.x - p.x, q2.y - p.y); if (d < bd) { bd = d; best = { a: FINGERS[id] ? { f: id } : { p: id }, pos: q2 }; } });
     if (best) return best;
-    if (near(w.yoPt(2), p, 12)) return { a: { yo: 2 }, pos: w.yoPt(2) };
+    // the yoyo's three points (its middle, just right of it, its lower point): the nearest, close by; else its middle
+    var yb = null, yd = 12 / U; [1, 3, 2].forEach(function (n) { var q2 = w.yoPt(n), d = Math.hypot(q2.x - p.x, q2.y - p.y); if (d < yd) { yd = d; yb = { a: { yo: n }, pos: q2 }; } });
+    if (yb) return yb;
     if (near(e.yo, p, 24)) return { a: { yo: 1 }, pos: e.yo };
     return null;
   }
@@ -612,15 +627,23 @@
   function renamePaths(b) { if (b.type === 'path') b.id = newPid(); (b.blocks || []).forEach(renamePaths); }
   function topPart(e) { return e.part ? e.part : null; }
   function partIndex(pt) { return trick.blocks.indexOf(pt); }
+  function picked() {
+    if (!range) return null;
+    var a0 = Math.min(range.a, range.b), b0 = Math.max(range.a, range.b), t0 = flat[a0].top, t1 = flat[b0].top, a = a0, b = b0, inPart = false;
+    while (a > 0 && flat[a - 1].top === t0) a--; while (b < flat.length - 1 && flat[b + 1].top === t1) b++;
+    for (var t = t0; t <= t1; t++) if (trick.blocks[t].type === 'part') inPart = true;
+    return { a: a, b: b, t0: t0, t1: t1, inPart: inPart };
+  }
   function makePart() {
-    var a = range ? Math.min(range.a, range.b) : cur, b = range ? Math.max(range.a, range.b) : cur, t0 = flat[a].top, t1 = flat[b].top;
-    for (var t = t0; t <= t1; t++) if (trick.blocks[t].type === 'part') { noteOverride = 'A part can’t hold another part: pick frames outside the parts.'; syncUI(); return; }
-    var n = trick.blocks.filter(function (x) { return x.type === 'part'; }).length, name = prompt('Name this part (like Mount or Dismount):', 'Part ' + (n + 1));
-    if (name == null) return;
-    name = name.trim().slice(0, 30) || 'Part ' + (n + 1);
-    var used = []; trick.blocks.forEach(function (x) { if (x.type === 'part') used.push(x.color || 0); });
-    var color = 0; while (used.indexOf(color) >= 0 && color < PART_COLS.length) color++;
-    change(function () { var inner = trick.blocks.splice(t0, t1 - t0 + 1); trick.blocks.splice(t0, 0, { type: 'part', id: newPartId(), name: name, lock: false, reps: 1, color: color % PART_COLS.length, blocks: inner }); range = null; rangeFrom = null; });
+    var pk = picked() || (function () { var t = flat[cur].top, a = cur, b = cur; while (a > 0 && flat[a - 1].top === t) a--; while (b < flat.length - 1 && flat[b + 1].top === t) b++; return { a: a, b: b, t0: t, t1: t, inPart: trick.blocks[t].type === 'part' }; })();
+    if (pk.inPart) { noteOverride = 'A part can’t hold another part: pick frames outside the parts.'; syncUI(); return; }
+    var n = trick.blocks.filter(function (x) { return x.type === 'part'; }).length;
+    ask({ text: 'Name the part (frames ' + (pk.a + 1) + '–' + (pk.b + 1) + '):', value: 'Part ' + (n + 1), yes: 'Make part', max: 30, after: q('[data-v="partrow"]'), onYes: function (name) {
+      name = name.slice(0, 30) || 'Part ' + (n + 1);
+      var used = []; trick.blocks.forEach(function (x) { if (x.type === 'part') used.push(x.color || 0); });
+      var color = 0; while (used.indexOf(color) >= 0 && color < PART_COLS.length) color++;
+      change(function () { var inner = trick.blocks.splice(pk.t0, pk.t1 - pk.t0 + 1); trick.blocks.splice(pk.t0, 0, { type: 'part', id: newPartId(), name: name, lock: false, reps: 1, color: color % PART_COLS.length, blocks: inner }); range = null; rangeFrom = null; });
+    } });
   }
   function removePart(pt) {
     var i = partIndex(pt); if (i < 0) return;
@@ -701,12 +724,30 @@
   }
   loadMine();
 
+  /* ---------- questions in the page (no browser pop-ups): a name to type on its underline, or Yes / Cancel ---------- */
+  var askRow = document.createElement('div'), askCb = null; askRow.className = 'arc-tlrow arc-askrow'; askRow.style.display = 'none';
+  // o: { text, value (a name to type: its starting words), yes (the button), max, after (the row it goes under), onYes(value) }
+  function ask(o) {
+    askCb = o;
+    askRow.innerHTML = '<span class="q"></span>' + (o.value !== undefined ? '<input type="text" data-v="askin" maxlength="' + (o.max || 40) + '">' : '') + btn('askyes', o.yes || 'Yes') + btn('askno', 'Cancel');
+    askRow.querySelector('.q').textContent = o.text;
+    var row = o.after || q('[data-v="strrow"]'); row.parentNode.insertBefore(askRow, row.nextSibling); askRow.style.display = '';
+    var inp = askRow.querySelector('input'); if (inp) { inp.value = o.value || ''; inp.focus(); inp.select(); } else askRow.querySelector('[data-a="askyes"]').focus();
+  }
+  function askDone(yes) {
+    var o = askCb, inp = askRow.querySelector('input'), v = inp ? inp.value.trim() : true; askCb = null; askRow.style.display = 'none';
+    if (yes && o) o.onYes(v);
+  }
+  askRow.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); askDone(true); } else if (ev.key === 'Escape') { ev.preventDefault(); askDone(false); } });
+
   /* ---------- buttons and keys ---------- */
   function deleteString() {
     if (guard()) return;
     var id = selS; if (!id) return;
-    selS = null; selPt = null;
-    change(function () { laterFrames(function (x) { x.f.strings = x.f.strings.filter(function (s) { return s.id !== id; }); }); });
+    ask({ text: 'Delete string ' + id + ' from this frame on?', yes: 'Delete', after: q('[data-v="strrow"]'), onYes: function () {
+      selS = null; selPt = null;
+      change(function () { laterFrames(function (x) { x.f.strings = x.f.strings.filter(function (s) { return s.id !== id; }); }); });
+    } });
   }
   function deleteSelected() {
     if (tool === 'points' && selPoint) { deletePoint(selPoint); return true; }
@@ -724,17 +765,15 @@
     if (a === 'play') { if (playing) stop(); else play(); }
     else if (a === 'back') { stop(); go(cur - 1); } else if (a === 'fwd') { stop(); go(cur + 1); }
     // My tricks
-    else if (a === 'tnew') addEntry('Untitled trick', blank());
-    else if (a === 'tren') { var nm = prompt('Name this trick:', entry(curId).name); if (nm != null && nm.trim()) { entry(curId).name = nm.trim().slice(0, 40); save(); syncUI(); } }
+    else if (a === 'tnew') { if (index.list.length >= MAX) addEntry('', null); else ask({ text: 'Name the new trick:', value: '', yes: 'Start it', after: b.closest('.arc-tlrow'), onYes: function (n) { addEntry(n || 'Untitled trick', blank()); } }); }
+    else if (a === 'tren') ask({ text: 'Rename this trick:', value: entry(curId).name, yes: 'Rename', after: b.closest('.arc-tlrow'), onYes: function (n) { if (n) { entry(curId).name = n.slice(0, 40); save(); syncUI(); } } });
     else if (a === 'tdup') addEntry(entry(curId).name + ' copy', clone(trick));
-    else if (a === 'tdel') {
-      if (confirm('Delete “' + entry(curId).name + '”? This can’t be undone (Export it first to keep a copy).')) {
-        var i = index.list.indexOf(entry(curId)); lsDel(tkey(curId)); index.list.splice(i, 1);
-        if (!index.list.length) { var id = newEntryId(); index.list.push({ id: id, name: 'Untitled trick', updated: Date.now() }); lsSet(tkey(id), JSON.stringify(blank())); }
-        var to = index.list[Math.min(i, index.list.length - 1)].id; curId = to; trick = readTrick(to); lsSet(IDX, JSON.stringify(index));
-        openTrick(to);
-      }
-    }
+    else if (a === 'tdel') ask({ text: 'Delete “' + entry(curId).name + '” for good? (Export it first to keep a copy.)', yes: 'Delete', after: b.closest('.arc-tlrow'), onYes: function () {
+      var i = index.list.indexOf(entry(curId)); lsDel(tkey(curId)); index.list.splice(i, 1);
+      if (!index.list.length) { var id = newEntryId(); index.list.push({ id: id, name: 'Untitled trick', updated: Date.now() }); lsSet(tkey(id), JSON.stringify(blank())); }
+      var to = index.list[Math.min(i, index.list.length - 1)].id; curId = to; trick = readTrick(to); lsSet(IDX, JSON.stringify(index));
+      openTrick(to);
+    } });
     else if (a === 'texp') download((entry(curId).name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'trick') + '.json', JSON.stringify({ format: 'drqbellcurve-trick', name: entry(curId).name, trick: trick }));
     else if (a === 'timp') { impFile.value = ''; impFile.click(); }
     // frames
@@ -754,14 +793,15 @@
     else if (a === 'ptdel') deletePoint(selPoint);
     // paths
     else if (a === 'redraw') { if (guard()) return; tool = 'path'; redrawing = redrawing ? null : { block: e.path, id: e.path.id, start: e.start }; syncUI(); draw(); }
-    else if (a === 'pdel') { if (guard()) return; if (confirm('Delete path ' + e.path.id + ' and its frames?')) change(function () { e.list.splice(e.li, 1); if (e.part && !e.part.blocks.length) trick.blocks.splice(partIndex(e.part), 1); if (!trick.blocks.length) trick = blank(); }); }
+    else if (a === 'pdel') { if (guard()) return; ask({ text: 'Delete path ' + e.path.id + ' and its frames?', yes: 'Delete', after: q('[data-v="pathrow"]'), onYes: function () { change(function () { e.list.splice(e.li, 1); if (e.part && !e.part.blocks.length) trick.blocks.splice(partIndex(e.part), 1); if (!trick.blocks.length) trick = blank(); }); } }); }
     // parts
     else if (a === 'mkpart') makePart();
     else if (a === 'unpick') { range = null; rangeFrom = null; syncUI(); draw(); }
     else if (a === 'plock' && pt) change(function () { pt.lock = !pt.lock; });
-    else if (a === 'pren' && pt) { var pn = prompt('Name this part:', pt.name); if (pn != null && pn.trim()) change(function () { pt.name = pn.trim().slice(0, 30); }); }
+    else if (a === 'pren' && pt) ask({ text: 'Rename the part:', value: pt.name, yes: 'Rename', max: 30, after: q('[data-v="partrow"]'), onYes: function (n) { if (n) change(function () { pt.name = n.slice(0, 30); }); } });
     else if (a === 'pcopy' && pt) copyPart(pt);
-    else if (a === 'prem' && pt) { if (confirm('Remove the part “' + pt.name + '”? Its frames stay.')) removePart(pt); }
+    else if (a === 'prem' && pt) ask({ text: 'Remove the part “' + pt.name + '”? Its frames stay.', yes: 'Remove', after: q('[data-v="partrow"]'), onYes: function () { removePart(pt); } });
+    else if (a === 'askyes') askDone(true); else if (a === 'askno') askDone(false);
     else if (a === 'match' && pt) matchJoin(pt);
     else if (a === 'submit') openSubmit();
     else if (a === 'ssend') sendSubmit();

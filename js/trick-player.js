@@ -16,13 +16,15 @@
        a point riding a string is at `at` (0 to 1) of the way along it (x, y: where it was, if the string's gone);
        key marks the frame it was moved on (a move carries on to later frames until the next key).
      a string's point: { f: 'K' } (stuck to a finger), { p: 'P1' } (stuck to a point of the maker's), { yo: 1 } (the
-       yoyo's middle), { yo: 2 } (the yoyo's second point, just up from its bottom edge), or free: { u, v } along and
+       yoyo's middle), { yo: 2 } (its lower point, two thirds of the way down to its bottom edge), { yo: 3 } (just right of its middle), or free: { u, v } along and
        across the line between the stuck points either side of it (so a slack shape follows its string), { dx, dy,
        side: 'a' | 'b' } from the one stuck point beside it, or { x, y } (nothing stuck either side).
    All in the character picture's pixels (896 x 1200). */
 (function () {
   'use strict';
-  var FPS = 12, SPEED = 1100, N_BLEND = 48, YO2_DY = 70;
+  // the yoyo's three points: its middle (yo: 1), its lower point two thirds of the way down to its bottom edge (yo: 2),
+  // and one just right of its middle (yo: 3) (the user, 2026-12-21)
+  var FPS = 12, SPEED = 1100, N_BLEND = 48, YO2_DY = 65, YO3_DX = 28;
   var FINGERS = { K: { x: 240, y: 641 }, B: { x: 190, y: 700 }, W: { x: 291, y: 712 }, NI: { x: 786, y: 593 }, J: { x: 718, y: 550 }, M: { x: 770, y: 648 } };
   function P(a) { return Array.isArray(a) ? { x: a[0], y: a[1] } : { x: a.x, y: a.y }; }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
@@ -77,7 +79,7 @@
   // e: { f: the frame, yo: where the yoyo is in it }
   function world(e) {
     var f = e.f, pts = f.points || {}, memo = {}, lines = {}, busy = {};
-    function yoPt(n) { return n === 2 ? { x: e.yo.x, y: e.yo.y + YO2_DY } : e.yo; }
+    function yoPt(n) { return n === 2 ? { x: e.yo.x, y: e.yo.y + YO2_DY } : n === 3 ? { x: e.yo.x + YO3_DX, y: e.yo.y } : e.yo; }
     function findS(id) { var ss = f.strings || []; for (var i = 0; i < ss.length; i++) if (ss[i].id === id) return ss[i]; return null; }
     function pt(id) {
       if (memo.hasOwnProperty(id)) return memo[id];
@@ -196,7 +198,7 @@
   function sceneOf(e, show) {
     var w = world(e), points = {};
     pointIds(e.f).forEach(function (id) { var q = w.pt(id); if (q) points[id] = { x: q.x, y: q.y, ride: !!(e.f.points && e.f.points[id] && e.f.points[id].ride) }; });
-    return { yo: e.yo, yo2: w.yoPt(2), points: points, lines: (e.f.strings || []).map(function (s) { return { id: s.id, front: !!s.front, pts: w.lineOfS(s, show && show.id === s.id ? show.i : -1) }; }) };
+    return { yo: e.yo, yo2: w.yoPt(2), yo3: w.yoPt(3), points: points, lines: (e.f.strings || []).map(function (s) { return { id: s.id, front: !!s.front, pts: w.lineOfS(s, show && show.id === s.id ? show.i : -1) }; }) };
   }
   // smooth playback: between two posed frames, the yoyo (both its points), every point and each string (the same
   // string in both: each spread into the same number of points along it, so a different number of points still blends)
@@ -213,7 +215,7 @@
   function blend(A, B, f) {
     var points = {};
     Object.keys(A.points).forEach(function (id) { var a = A.points[id], b = B.points[id]; points[id] = b ? { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ride: a.ride } : a; });
-    return { yo: lerp(A.yo, B.yo, f), yo2: lerp(A.yo2, B.yo2, f), points: points, lines: A.lines.map(function (la) {
+    return { yo: lerp(A.yo, B.yo, f), yo2: lerp(A.yo2, B.yo2, f), yo3: lerp(A.yo3, B.yo3, f), points: points, lines: A.lines.map(function (la) {
       var lb = null; B.lines.forEach(function (x) { if (x.id === la.id) lb = x; });
       if (!lb) return la;   // (gone in the next frame: it goes at the change)
       var ra = resample(la.pts, N_BLEND), rb = resample(lb.pts, N_BLEND);
@@ -249,6 +251,6 @@
     framesOf(t.blocks, function (f) { f.points = f.points || {}; f.strings = f.strings || []; });
     return t;
   }
-  window.TRICK_PLAYER = { FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, YO2_DY: YO2_DY, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
+  window.TRICK_PLAYER = { FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, YO2_DY: YO2_DY, YO3_DX: YO3_DX, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
     along: along, nearestOn: nearestOn, pointIds: pointIds, timing: timing, remap: remap, flatten: flatten, framesOf: framesOf, sceneOf: sceneOf, sceneAt: sceneAt, duration: duration, convert: convert };
 })();
