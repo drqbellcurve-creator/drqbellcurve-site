@@ -1,0 +1,151 @@
+/* The trick engine (the user's Trick Laboratory plan, 2026-12-20): a trick as data, not code and not recorded frames,
+   played the same way in the Trick Laboratory (js/trick-lab.js) and, later, the Trick Library. Everything is in the
+   character picture's pixels (ZIP's character: 896 x 1200).
+     { v: 1, title, char, pivots: [{ id, x, y }],
+       start: { yo: { x, y }, strings: [{ id, route, front }] },
+       sections: [{ from: { x, y },          where its path was drawn from: it's moved to start where the section
+                                               before ended, so the trick never jumps (and later sections follow edits)
+                    path: [pieces], easeIn, easeOut,
+                    events: [{ t, type, s, ... }] }] }      t: seconds into the section
+     pieces, each from where the one before ended: { type: 'line', to: { x, y } } | { type: 'arc', c, rx, ry, a0, a1 }
+       (an ellipse's arc, angles in degrees; moved to start where the last ended) | { type: 'curve', pts: [[x, y] ...] }
+       (a smooth curve through points, as the existing tricks' paths are made); each with its own speed (1 = steady).
+     a string is a route, the anchors it runs through end to end: { f: 'K' } a finger, { p: 'p1' } a pivot, { yo: 1 }
+       the yoyo, { s: 's2', u: 0.5 } a point along another string. Worked out afresh every frame, so a string tied to the
+       yoyo is always on it.
+     events: catch { s, at, i } (the string bends round at, as its i-th point), release { s, at }, add { s, route, front },
+       remove { s }, anchor { s, end: 0 | 1, at }. */
+(function () {
+  'use strict';
+  var SPEED = 1100;   // picture pixels a second at speed 1 (about the existing tricks' pace)
+  var FPS = 30;
+  // the fingers, by name, three a hand (the user, 2026-12-20): his left hand (the throwhand, on the screen's left) K, B,
+  // W; his right NI, J, M. (W is where the throwhand catches the string, as in Rancid Milk)
+  var FINGERS = {
+    zip: { K: { x: 240, y: 641 }, B: { x: 190, y: 700 }, W: { x: 291, y: 712 }, NI: { x: 786, y: 593 }, J: { x: 718, y: 550 }, M: { x: 770, y: 648 } }
+  };
+  var FINGER_NAMES = { K: 'the knot on his thumb', B: 'the back of his throwhand', W: 'where his throwhand catches the string',
+    NI: 'his index fingertip', J: 'his other thumb', M: 'his middle finger' };
+  var TRAPEZE = { x: 573, y: 801 };   // the yoyo at rest, in the trapeze
+  function P(a) { return Array.isArray(a) ? { x: a[0], y: a[1] } : { x: a.x, y: a.y }; }
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function catmull(pts) {
+    var n = pts.length - 1;
+    return function (f) {
+      f = Math.max(0, Math.min(n, f));
+      if (n < 1) return pts[0];
+      var i = Math.min(Math.floor(f), n - 1), u = f - i, p0 = pts[Math.max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(i + 2, n)];
+      function c(a, b, cc, d) { return 0.5 * (2 * b + (-a + cc) * u + (2 * a - 5 * b + 4 * cc - d) * u * u + (-a + 3 * b - 3 * cc + d) * u * u * u); }
+      return { x: c(p0.x, p1.x, p2.x, p3.x), y: c(p0.y, p1.y, p2.y, p3.y) };
+    };
+  }
+  // a piece from S: where it is at u (0 to 1)
+  function pieceFn(pc, S) {
+    if (pc.type === 'line') { var B = P(pc.to); return function (u) { return { x: S.x + (B.x - S.x) * u, y: S.y + (B.y - S.y) * u }; }; }
+    if (pc.type === 'arc') {
+      var c = P(pc.c), a0 = pc.a0 * Math.PI / 180, a1 = pc.a1 * Math.PI / 180;
+      var st = { x: c.x + pc.rx * Math.cos(a0), y: c.y + pc.ry * Math.sin(a0) }, dx = S.x - st.x, dy = S.y - st.y;   // (moved to start at S)
+      return function (u) { var a = a0 + (a1 - a0) * u; return { x: c.x + dx + pc.rx * Math.cos(a), y: c.y + dy + pc.ry * Math.sin(a) }; };
+    }
+    var pts = [S].concat((pc.pts || []).map(P)), cu = catmull(pts), n = pts.length - 1;
+    return function (u) { return n ? cu(u * n) : S; };
+  }
+  // a section's pieces moved by (dx, dy): it starts where the section before ended
+  function moved(pc0, dx, dy) {
+    var pc = JSON.parse(JSON.stringify(pc0));
+    function mv(p) { var q = P(p); return { x: q.x + dx, y: q.y + dy }; }
+    if (pc.to) pc.to = mv(pc.to);
+    if (pc.c) pc.c = mv(pc.c);
+    if (pc.pts) pc.pts = pc.pts.map(function (q) { var r = mv(q); return [r.x, r.y]; });
+    return pc;
+  }
+  // a section's path from S: sampled every pixel or two, each sample with its speed and its time; and its pieces
+  function buildSection(sec, S) {
+    var from = sec.from ? P(sec.from) : S, dx = S.x - from.x, dy = S.y - from.y;
+    var samples = [{ x: S.x, y: S.y, d: 0, v: 1, pi: -1 }], cur = S, pieces = [];
+    (sec.path || []).forEach(function (pc0, pi) {
+      var pc = moved(pc0, dx, dy), fn = pieceFn(pc, cur), N = 400, prev = cur, sp = pc.speed || 1, first = samples.length;
+      for (var i = 1; i <= N; i++) {
+        var q = fn(i / N), L = dist(prev, q);
+        if (L < 0.5 && i < N) continue;
+        var last = samples[samples.length - 1];
+        samples.push({ x: q.x, y: q.y, d: last.d + L, v: sp, pi: pi }); prev = q;
+      }
+      pieces.push({ start: cur, end: fn(1), pc: pc, fn: fn, s0: first - 1, s1: samples.length - 1 });
+      cur = fn(1);
+    });
+    var total = samples[samples.length - 1].d, t = 0, IN = 140, OUT = 220;
+    // its time: steady speed (times each piece's), easing in at the start and out at the landing
+    samples[0].t = 0;
+    for (var j = 1; j < samples.length; j++) {
+      var a = samples[j - 1], b = samples[j], dm = (a.d + b.d) / 2, k = 1;
+      if (sec.easeIn && dm < IN) k *= 0.35 + 0.65 * dm / IN;
+      if (sec.easeOut && total - dm < OUT) k *= 0.3 + 0.7 * (total - dm) / OUT;
+      t += (b.d - a.d) / (SPEED * b.v * k);
+      b.t = t;
+    }
+    return { samples: samples, dur: Math.max(t, 1 / FPS), start: S, end: cur, length: total, pieces: pieces, dx: dx, dy: dy };
+  }
+  function build(trick) {
+    var ch = FINGERS[trick.char || 'zip'] || FINGERS.zip, pivots = {};
+    (trick.pivots || []).forEach(function (p) { pivots[p.id] = { x: p.x, y: p.y }; });
+    var S = P(trick.start.yo), t0 = 0, secs = [], events = [];
+    (trick.sections || []).forEach(function (sec, i) {
+      var b = buildSection(sec, S);
+      b.t0 = t0; b.t1 = t0 + b.dur; b.index = i; secs.push(b);
+      (sec.events || []).forEach(function (e) { var e2 = JSON.parse(JSON.stringify(e)); e2.time = t0 + Math.min(e.t || 0, b.dur); e2.section = i; events.push(e2); });
+      t0 = b.t1; S = b.end;
+    });
+    events.sort(function (a, b) { return a.time - b.time; });
+    var total = Math.max(t0, 1 / FPS);
+    function yoAt(t) {
+      if (!secs.length) return P(trick.start.yo);
+      t = Math.max(0, Math.min(total, t));
+      var s = secs[0]; for (var i = 0; i < secs.length; i++) if (t >= secs[i].t0) s = secs[i];
+      var tl = t - s.t0, A = s.samples, lo = 0, hi = A.length - 1;
+      if (hi < 1) return { x: A[0].x, y: A[0].y };
+      while (hi - lo > 1) { var m = (lo + hi) >> 1; if (A[m].t < tl) lo = m; else hi = m; }
+      var a = A[lo], b = A[hi], u = b.t > a.t ? Math.max(0, Math.min(1, (tl - a.t) / (b.t - a.t))) : 0;
+      return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
+    }
+    // the strings at time t: the starting ones, with every event up to t applied
+    function stringsAt(t) {
+      var S2 = (trick.start.strings || []).map(function (s) { return { id: s.id, route: s.route.slice(), front: !!s.front }; });
+      function find(id) { for (var i = 0; i < S2.length; i++) if (S2[i].id === id) return S2[i]; return null; }
+      function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+      events.forEach(function (e) {
+        if (e.time > t + 1e-9) return;
+        var s = find(e.s);
+        if (e.type === 'add') { if (!s) S2.push({ id: e.s, route: e.route.slice(), front: !!e.front }); }
+        else if (!s) return;
+        else if (e.type === 'remove') S2.splice(S2.indexOf(s), 1);
+        else if (e.type === 'catch') s.route.splice(Math.max(1, Math.min(s.route.length - 1, e.i == null ? s.route.length - 1 : e.i)), 0, e.at);
+        else if (e.type === 'release') { for (var i = 1; i < s.route.length - 1; i++) if (same(s.route[i], e.at)) { s.route.splice(i, 1); break; } }
+        else if (e.type === 'anchor') s.route[e.end ? s.route.length - 1 : 0] = e.at;
+      });
+      return S2;
+    }
+    function at(t) {
+      var yo = yoAt(t), S2 = stringsAt(t);
+      function where(a, depth) {
+        if (a.f) return ch[a.f] || { x: 0, y: 0 };
+        if (a.p) return pivots[a.p] || { x: 0, y: 0 };
+        if (a.yo) return yo;
+        if (a.s && depth < 4) { var o = null; S2.forEach(function (x) { if (x.id === a.s) o = x; }); return o ? along(pts(o, depth + 1), a.u == null ? 0.5 : a.u) : { x: 0, y: 0 }; }
+        return { x: 0, y: 0 };
+      }
+      function pts(s, depth) { return s.route.map(function (a) { return where(a, depth || 0); }); }
+      function along(L, u) {
+        var tot = 0, i; for (i = 1; i < L.length; i++) tot += dist(L[i - 1], L[i]);
+        var want = tot * u; for (i = 1; i < L.length; i++) { var d = dist(L[i - 1], L[i]); if (want <= d || i === L.length - 1) { var w = d ? Math.min(1, want / d) : 0; return { x: L[i - 1].x + (L[i].x - L[i - 1].x) * w, y: L[i - 1].y + (L[i].y - L[i - 1].y) * w }; } want -= d; }
+        return L[0];
+      }
+      return { yo: yo, strs: S2.map(function (s) { var L = pts(s); L.front = s.front; L.id = s.id; return L; }) };
+    }
+    var markers = [];
+    secs.forEach(function (s, i) { if (i) markers.push({ time: s.t0, type: 'section', label: 'Section ' + (i + 1) }); });
+    events.forEach(function (e) { markers.push({ time: e.time, type: e.type, label: e.type + ' ' + e.s + (e.at && e.at.f ? ' ' + e.at.f : '') }); });
+    return { total: total, fps: FPS, frames: Math.max(1, Math.round(total * FPS)), sections: secs, at: at, markers: markers, fingers: ch, pivots: pivots };
+  }
+  window.TRICK_ENGINE = { build: build, pieceFn: pieceFn, FINGERS: FINGERS, FINGER_NAMES: FINGER_NAMES, TRAPEZE: TRAPEZE, FPS: FPS, SPEED: SPEED };
+})();
