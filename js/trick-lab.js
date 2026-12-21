@@ -144,7 +144,7 @@
     del: 'Deletes this posed frame (a path’s frames go with Delete path).',
     'onion': 'Shows the frame before (green) and after (orange) faintly,\nand where each point goes at its next move.\nO',
     't-pose': 'Drag the yoyo or a string’s point; grab a string anywhere to bend it.\nDrop a point on a finger, a point or a yoyo point to stick it. Right-click or Delete removes a point; Shift-drag on the yoyo pulls a string off it.\nP',
-    't-path': 'Hold the mouse down and draw where the yoyo goes from here.\nThe path makes its own frames at the path speed, easing in and out.\nD',
+    't-path': 'Hold the mouse down and draw where the yoyo goes from here; the path makes its own frames at the path speed.\nA path after this frame (or the rest of the one it’s on) is replaced, its poses carried over; Undo brings it back.\nD',
     't-string': 'Click where a new string starts (a finger, a point, a yoyo point or anywhere), then where it ends.\nIt’s on this frame and every frame after.\nS',
     't-points': 'Drag a finger or your own point: it moves here and on later frames until its next move.\nClick empty space for a new point; drop yours on a string to ride it. Delete removes it from this frame on.\nM',
     'm-taut': 'The picked string runs straight between the points it’s stuck to; a point let go in the air pulls straight.\nThis frame and the ones after.\nT',
@@ -193,7 +193,7 @@
   function q(x) { return tools.querySelector(x); }
   var HINT = {
     pose: 'Drag the yoyo, or the strings: grab a string and drop it on a finger, a point or the yoyo to stick it there. Click a string’s point to pick it (Delete takes it away; so does right-click). Shift-drag on the yoyo to pull a string off it.',
-    path: 'Draw where the yoyo goes from here (hold the mouse down). The path makes its own frames, after this one, at the path speed.',
+    path: 'Draw where the yoyo goes from here (hold the mouse down). The path makes its own frames at the path speed. If a path comes after this frame (or this frame is partway along one), the new one replaces it, its poses carried over; Undo brings the old one back.',
     string: 'Click where the new string starts (a finger, a point, the yoyo or anywhere), then where it ends. It’s on this frame and every frame after.',
     points: 'Drag a point to move it on this frame and the ones after, until it’s moved again (the ghost shows where it goes next). Click empty space for a point of your own; drop one on a string and it rides along it. Delete takes your point away from this frame on.'
   };
@@ -532,7 +532,6 @@
     }
     if (tool === 'path') {
       if (redrawing) { pathRaw = [rnd(redrawing.start), p]; draw(); return; }
-      if (e.path && e.k < e.path.frames.length - 1) { noteOverride = 'This frame is in the middle of path ' + e.path.id + '. Go to its last frame (or a posed frame) to draw on from there.'; syncUI(); return; }
       pathRaw = [rnd(e.yo), p]; draw(); return;
     }
     if (tool === 'points') {
@@ -609,12 +608,48 @@
     if (redrawing) { var b0 = redrawing.block; redrawing = null; change(function () { b0.pts = rel; TP.remap(b0, TP.timing(b0.pts, b0.speed).length); }); return; }
     var e = E(), base = clone(e.f); delete base.yo; delete base.nudge; delete base.u;
     Object.keys(base.points || {}).forEach(function (id) { delete base.points[id].key; });
+    var n = TP.timing(rel, pathSpeed).length;
+    // drawn from the middle of a path: that path ends here, and the new one replaces the rest of it (the user,
+    // 2026-12-21); the poses on the rest go onto the new path's frames, spread by how far along they were
+    if (e.path && e.k < e.path.frames.length - 1) {
+      var A = e.path, k = e.k, AL = A.pts.map(function (p) { return { x: p[0], y: p[1] }; }), here = TP.nearestOn(AL, TP.timing(A.pts, A.speed)[k]);
+      var keep = A.frames.slice(0, k + 1), rest = A.frames.slice(k + 1);
+      var nb = { type: 'path', id: newPid(), pts: rel, speed: pathSpeed, frames: rest.map(function (f, j) { var c = clone(f); c.u = (j + 1) / rest.length; delete c.nudge; return c; }) };
+      TP.remap(nb, n, base);
+      change(function () {
+        A.pts = cutAt(A.pts, here ? here.at : 1);
+        A.frames = keep.map(function (f, j) { f.u = (j + 1) / keep.length; return f; }); TP.remap(A, TP.timing(A.pts, A.speed).length);
+        e.list.splice(e.li + 1, 0, nb);
+      });
+      return landOn(nb, 'Path ' + A.id + ' now ends here, and path ' + nb.id + ' replaces the rest of it (Undo brings it back)');
+    }
+    // a path right after this frame: the new one replaces it (its poses spread over the new frames, as for a speed change)
+    var next = e.list[e.li + 1];
+    if (next && next.type === 'path') {
+      change(function () { next.pts = rel; next.speed = pathSpeed; TP.remap(next, n); });
+      return landOn(next, 'Path ' + next.id + ' replaced, its poses carried onto the new frames (Undo brings the old one back)');
+    }
     var blk = { type: 'path', id: newPid(), pts: rel, speed: pathSpeed, frames: [] };
-    TP.remap(blk, TP.timing(rel, pathSpeed).length, base);
+    TP.remap(blk, n, base);
     change(function () { e.list.splice(e.li + 1, 0, blk); });
-    var lastI = cur; flat.forEach(function (x, i) { if (x.path === blk) lastI = i; }); cur = lastI;
-    noteOverride = 'Path ' + blk.id + ': ' + blk.frames.length + ' frames. Pose the strings in each (← → to step), change its speed below, or draw on from here.';
+    landOn(blk, 'Path ' + blk.id);
+  }
+  // after drawing: on the path's last frame, saying what happened
+  function landOn(b, what) {
+    var lastI = cur; flat.forEach(function (x, i) { if (x.path === b) lastI = i; }); cur = lastI;
+    noteOverride = what + ': ' + b.frames.length + ' frames. Pose the strings in each (← → to step), change its speed below, or draw on from here.';
     draw(); syncUI();
+  }
+  // a path's points up to `frac` of the way along it (the cut ending at that very place)
+  function cutAt(pts, frac) {
+    var c = [0], i; for (i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    var want = c[c.length - 1] * Math.max(0, Math.min(1, frac)), out = [pts[0]];
+    for (i = 1; i < pts.length; i++) {
+      if (c[i] < want) { out.push(pts[i]); continue; }
+      var d = c[i] - c[i - 1], u = d ? (want - c[i - 1]) / d : 0;
+      out.push([Math.round(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u), Math.round(pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u)]); break;
+    }
+    return out.length < 2 ? [pts[0], pts[0]] : out;
   }
   // a path's speed changed: its frames made again; stay at the same point along it
   function setPathSpeed(b, v) {
