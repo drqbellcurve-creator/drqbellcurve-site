@@ -1,13 +1,18 @@
 /* The Trick Laboratory (zip.html, its TRICK LABORATORY tab): players animate their own tricks and submit them to the
    Trick Library. STOP MOTION (the user, 2026-12-20), with the user's changes of 2026-12-21:
+   - My tricks: up to 10 named tricks in this browser (open, new, rename, duplicate, delete), each autosaved; export a
+     trick as a file (the backup: browser storage goes if the browser's data is cleared) and import one.
    - Every trick is 12 posed frames a second, smoothed on playback (js/trick-player.js blends between the frames).
-   - The yoyo: drag it in any frame, or draw its path freehand: the path is kept (its own speed, 1 = the existing tricks'
-     pace, easing in and out) and makes its own frames; change its speed or redraw it later and only its frames are
-     made again, the poses on them spread over the new length.
-   - The strings: all stop motion, each a line of points; a point dropped on a finger or the yoyo sticks to it. TAUT:
-     straight between the points it's stuck to; SLACK: a smooth curve through points anywhere, kept relative to the
-     stuck points either side, so a droop follows its string. A string added on a frame is on every frame after it.
-   - Onion skin, a filmstrip, undo and redo, the draft kept in this browser (older drafts carried over).
+   - The yoyo: drag it in any frame, or draw its path: the path is kept (its own speed, easing in and out) and makes
+     its own frames; change its speed or redraw it and only its frames are made again.
+   - The strings: stop motion, each a line of points; a point dropped on a finger, a point of the maker's or the yoyo
+     (its middle or its second point, near its bottom edge) sticks to it. TAUT or SLACK. Added on a frame: on every
+     frame after it.
+   - Move points: the fingers and the maker's own points P1, P2…; a move carries on to later frames until the point's
+     next move (shown ghosted on the frames before). A point of the maker's dropped on a string rides along it.
+   - Parts: a run of frames named ("Mount"), shown on the filmstrip; locked parts can't be changed and changes from
+     outside stop at their edges; copies, linked repeats, and joins checked (with Match).
+   - Onion skin, a filmstrip, undo and redo.
    The trick's format is in js/trick-player.js. */
 (function () {
   'use strict';
@@ -20,43 +25,82 @@
     map: function (p) { return { x: CX + (p.x - PIC.w / 2) * U, y: FY - (PIC.h - p.y) * U }; },
     inv: function (q) { return { x: (q.x - CX) / U + PIC.w / 2, y: PIC.h - (FY - q.y) / U }; }
   };
-  var FINGERS = TP.FINGERS, GREEN = 'rgb(140, 255, 140)', ORANGE = 'rgb(255, 160, 40)';
-
-  /* ---------- the trick (kept in this browser as it changes) ---------- */
-  var DRAFT_KEY = 'trickLabStop';
-  function blank() {   // a breakaway: the yoyo up to the left on one string from his knot
-    return { v: 3, char: 'zip', blocks: [{ type: 'pose', frame: { yo: { x: -215, y: 185 }, fingers: {}, strings: [{ id: 's1', mode: 'taut', front: false, pts: [{ f: 'K' }, { yo: 1 }] }] } }] };
-  }
-  var trick = (function () {
-    try {
-      var raw = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-      if (raw && raw.v === 2) { try { localStorage.setItem(DRAFT_KEY + 'V2', JSON.stringify(raw)); } catch (e) {} }   // (the old draft, kept)
-      var d = TP.convert(raw); if (d && d.blocks && d.blocks.length) return d;
-    } catch (e) {}
-    return blank();
-  })();
-  var flat = TP.flatten(trick), cur = 0, playing = false, tool = 'pose', onion = true, undo = [], redo = [];
-  var selS = null, selPt = null, drag = null, newStr = null, pathRaw = null, redrawing = null, pathSpeed = 1, snapTo = null;
-  function E() { return flat[cur]; }
+  var FINGERS = TP.FINGERS, GREEN = 'rgb(140, 255, 140)', ORANGE = 'rgb(255, 160, 40)', RED = 'rgb(255, 90, 70)';
+  var PART_COLS = ['rgb(255, 120, 220)', 'rgb(120, 220, 255)', 'rgb(140, 255, 140)', 'rgb(255, 160, 40)', 'rgb(200, 160, 255)'];
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
-  function noStart(k2, v) { return k2 === '_start' ? undefined : v; }
-  function save() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(trick, noStart)); } catch (e) {} }
-  function snap() { return JSON.stringify([trick, cur], noStart); }
+  function rnd(p) { return { x: Math.round(p.x), y: Math.round(p.y) }; }
+
+  /* ---------- My tricks (this browser) ---------- */
+  var IDX = 'trickLabIndex', MAX = 10;
+  function tkey(id) { return 'trickLab:' + id; }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function blank() {   // a breakaway: the yoyo up to the left on one string from his knot
+    return { v: 4, char: 'zip', blocks: [{ type: 'pose', frame: { yo: { x: -215, y: 185 }, points: {}, strings: [{ id: 's1', mode: 'taut', front: false, pts: [{ f: 'K' }, { yo: 1 }] }] } }] };
+  }
+  function readTrick(id) {
+    var raw = lsGet(tkey(id)), t = null; try { t = JSON.parse(raw || 'null'); } catch (e) {}
+    if (t && t.v && t.v !== 4) lsSet(tkey(id) + ':backup-v' + t.v, raw);   // (an older trick: kept as it was)
+    return TP.convert(t) || blank();
+  }
+  var index = (function () {
+    var ix = null; try { ix = JSON.parse(lsGet(IDX) || 'null'); } catch (e) {}
+    if (ix && ix.list && ix.list.length) return ix;
+    // the single draft from before becomes the first entry (and stays as it was, as a backup)
+    var old = lsGet('trickLabStop'), t = null; try { t = JSON.parse(old || 'null'); } catch (e) {}
+    if (old) lsSet('trickLabStopBackup', old);
+    ix = { v: 1, cur: 't1', list: [{ id: 't1', name: 'Untitled trick', updated: Date.now() }] };
+    lsSet(tkey('t1'), JSON.stringify(TP.convert(t) || blank())); lsSet(IDX, JSON.stringify(ix));
+    return ix;
+  })();
+  function entry(id) { for (var i = 0; i < index.list.length; i++) if (index.list[i].id === id) return index.list[i]; return null; }
+  var curId = entry(index.cur) ? index.cur : index.list[0].id;
+  var trick = readTrick(curId), storageNote = '';
+  function save() {
+    var ok = lsSet(tkey(curId), JSON.stringify(trick)), en = entry(curId);
+    if (en) en.updated = Date.now(); index.cur = curId; lsSet(IDX, JSON.stringify(index));
+    storageNote = ok ? '' : 'This browser’s storage is full, so the latest changes aren’t saved. Export the trick, or delete one.';
+  }
+  function uniqueName(base) { var n = base, i = 2; while (index.list.some(function (x) { return x.name === n; })) n = base + ' ' + (i++); return n; }
+  function newEntryId() { return 't' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
+
+  /* ---------- the open trick ---------- */
+  var flat = TP.flatten(trick), cur = 0, playing = false, tool = 'pose', onion = true, undo = [], redo = [];
+  var selS = null, selPt = null, selPoint = null, drag = null, newStr = null, pathRaw = null, redrawing = null, pathSpeed = 1, snapTo = null, snapRide = null;
+  var range = null, rangeFrom = null, noteOverride = '';
+  function E() { return flat[cur]; }
+  function locked(e) { return !!(e && e.part && e.part.lock); }
+  function lockNote(e) { noteOverride = 'This frame is in the locked part “' + e.part.name + '”. Unlock it to change it.'; syncUI(); }
+  function guard() { if (locked(E())) { lockNote(E()); return true; } return false; }
+  function snap() { return JSON.stringify([trick, cur]); }
   function reflat() { flat = TP.flatten(trick); cur = Math.max(0, Math.min(flat.length - 1, cur)); }
   function change(fn) { undo.push(snap()); if (undo.length > 100) undo.shift(); redo = []; fn(); reflat(); save(); draw(); syncUI(); }
   function restore(s) { var u = JSON.parse(s); trick = u[0]; cur = u[1]; drag = null; selPt = null; reflat(); save(); draw(); syncUI(); }
   function undoIt() { if (!undo.length) return; redo.push(snap()); restore(undo.pop()); }
   function redoIt() { if (!redo.length) return; undo.push(snap()); restore(redo.pop()); }
-  // before a drag (no change() round it): so it can be undone
-  function beginEdit() { undo.push(snap()); if (undo.length > 100) undo.shift(); redo = []; }
+  function beginEdit() { undo.push(snap()); if (undo.length > 100) undo.shift(); redo = []; }   // (before a drag)
+  // this frame and every frame after it, each once (a linked repeat's frames come round again), skipping locked parts
+  function laterFrames(fn) { var seen = []; for (var i = cur; i < flat.length; i++) { var e = flat[i]; if (locked(e) || seen.indexOf(e.f) >= 0) continue; seen.push(e.f); if (fn(e, i) === false) return; } }
+  function openTrick(id) {
+    stop(); save();
+    curId = id; index.cur = id; trick = readTrick(id); undo = []; redo = []; cur = 0;
+    selS = selPt = selPoint = null; range = rangeFrom = null; tool = 'pose'; redrawing = null; newStr = null; noteOverride = '';
+    reflat(); save(); draw(); syncUI();
+  }
+  function addEntry(name, t) {
+    if (index.list.length >= MAX) { noteOverride = 'My tricks is full (' + MAX + '). Delete or export one first.'; syncUI(); return false; }
+    var id = newEntryId(); index.list.push({ id: id, name: uniqueName(name), updated: Date.now() });
+    if (!lsSet(tkey(id), JSON.stringify(t))) { index.list.pop(); noteOverride = 'This browser’s storage is full. Delete or export a trick first.'; syncUI(); return false; }
+    openTrick(id); return true;
+  }
 
   /* ---------- strings ---------- */
   function findS(f, id) { for (var i = 0; i < f.strings.length; i++) if (f.strings[i].id === id) return f.strings[i]; return null; }
   // a string's free points as places, to change it; then kept relative again
-  function decode(e, s) { var pos = TP.resolve(e, s); s.pts = s.pts.map(function (p, i) { return TP.stuck(p) ? p : { x: Math.round(pos[i].x), y: Math.round(pos[i].y) }; }); }
-  function encodeAll(e, s) { s.pts = s.pts.map(function (p, i) { return TP.stuck(p) ? p : TP.encode(e, s, i, { x: p.x, y: p.y }); }); }
-  // a string's setting from this frame on
-  function fromHere(fn) { change(function () { for (var i = cur; i < flat.length; i++) { var s = findS(flat[i].f, selS); if (s) fn(s, flat[i]); } }); }
+  function decode(e, s) { var pos = TP.resolve(e, s); s.pts = s.pts.map(function (p, i) { return TP.stuck(p) ? p : rnd(pos[i]); }); }
+  function encodeAll(e, s) { var w = TP.world(e); s.pts = s.pts.map(function (p, i) { return TP.stuck(p) ? p : w.encode(s, i, { x: p.x, y: p.y }); }); }
+  function fromHere(fn) { if (guard()) return; change(function () { laterFrames(function (e) { var s = findS(e.f, selS); if (s) fn(s, e); }); }); }
 
   /* ---------- looks ---------- */
   var gameBox = cv.closest('.entry'), lbBox = tools.closest('.entry');
@@ -65,11 +109,13 @@
     'html.arc-lab-on .arc-labjoin-top{margin-bottom:0}' +
     'html.arc-lab-on .arc-labjoin-bot{border-top:0;margin-top:0}' +
     '.arc-labtools{padding:10px 14px 12px;color:#fff;font:14px "Times New Roman",Times,serif}' +
-    '.arc-labtools canvas.arc-film{display:block;width:100%!important;height:40px!important;max-height:40px;cursor:pointer}' +
+    '.arc-labtools canvas.arc-film{display:block;width:100%!important;height:58px!important;max-height:58px;cursor:pointer;margin-top:8px}' +
     '.arc-tlrow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}' +
+    '.arc-tlrow:first-child{margin-top:0}' +
     '.arc-tlrow .lbl{font:bold 12px Georgia,serif;color:var(--yellow);margin-right:2px}' +
     '.arc-tlrow .sep{width:10px}' +
     '.arc-tlrow .soft{color:rgba(255,255,255,.8)}' +
+    '.arc-tlrow .warn{color:rgb(255,140,120);font-weight:bold}' +
     '.arc-tb{font:bold 12px Georgia,serif;color:var(--blue);background:var(--yellow);border:2px outset var(--yellow);padding:2px 8px;cursor:pointer;border-radius:0;min-width:30px}' +
     '.arc-tb:hover,.arc-tb:focus-visible{background:#fff;border-color:#fff;outline:none}.arc-tb:active{border-style:inset}' +
     '.arc-tb.on{background:#fff;border-color:#fff;border-style:inset}' +
@@ -77,6 +123,8 @@
     '.arc-fr{font:bold 13px Georgia,serif;color:var(--yellow);margin-left:6px}' +
     '.arc-tlrow label{font:13px "Times New Roman",Times,serif;color:#fff;display:inline-flex;align-items:center;gap:4px;cursor:pointer}' +
     '.arc-tlrow input[type=range]{width:110px;accent-color:var(--yellow)}' +
+    '.arc-tlrow input[type=number]{width:48px;font:13px Georgia,serif}' +
+    '.arc-tlrow select{font:bold 13px Georgia,serif;color:var(--blue);background:#fff;border:2px solid var(--yellow);max-width:230px}' +
     '.arc-labnote{margin:8px 0 0;font-style:italic;color:rgba(255,255,255,.85);min-height:1.2em}';
   document.head.appendChild(css);
   gameBox.classList.add('arc-labjoin-top'); lbBox.classList.add('arc-labjoin-bot');
@@ -85,41 +133,93 @@
   document.documentElement.classList.toggle('arc-lab-on', window.ARCADE.tab === 'lab');
 
   function btn(a, label, title) { return '<button type="button" class="arc-tb" data-a="' + a + '"' + (title ? ' title="' + title + '"' : '') + '>' + label + '</button>'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function speedLabel(v) { return '×' + (+v).toFixed(2); }
-  tools.innerHTML = '<canvas class="arc-film" aria-label="Frames"></canvas>' +
+  tools.innerHTML =
+    '<div class="arc-tlrow"><span class="lbl">My tricks</span><select data-v="mytricks" aria-label="My tricks"></select>' +
+      btn('tnew', 'New', 'A new trick, from a breakaway (this one stays in the list)') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') +
+      btn('texp', 'Export', 'Download this trick as a file. Browser storage is wiped if you clear your browser data, so this is your backup.') +
+      btn('timp', 'Import', 'Load a trick file into a new entry in My tricks') + '<input type="file" accept=".json,application/json" data-v="impfile" hidden></div>' +
+    '<canvas class="arc-film" aria-label="Frames"></canvas>' +
     '<div class="arc-tlrow">' + btn('play', 'Play', 'Play / Stop (Space)') + btn('back', '◀', 'The frame before (←)') + btn('fwd', '▶', 'The next frame (→)') + '<span class="arc-fr"></span><span class="sep"></span>' +
       btn('add', '+ Frame', 'A copy of this frame, next: then move things a little') + btn('del', 'Delete frame', 'Delete this posed frame') +
       '<span class="sep"></span><label><input type="checkbox" data-v="onion" checked> Onion skin</label>' +
       '<span class="soft">12 frames per second, smoothed to 60 on playback.</span></div>' +
     '<div class="arc-tlrow"><span class="lbl">Tools</span>' + btn('t-pose', 'Pose', 'Drag the yoyo and the strings') + btn('t-path', 'Draw yoyo path', 'Draw where the yoyo goes: frames are made along it') +
       '<label data-v="speedL">Path speed <input type="range" min="0.25" max="3" step="0.05" data-v="pspeed"> <span data-v="pspeedv"></span></label>' +
-      btn('t-string', '+ String', 'Click where it starts, then where it ends') + btn('t-fingers', 'Move fingers', 'Drag a finger point in this frame') + '</div>' +
+      btn('t-string', '+ String', 'Click where it starts, then where it ends') + btn('t-points', 'Move points', 'Move the fingers, or add points of your own (they can ride a string)') + '</div>' +
+    '<div class="arc-tlrow" data-v="partrow"></div>' +
     '<div class="arc-tlrow" data-v="pathrow"></div>' +
     '<div class="arc-tlrow" data-v="strrow"></div>' +
-    '<div class="arc-tlrow">' + btn('undo', 'Undo', 'Undo (Ctrl+Z)') + btn('redo', 'Redo', 'Redo (Ctrl+Shift+Z or Ctrl+Y)') + btn('new', 'New trick', 'Start again from a breakaway') + '</div>' +
+    '<div class="arc-tlrow" data-v="ptrow"></div>' +
+    '<div class="arc-tlrow">' + btn('undo', 'Undo', 'Undo (Ctrl+Z)') + btn('redo', 'Redo', 'Redo (Ctrl+Shift+Z or Ctrl+Y)') + '</div>' +
     '<p class="arc-labnote"></p>';
-  var film = tools.querySelector('.arc-film'), fr = tools.querySelector('.arc-fr'), playBtn = tools.querySelector('[data-a="play"]'), note = tools.querySelector('.arc-labnote');
+  var film = tools.querySelector('.arc-film'), fr = tools.querySelector('.arc-fr'), playBtn = tools.querySelector('[data-a="play"]'), note = tools.querySelector('.arc-labnote'), impFile = tools.querySelector('[data-v="impfile"]');
   function q(x) { return tools.querySelector(x); }
   var HINT = {
-    pose: 'Drag the yoyo, or the strings: grab a string and drop it on a finger to hook it there. Click a point to pick it (Delete takes it away; so does right-click). Shift-drag on the yoyo to pull a string off it.',
+    pose: 'Drag the yoyo, or the strings: grab a string and drop it on a finger, a point or the yoyo to stick it there. Click a string’s point to pick it (Delete takes it away; so does right-click). Shift-drag on the yoyo to pull a string off it.',
     path: 'Draw where the yoyo goes from here (hold the mouse down). The path makes its own frames, after this one, at the path speed.',
-    string: 'Click where the new string starts (a finger, the yoyo or anywhere), then where it ends. It’s on this frame and every frame after.',
-    fingers: 'Drag a finger point to move it in this frame. Strings on it go with it.'
+    string: 'Click where the new string starts (a finger, a point, the yoyo or anywhere), then where it ends. It’s on this frame and every frame after.',
+    points: 'Drag a point to move it on this frame and the ones after, until it’s moved again (the ghost shows where it goes next). Click empty space for a point of your own; drop one on a string and it rides along it. Delete takes your point away from this frame on.'
   };
-  var noteOverride = '';
+
+  /* ---------- parts: where they are, and whether their joins match ---------- */
+  function partSpans() {   // each part's (and repeat's) frames on the filmstrip
+    var out = [];
+    flat.forEach(function (e, i) { var l = out[out.length - 1]; if (!e.part) return; if (l && l.part === e.part && l.rep === e.rep && l.b === i - 1) l.b = i; else out.push({ part: e.part, rep: e.rep, a: i, b: i }); });
+    return out;
+  }
+  function stuckSig(f) { return (f.strings || []).map(function (s) { return s.id + ':' + JSON.stringify(s.pts.filter(TP.stuck)); }).sort().join('|'); }
+  function sameState(a, b, yoA, yoB) {
+    if (yoA && yoB && Math.hypot(yoA.x - yoB.x, yoA.y - yoB.y) > 3) return false;
+    if (stuckSig(a.f) !== stuckSig(b.f)) return false;
+    var wa = TP.world(a), wb = TP.world(b), ids = TP.pointIds(a.f).concat(TP.pointIds(b.f)), ok = true;
+    ids.forEach(function (id) { var pa = wa.pt(id), pb = wb.pt(id); if (!!pa !== !!pb || (pa && Math.hypot(pa.x - pb.x, pa.y - pb.y) > 3)) ok = false; });
+    return ok;
+  }
+  function joins() {
+    var out = [];
+    partSpans().forEach(function (sp) {
+      var first = flat[sp.a];
+      if (sp.rep === 0 && sp.a > 0) { var prev = flat[sp.a - 1]; out.push({ kind: 'join', part: sp.part, at: sp.a, ok: sameState(prev, first, prev.yo, first.path ? first.start : first.yo) }); }
+      if (sp.rep === 1) {   // (a linked repeat: its end should meet its own start)
+        var s0 = null; partSpans().forEach(function (x) { if (x.part === sp.part && x.rep === 0) s0 = x; });
+        if (s0) { var f0 = flat[s0.a], last = flat[s0.b]; out.push({ kind: 'rep', part: sp.part, at: sp.a, ok: sameState(last, f0, last.yo, f0.path ? f0.start : f0.yo) }); }
+      }
+    });
+    return out;
+  }
+
   function syncUI() {
+    // My tricks
+    var sel = q('[data-v="mytricks"]');
+    sel.innerHTML = index.list.map(function (x) { return '<option value="' + x.id + '"' + (x.id === curId ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
     [].forEach.call(tools.querySelectorAll('[data-a^="t-"]'), function (b) { b.classList.toggle('on', b.getAttribute('data-a') === 't-' + tool); });
-    var e = E(), inPath = !!e.path;
-    q('[data-a="del"]').disabled = inPath || flat.length < 2;
+    var e = E(), inPath = !!e.path, lk = locked(e);
+    q('[data-a="del"]').disabled = inPath || flat.length < 2 || lk;
+    q('[data-a="add"]').disabled = lk;
     q('[data-a="undo"]').disabled = !undo.length; q('[data-a="redo"]').disabled = !redo.length;
     q('[data-v="pspeed"]').value = pathSpeed; q('[data-v="pspeedv"]').textContent = speedLabel(pathSpeed);
     q('[data-v="speedL"]').style.display = tool === 'path' && !redrawing ? '' : 'none';
+    // parts
+    var prow = q('[data-v="partrow"]'), js = joins();
+    if (range) prow.innerHTML = '<span class="lbl">Parts</span><span class="soft">Frames ' + (Math.min(range.a, range.b) + 1) + '–' + (Math.max(range.a, range.b) + 1) + ' picked (paths are taken whole).</span>' + btn('mkpart', 'Make part') + btn('unpick', 'Cancel');
+    else if (e.part) {
+      var pt = e.part, bad = js.filter(function (j) { return j.part === pt && !j.ok; });
+      prow.innerHTML = '<span class="lbl" style="color:' + PART_COLS[(pt.color || 0) % PART_COLS.length] + '">Part “' + esc(pt.name) + '”</span>' + (pt.reps > 1 ? '<span class="soft">repeat ' + (e.rep + 1) + ' of ' + pt.reps + '</span>' : '') +
+        btn('plock', pt.lock ? 'Unlock' : 'Lock', pt.lock ? 'Let it be changed again' : 'Nothing can change it, and changes from outside stop at its edges') + btn('pren', 'Rename') +
+        btn('pcopy', 'Copy', 'An independent copy, right after it') +
+        '<label title="Linked repeats: the part plays this many times; change any one and they all change">Linked repeats <input type="number" min="1" max="20" data-v="reps" value="' + (pt.reps || 1) + '"></label>' +
+        btn('prem', 'Remove part', 'Takes the part away; its frames stay') +
+        bad.map(function (j) { return j.kind === 'join' ? '<span class="warn">Its first frame doesn’t match the frame before.</span>' + btn('match', 'Match', 'Make its first frame match the frame before (yoyo, strings and points)') : '<span class="warn">The end of a repeat doesn’t line up with its start.</span>'; }).join('');
+    } else prow.innerHTML = '<span class="lbl">Parts</span>' + btn('mkpart', 'Make part', 'Makes the frames picked (or this frame’s block) a part, like “Mount”') + '<span class="soft">Shift-click the filmstrip to pick a run of frames.</span>' +
+      (js.some(function (j) { return !j.ok; }) ? '<span class="warn">A part’s join doesn’t match (! on the filmstrip).</span>' : '');
     // the path this frame is on
-    var prow = q('[data-v="pathrow"]');
-    prow.innerHTML = inPath ? '<span class="lbl">Path ' + e.path.id + '</span><span class="soft">frame ' + (e.k + 1) + ' of ' + e.path.frames.length + '</span>' +
-      '<label>Speed <input type="range" min="0.25" max="3" step="0.05" data-v="thisspeed" value="' + (e.path.speed || 1) + '"> <span data-v="thisspeedv">' + speedLabel(e.path.speed || 1) + '</span></label>' +
+    var parow = q('[data-v="pathrow"]');
+    parow.innerHTML = inPath ? '<span class="lbl">Path ' + e.path.id + '</span><span class="soft">frame ' + (e.k + 1) + ' of ' + e.path.frames.length + '</span>' +
+      '<label>Speed <input type="range" min="0.25" max="3" step="0.05" data-v="thisspeed" value="' + (e.path.speed || 1) + '"' + (lk ? ' disabled' : '') + '> <span data-v="thisspeedv">' + speedLabel(e.path.speed || 1) + '</span></label>' +
       btn('redraw', redrawing ? 'Draw it now…' : 'Redraw path', 'Draw this path again: only its frames are made again') + btn('pdel', 'Delete path') : '';
-    prow.style.display = inPath ? '' : 'none';
+    parow.style.display = inPath ? '' : 'none';
     // the picked string
     var s = selS && findS(e.f, selS), row = q('[data-v="strrow"]');
     row.innerHTML = s ? '<span class="lbl">String ' + s.id + '</span>' +
@@ -128,7 +228,14 @@
       '<span class="soft">(this frame and the ones after it)</span>'
       : '<span class="lbl">Strings</span><span class="soft">Click a string to pick it: taut or slack, in front of the yoyo or behind.</span>';
     if (s) { row.querySelector('[data-a="m-taut"]').classList.toggle('on', s.mode === 'taut'); row.querySelector('[data-a="m-slack"]').classList.toggle('on', s.mode === 'slack'); }
-    note.textContent = noteOverride || (redrawing ? 'Draw path ' + redrawing + ' again, from where it starts (hold the mouse down). Esc to leave it as it is.' : HINT[tool] || '');
+    // the picked point
+    var prw = q('[data-v="ptrow"]'), pv = selPoint && (e.f.points || {})[selPoint];
+    if (tool === 'points' && selPoint && (pv || FINGERS[selPoint])) {
+      prw.innerHTML = '<span class="lbl">Point ' + selPoint + '</span>' + (pv && pv.ride ? '<span class="soft">riding string ' + pv.ride.s + ', ' + Math.round(pv.ride.at * 100) + '% of the way along</span>' : '') +
+        (FINGERS[selPoint] ? '<span class="soft">a finger: drag it to move it</span>' : btn('ptdel', 'Delete point', 'Delete this point from this frame on (Delete)'));
+      prw.style.display = '';
+    } else prw.style.display = 'none';
+    note.textContent = storageNote || noteOverride || (redrawing ? 'Draw path ' + redrawing.id + ' again, from where it starts (hold the mouse down). Esc to leave it as it is.' : HINT[tool] || '');
   }
 
   /* ---------- drawing (the game's low-res look) ---------- */
@@ -143,6 +250,7 @@
     g.beginPath(); pts.forEach(function (p, j) { var m = VIEW.map(p); if (j) g.lineTo(m.x * k, m.y * k); else g.moveTo(m.x * k, m.y * k); }); g.stroke(); g.setLineDash([]);
   }
   function dot(p, r, fill, ring) { var m = VIEW.map(p); g.beginPath(); g.arc(m.x * k, m.y * k, r * k, 0, Math.PI * 2); if (fill) { g.fillStyle = fill; g.fill(); } if (ring) { g.strokeStyle = ring; g.lineWidth = 2 * k; g.stroke(); } }
+  function label(p, text, color) { var m = VIEW.map(p); g.fillStyle = color; g.fillText(text, (m.x + 8) * k, (m.y - 10) * k); }
   function drawYoyo(p, alpha) {
     var im = yoyoPic(); if (!ready(im)) return;
     var y = VIEW.map(p), w = SH.SPRITE.w * U, h = SH.SPRITE.h * U;
@@ -155,6 +263,8 @@
     drawYoyo(sc.yo, ghost ? 0.28 : 1);
     sc.lines.forEach(function (l) { if (l.front) poly(l.pts, col, wid); });
   }
+  // the next frame where a point is moved again (for its ghost)
+  function nextMove(id) { for (var j = cur + 1; j < flat.length; j++) { var v = (flat[j].f.points || {})[id]; if (v && v.key) return j; } return -1; }
   var playT = 0;
   function draw() {
     if (window.ARCADE.tab !== 'lab') return;
@@ -163,23 +273,30 @@
     g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true;
     g.fillStyle = COL.blue; g.fillRect(0, 0, buf.width, buf.height);
     if (ready(BASE.pic)) { var w = PIC.w * U, h = PIC.h * U; g.drawImage(BASE.pic, (CX - w / 2) * k, (FY - h) * k, w * k, h * k); }
-    // the fingers, where they are now
     g.font = 'bold ' + Math.round(14 * k) + 'px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-    Object.keys(FINGERS).forEach(function (n) {
-      var p = sc.fingers[n]; dot(p, tool === 'fingers' ? 7 : 5, null, COL.yellow);
-      var m = VIEW.map(p); g.fillStyle = COL.yellow; g.fillText(n, (m.x + 8) * k, (m.y - 10) * k);
-    });
     if (!playing) {
       // the yoyo's way through the frames (faint, a dot a frame); the path this frame is on, brighter
       if (flat.length > 1) { poly(flat.map(function (x) { return x.yo; }), 'rgba(255,229,41,.3)', 1.5, [4, 4]); flat.forEach(function (x, i) { if (i !== cur) dot(x.yo, 2.5, 'rgba(255,229,41,.5)'); }); }
-      if (e.path) poly([e.path._start].concat(flat.filter(function (x) { return x.path === e.path; }).map(function (x) { return x.yo; })), 'rgba(255,229,41,.8)', 2);
+      if (e.path) poly([e.start].concat(flat.filter(function (x) { return x.path === e.path && x.start === e.start; }).map(function (x) { return x.yo; })), 'rgba(255,229,41,.8)', 2);
       if (onion) {
         if (cur > 0) drawScene(TP.sceneOf(flat[cur - 1]), 'rgba(140,255,140,.4)');
         if (cur < flat.length - 1) drawScene(TP.sceneOf(flat[cur + 1]), 'rgba(255,160,40,.35)');
+        // where each point goes next (its next move), ghosted
+        Object.keys(sc.points).forEach(function (id) {
+          var j = nextMove(id); if (j < 0) return;
+          var to = TP.world(flat[j]).pt(id), now = sc.points[id];
+          if (to && Math.hypot(to.x - now.x, to.y - now.y) > 3) { poly([now, to], 'rgba(255,160,40,.45)', 1.5, [3, 4]); dot(to, 6, null, 'rgba(255,160,40,.75)'); }
+        });
       }
     }
     drawScene(sc);
+    // the points: fingers yellow, the maker's own white (filled when riding a string), the picked one orange
+    Object.keys(sc.points).forEach(function (id) {
+      var p = sc.points[id], fing = !!FINGERS[id], pk = tool === 'points' && selPoint === id && !playing, col = pk ? ORANGE : fing ? COL.yellow : '#ffffff';
+      dot(p, tool === 'points' ? 7 : 5, p.ride ? col : null, col); label(p, id, col);
+    });
     if (!playing) {
+      dot(sc.yo, 3, 'rgba(255,255,255,.7)'); dot(sc.yo2, 3, 'rgba(255,255,255,.7)');   // (the yoyo's two points)
       // the picked string's points: stuck ones green rings, free ones white, the picked point orange
       var s = selS && findS(e.f, selS);
       if (s) {
@@ -187,6 +304,7 @@
         vis.forEach(function (i) { var pk = selPt && selPt.id === s.id && selPt.i === i; dot(pos[i], pk ? 7 : 5, pk ? ORANGE : TP.stuck(s.pts[i]) ? null : '#ffffff', pk ? '#ffffff' : GREEN); });
       }
       if (snapTo) dot(snapTo.pos, 11, null, ORANGE);
+      if (snapRide) dot(snapRide.pos, 11, null, ORANGE);
       if (newStr) dot(newStr.pos, 7, GREEN);
       if (pathRaw) poly(pathRaw, COL.yellow, 2);
     }
@@ -194,36 +312,61 @@
     drawFilm();
   }
 
-  /* ---------- the filmstrip (a drawn path's frames underlined) ---------- */
+  /* ---------- the filmstrip: frames, a drawn path's underlined, parts as labelled bands above ---------- */
+  var BAND = 16;
   function drawFilm() {
     var dpr = window.devicePixelRatio || 1, w = Math.round(film.clientWidth * dpr), h = Math.round(film.clientHeight * dpr);
     if (!w || !h) return;
     if (film.width !== w || film.height !== h) { film.width = w; film.height = h; }
-    var x = film.getContext('2d'), n = flat.length, cw = Math.min(34 * dpr, (w - 4 * dpr) / n), at = playing ? Math.min(n - 1, Math.floor(playT * FPS)) : cur;
+    var x = film.getContext('2d'), n = flat.length, cw = Math.min(34 * dpr, (w - 4 * dpr) / n), at = playing ? Math.min(n - 1, Math.floor(playT * FPS)) : cur, top = (BAND + 2) * dpr;
     x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = COL.blue; x.fillRect(0, 0, w, h);
-    x.font = 'bold ' + (10 * dpr) + 'px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    var every = cw >= 16 * dpr ? 1 : cw >= 4 * dpr ? 5 : 20;
+    x.textBaseline = 'middle';
+    // parts
+    x.font = 'bold ' + (10 * dpr) + 'px Georgia, serif'; x.textAlign = 'left';
+    partSpans().forEach(function (sp) {
+      var x0 = 2 * dpr + sp.a * cw, x1 = 2 * dpr + (sp.b + 1) * cw, col = PART_COLS[(sp.part.color || 0) % PART_COLS.length];
+      x.fillStyle = col; x.globalAlpha = sp.rep ? 0.6 : 0.9; x.fillRect(x0 + 1 * dpr, 1 * dpr, x1 - x0 - 2 * dpr, BAND * dpr); x.globalAlpha = 1;
+      x.save(); x.beginPath(); x.rect(x0, 0, x1 - x0, BAND * dpr); x.clip();
+      x.fillStyle = COL.blue; x.fillText((sp.part.lock ? '🔒 ' : '') + sp.part.name + (sp.part.reps > 1 ? ' ' + (sp.rep + 1) + '/' + sp.part.reps : ''), x0 + 4 * dpr, (BAND / 2 + 1) * dpr);
+      x.restore();
+    });
+    // the frames
+    x.textAlign = 'center';
+    var every = cw >= 16 * dpr ? 1 : cw >= 4 * dpr ? 5 : 20, ra = range ? Math.min(range.a, range.b) : -1, rb = range ? Math.max(range.a, range.b) : -1;
     for (var i = 0; i < n; i++) {
       var xx = 2 * dpr + i * cw;
-      x.fillStyle = i === at ? COL.yellow : 'rgba(255,255,255,.12)'; x.fillRect(xx + 1 * dpr, 3 * dpr, Math.max(1, cw - 2 * dpr), h - 10 * dpr);
+      x.fillStyle = i === at ? COL.yellow : (i >= ra && i <= rb) ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.12)'; x.fillRect(xx + 1 * dpr, top, Math.max(1, cw - 2 * dpr), h - top - 7 * dpr);
       if (flat[i].path) { x.fillStyle = 'rgba(255,229,41,.75)'; x.fillRect(xx, h - 5 * dpr, cw, 3 * dpr); }
-      if ((i + 1) % every === 0 || i === 0 || i === at) { x.fillStyle = i === at ? COL.blue : 'rgba(255,255,255,.8)'; if (cw >= 10 * dpr || i === at) x.fillText(String(i + 1), xx + cw / 2, (h - 7 * dpr) / 2 + 2 * dpr); }
+      if ((i + 1) % every === 0 || i === 0 || i === at) { x.fillStyle = i === at ? COL.blue : 'rgba(255,255,255,.8)'; if (cw >= 10 * dpr || i === at) x.fillText(String(i + 1), xx + cw / 2, top + (h - top - 7 * dpr) / 2); }
     }
+    // joins that don't match: a red ! at the join
+    x.font = 'bold ' + (13 * dpr) + 'px Georgia, serif';
+    joins().forEach(function (j) {
+      if (j.ok) return; var xx = 2 * dpr + j.at * cw;
+      x.fillStyle = RED; x.fillRect(xx - 1 * dpr, top, 2 * dpr, h - top - 7 * dpr);
+      x.beginPath(); x.arc(xx, top + 8 * dpr, 7 * dpr, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff'; x.fillText('!', xx, top + 8 * dpr);
+    });
     fr.textContent = 'Frame ' + (at + 1) + ' of ' + n;
   }
-  function filmAt(e) { var r = film.getBoundingClientRect(), n = flat.length, cw = Math.min(34, (r.width - 4) / n); return Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left - 2) / cw))); }
+  function filmAt(e) { var r = film.getBoundingClientRect(), n = flat.length, cw = Math.min(34, (r.width - 4) / n); return { i: Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left - 2) / cw))), band: e.clientY - r.top < BAND + 1 }; }
   var filmDrag = false;
-  film.addEventListener('mousedown', function (e) { filmDrag = true; stop(); go(filmAt(e)); });
-  window.addEventListener('mousemove', function (e) { if (filmDrag) go(filmAt(e)); });
+  film.addEventListener('mousedown', function (ev) {
+    stop(); noteOverride = '';
+    var h = filmAt(ev), e = flat[h.i];
+    if (h.band && e.part) {   // (a part's label: to its first frame, and its controls)
+      var first = h.i; while (first > 0 && flat[first - 1].part === e.part && flat[first - 1].rep === e.rep) first--;
+      range = null; go(first); return;
+    }
+    if (ev.shiftKey) { if (rangeFrom == null) rangeFrom = cur; range = { a: rangeFrom, b: h.i }; go(h.i, true); return; }
+    range = null; rangeFrom = h.i; filmDrag = true; go(h.i);
+  });
+  window.addEventListener('mousemove', function (ev) { if (filmDrag) go(filmAt(ev).i); });
   window.addEventListener('mouseup', function () { filmDrag = false; });
-  function go(i) { var c = Math.max(0, Math.min(flat.length - 1, i)); if (c !== cur) { selPt = null; noteOverride = ''; } cur = c; draw(); syncUI(); }
+  function go(i, keepRange) { var c = Math.max(0, Math.min(flat.length - 1, i)); if (c !== cur) { selPt = null; noteOverride = ''; } if (!keepRange) range = null; cur = c; draw(); syncUI(); }
 
   /* ---------- playing: smooth, at the screen's rate ---------- */
   var last = 0;
-  function play() {
-    if (cur >= flat.length - 1) cur = 0;
-    playT = cur / FPS; playing = true; playBtn.textContent = 'Stop'; last = 0; requestAnimationFrame(tick);
-  }
+  function play() { if (cur >= flat.length - 1) cur = 0; playT = cur / FPS; playing = true; playBtn.textContent = 'Stop'; last = 0; requestAnimationFrame(tick); }
   function tick(ts) {
     if (!playing) return;
     var dt = last ? Math.min(0.1, (ts - last) / 1000) : 0; last = ts;
@@ -236,23 +379,29 @@
   /* ---------- posing with the mouse ---------- */
   function evPoint(e) { var r = cv.getBoundingClientRect(); return VIEW.inv({ x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }); }
   function near(a, b, r) { return Math.hypot(a.x - b.x, a.y - b.y) < r / U; }
-  function rnd(p) { return { x: Math.round(p.x), y: Math.round(p.y) }; }
-  // what a string point can stick to here: a finger, or the yoyo
+  // what a string point can stick to here: a finger, a point of the maker's, the yoyo's second point or its middle
   function stickAt(p) {
-    var e = E(), best = null, bd = 14 / U;
-    Object.keys(FINGERS).forEach(function (n) { var f = TP.fingerPos(e.f, n), d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bd) { bd = d; best = { a: { f: n }, pos: f }; } });
-    if (!best && near(e.yo, p, 24)) best = { a: { yo: 1 }, pos: e.yo };
-    return best;
+    var e = E(), w = TP.world(e), best = null, bd = 14 / U;
+    TP.pointIds(e.f).forEach(function (id) { var q2 = w.pt(id); if (!q2) return; var d = Math.hypot(q2.x - p.x, q2.y - p.y); if (d < bd) { bd = d; best = { a: FINGERS[id] ? { f: id } : { p: id }, pos: q2 }; } });
+    if (best) return best;
+    if (near(w.yoPt(2), p, 12)) return { a: { yo: 2 }, pos: w.yoPt(2) };
+    if (near(e.yo, p, 24)) return { a: { yo: 1 }, pos: e.yo };
+    return null;
   }
-  function newId() { var n = 0; flat.forEach(function (x) { x.f.strings.forEach(function (s) { var m = /^s(\d+)$/.exec(s.id); if (m) n = Math.max(n, +m[1]); }); }); return 's' + (n + 1); }
-  function newPid() { var n = 0; trick.blocks.forEach(function (b) { var m = /^p(\d+)$/.exec(b.id || ''); if (m) n = Math.max(n, +m[1]); }); return 'p' + (n + 1); }
+  function allFrames(fn) { TP.framesOf(trick.blocks, fn); }
+  function newId() { var n = 0; allFrames(function (f) { (f.strings || []).forEach(function (s) { var m = /^s(\d+)$/.exec(s.id); if (m) n = Math.max(n, +m[1]); }); }); return 's' + (n + 1); }
+  function newPointId() { var n = 0; allFrames(function (f) { Object.keys(f.points || {}).forEach(function (id) { var m = /^P(\d+)$/.exec(id); if (m) n = Math.max(n, +m[1]); }); }); return 'P' + (n + 1); }
+  function maxIn(re, list) { var n = 0; function walk(bs) { bs.forEach(function (b) { var m = re.exec(b.id || ''); if (m) n = Math.max(n, +m[1]); if (b.blocks) walk(b.blocks); }); } walk(list); return n; }
+  var pidN = 0;
+  function newPid() { pidN = Math.max(pidN, maxIn(/^p(\d+)$/, trick.blocks)) + 1; return 'p' + pidN; }
+  function newPartId() { return 'part' + (maxIn(/^part(\d+)$/, trick.blocks) + 1); }
   // the string and the place along it under the pointer (where a new point would go in its list)
   function stringAt(p) {
     var e = E(), best = null, bd = 10 / U;
     e.f.strings.forEach(function (s) {
-      var pos = TP.resolve(e, s), idx = TP.shownIdx(s, -1), P = idx.map(function (i) { return pos[i]; });
-      for (var j = 0; j < P.length - 1; j++) {
-        var A = P[j], B = P[j + 1], l2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), u = l2 ? Math.max(0, Math.min(1, ((p.x - A.x) * (B.x - A.x) + (p.y - A.y) * (B.y - A.y)) / l2)) : 0;
+      var pos = TP.resolve(e, s), idx = TP.shownIdx(s, -1), P2 = idx.map(function (i) { return pos[i]; });
+      for (var j = 0; j < P2.length - 1; j++) {
+        var A = P2[j], B = P2[j + 1], l2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), u = l2 ? Math.max(0, Math.min(1, ((p.x - A.x) * (B.x - A.x) + (p.y - A.y) * (B.y - A.y)) / l2)) : 0;
         var d = Math.hypot(A.x + (B.x - A.x) * u - p.x, A.y + (B.y - A.y) * u - p.y);
         if (d < bd) { bd = d; best = { s: s, at: idx[j + 1] }; }
       }
@@ -264,11 +413,7 @@
     var e = E(), list = e.f.strings.slice().sort(function (a, b) { return (b.id === selS) - (a.id === selS); }), out = null;
     list.some(function (s) {
       var pos = TP.resolve(e, s), vis = TP.shownIdx(s, -1);
-      return vis.some(function (i) {
-        if (s.pts[i].yo && !shift) return false;
-        if (near(pos[i], p, 10)) { out = { s: s, i: i }; return true; }
-        return false;
-      });
+      return vis.some(function (i) { if (s.pts[i].yo && !shift) return false; if (near(pos[i], p, 10)) { out = { s: s, i: i }; return true; } return false; });
     });
     return out;
   }
@@ -277,52 +422,87 @@
     change(function () { var s2 = findS(E().f, id); decode(E(), s2); s2.pts.splice(i, 1); encodeAll(E(), s2); selPt = null; });
     return true;
   }
+  // a point (finger or the maker's) under the pointer
+  function pointHit(p) { var e = E(), w = TP.world(e), hit = null, bd = 12 / U; TP.pointIds(e.f).forEach(function (id) { var q2 = w.pt(id); if (q2) { var d = Math.hypot(q2.x - p.x, q2.y - p.y); if (d < bd) { bd = d; hit = id; } } }); return hit; }
+  // does string sid hang on point pid (through its ends, or points riding other strings)? (a point can't ride it then)
+  function hangsOn(f, sid, pid, seen) {
+    seen = seen || []; if (seen.indexOf(sid) >= 0) return false; seen.push(sid);
+    var s = findS(f, sid); if (!s) return false;
+    return s.pts.some(function (a) { if (!a.p) return false; if (a.p === pid) return true; var v = (f.points || {})[a.p]; return !!(v && v.ride && hangsOn(f, v.ride.s, pid, seen)); });
+  }
+  // the string nearest p, for point pid to ride. (A string hanging on pid moves with it as it's dragged, so it isn't a
+  // place to drop it, unless it's well away from the point there: then it's a loop, and refused at the drop)
+  function stringNear(p, r, pid) {
+    var e = E(), w = TP.world(e), best = null;
+    e.f.strings.forEach(function (s) {
+      var n = TP.nearestOn(w.line(s.id), p); if (!n || n.d >= r / U) return;
+      if (pid && hangsOn(e.f, s.id, pid) && Math.hypot(n.pos.x - p.x, n.pos.y - p.y) < 1 && near(n.pos, w.pt(pid) || p, 20)) return;
+      if (pid && hangsOn(e.f, s.id, pid)) { var L = w.line(s.id), ends = [L[0], L[L.length - 1]]; if (ends.some(function (q2) { return near(q2, p, 20); })) return; }
+      if (!best || n.d < best.d) best = { s: s.id, at: n.at, pos: n.pos, d: n.d };
+    });
+    return best;
+  }
+  // a point moved: on this frame and the later ones, until a frame where it's moved again
+  function applyPoint(id, val) {
+    var first = true;
+    laterFrames(function (x) {
+      var pts = x.f.points = x.f.points || {}, v0 = pts[id];
+      if (!first && ((v0 && v0.key) || (!v0 && !FINGERS[id]))) return false;
+      var v = clone(val); delete v.key; if (first) v.key = true; pts[id] = v; first = false;
+    });
+  }
+  function deletePoint(id) {
+    if (FINGERS[id]) { noteOverride = 'Fingers stay: drag one to move it.'; syncUI(); return; }
+    if (guard()) return;
+    change(function () {
+      laterFrames(function (x) {
+        var pts = x.f.points || {}; if (!pts[id]) return;
+        var where = TP.world(x).pt(id) || x.yo;
+        (x.f.strings || []).forEach(function (s) { decode(x, s); s.pts = s.pts.map(function (a) { return a.p === id ? rnd(where) : a; }); });   // (strings on it: left where they were)
+        delete pts[id];
+        (x.f.strings || []).forEach(function (s) { encodeAll(x, s); });
+      });
+      selPoint = null;
+    });
+  }
   cv.addEventListener('contextmenu', function (e) { if (window.ARCADE.tab === 'lab') e.preventDefault(); });
   cv.addEventListener('mousedown', function (ev) {
     if (window.ARCADE.tab !== 'lab') return;
     stop(); noteOverride = '';
     var p = evPoint(ev), e = E();
+    if (ev.button !== 0 && ev.button !== 2) return;
+    if (locked(e)) { lockNote(e); return; }
     if (ev.button === 2) { var hit = pointAt(p, true); if (hit) { selS = hit.s.id; removePoint(hit.s.id, hit.i); } return; }
-    if (ev.button !== 0) return;
     if (tool === 'string') {
       var st = stickAt(p), a = st ? { a: st.a, pos: st.pos } : { a: rnd(p), pos: rnd(p) };
       if (!newStr) { newStr = a; draw(); return; }
       var a0 = newStr.a, id = newId(); newStr = null;
       // on this frame and every frame after it (its ends stuck where they're stuck: one on the yoyo follows the yoyo)
-      change(function () {
-        for (var i = cur; i < flat.length; i++) {
-          var s = { id: id, mode: 'taut', front: false, pts: [clone(a0), clone(a.a)] };
-          flat[i].f.strings.push(s); encodeAll(flat[i], s);
-        }
-        selS = id;
-      });
+      change(function () { laterFrames(function (x) { var s = { id: id, mode: 'taut', front: false, pts: [clone(a0), clone(a.a)] }; x.f.strings.push(s); encodeAll(x, s); }); selS = id; });
       return;
     }
     if (tool === 'path') {
-      if (redrawing) { var b0 = null; trick.blocks.forEach(function (b) { if (b.id === redrawing) b0 = b; }); if (b0) { pathRaw = [rnd(b0._start), p]; draw(); } return; }
+      if (redrawing) { pathRaw = [rnd(redrawing.start), p]; draw(); return; }
       if (e.path && e.k < e.path.frames.length - 1) { noteOverride = 'This frame is in the middle of path ' + e.path.id + '. Go to its last frame (or a posed frame) to draw on from there.'; syncUI(); return; }
       pathRaw = [rnd(e.yo), p]; draw(); return;
     }
-    if (tool === 'fingers') {
-      var fn = null; Object.keys(FINGERS).forEach(function (n) { if (near(TP.fingerPos(e.f, n), p, 12)) fn = n; });
-      if (fn) { beginEdit(); drag = { kind: 'finger', n: fn }; }
+    if (tool === 'points') {
+      var ph = pointHit(p);
+      if (ph) {
+        beginEdit(); selPoint = ph; var v0 = (e.f.points || {})[ph];
+        drag = { kind: 'point', id: ph, moved: false, rideS: v0 && v0.ride ? v0.ride.s : null }; syncUI(); draw(); return;
+      }
+      var np = newPointId();   // (empty space: a new point, on this frame and every one after it)
+      change(function () { var first = true; laterFrames(function (x) { x.f.points = x.f.points || {}; var v = rnd(p); if (first) { v.key = true; first = false; } x.f.points[np] = v; }); selPoint = np; });
       return;
     }
-    // pose: a string's point (picked; dragged off what it's stuck to once it moves), the yoyo, or a string (grabbed
-    // where it's pressed: a new point there)
+    // pose: a string's point (dragged off what it's stuck to once it moves), the yoyo, or a string (grabbed where it's
+    // pressed: a new point there)
     var pt = pointAt(p, ev.shiftKey);
-    if (pt) {
-      beginEdit(); selS = pt.s.id; selPt = { id: pt.s.id, i: pt.i };
-      decode(e, pt.s);
-      drag = { kind: 'pt', id: pt.s.id, i: pt.i, moved: false }; syncUI(); draw(); return;
-    }
+    if (pt) { beginEdit(); selS = pt.s.id; selPt = { id: pt.s.id, i: pt.i }; decode(e, pt.s); drag = { kind: 'pt', id: pt.s.id, i: pt.i, moved: false }; syncUI(); draw(); return; }
     if (near(e.yo, p, 26)) { beginEdit(); drag = { kind: 'yo', dx: e.yo.x - p.x, dy: e.yo.y - p.y }; return; }
     var sa = stringAt(p);
-    if (sa) {
-      beginEdit(); selS = sa.s.id;
-      decode(e, sa.s); sa.s.pts.splice(sa.at, 0, rnd(p));
-      selPt = { id: sa.s.id, i: sa.at }; drag = { kind: 'pt', id: sa.s.id, i: sa.at, made: true }; syncUI(); draw(); return;
-    }
+    if (sa) { beginEdit(); selS = sa.s.id; decode(e, sa.s); sa.s.pts.splice(sa.at, 0, rnd(p)); selPt = { id: sa.s.id, i: sa.at }; drag = { kind: 'pt', id: sa.s.id, i: sa.at, made: true }; syncUI(); draw(); return; }
     selS = null; selPt = null; syncUI(); draw();
   });
   window.addEventListener('mousemove', function (ev) {
@@ -334,28 +514,42 @@
       if (e.path) { var n0 = e.f.nudge || { x: 0, y: 0 }; e.f.nudge = { x: n0.x + to.x - e.yo.x, y: n0.y + to.y - e.yo.y }; }   // (a path's frame: nudged off its path)
       else e.f.yo = to;
       reflat();
-    }
-    else if (drag.kind === 'finger') { e.f.fingers = e.f.fingers || {}; e.f.fingers[drag.n] = rnd(p); }
-    else if (drag.kind === 'pt') {
+    } else if (drag.kind === 'point') {
+      var pts = e.f.points = e.f.points || {}; drag.moved = true; snapRide = null;
+      if (drag.rideS && !FINGERS[drag.id]) {   // (riding: along its string, or off it if dragged well away)
+        var own = TP.nearestOn(TP.world(e).line(drag.rideS), p);
+        if (own && own.d < 24 / U) { pts[drag.id] = { ride: { s: drag.rideS, at: Math.round(own.at * 1000) / 1000 }, x: Math.round(own.pos.x), y: Math.round(own.pos.y) }; draw(); return; }
+      }
+      pts[drag.id] = rnd(p);
+      if (!FINGERS[drag.id]) { var sn = stringNear(p, 12, drag.id); if (sn && !(drag.rideS && sn.s === drag.rideS)) snapRide = sn; }
+    } else if (drag.kind === 'pt') {
       var s = findS(e.f, drag.id); if (!s) return;
-      s.pts[drag.i] = rnd(p); drag.moved = true;
-      snapTo = stickAt(p);
+      s.pts[drag.i] = rnd(p); drag.moved = true; snapTo = stickAt(p);
     }
     draw();
   });
   window.addEventListener('mouseup', function () {
     if (pathRaw) { var raw = pathRaw; pathRaw = null; pathDone(raw); return; }
     if (!drag) return;
-    var d = drag; drag = null;
+    var d = drag, e = E(); drag = null;
     if (d.kind === 'pt') {
-      var e = E(), s = findS(e.f, d.id);
+      var s = findS(e.f, d.id);
       if (s) {
-        if (snapTo) s.pts[d.i] = snapTo.a;   // (dropped on a finger or the yoyo: stuck to it)
+        if (snapTo) s.pts[d.i] = snapTo.a;   // (dropped on a finger, a point or the yoyo: stuck to it)
         else if (s.mode === 'taut' && d.i > 0 && d.i < s.pts.length - 1 && (d.moved || d.made) && !TP.stuck(s.pts[d.i])) { s.pts.splice(d.i, 1); selPt = null; }   // (taut: let go in the air, it pulls straight)
         encodeAll(e, s);
       }
       snapTo = null;
       if (!d.moved && !d.made) undo.pop();   // (just a click: the point picked, nothing changed)
+    } else if (d.kind === 'point') {
+      if (!d.moved) { undo.pop(); syncUI(); draw(); return; }
+      var v = clone((e.f.points || {})[d.id] || rnd(e.yo));
+      if (snapRide) {   // (a point of the maker's dropped on a string: it rides along it, unless the string hangs on it)
+        if (hangsOn(e.f, snapRide.s, d.id)) noteOverride = 'Point ' + d.id + ' can’t ride string ' + snapRide.s + ': that string hangs on ' + d.id + ' itself.';
+        else v = { ride: { s: snapRide.s, at: Math.round(snapRide.at * 1000) / 1000 }, x: Math.round(snapRide.pos.x), y: Math.round(snapRide.pos.y) };
+        snapRide = null;
+      }
+      applyPoint(d.id, v); reflat();
     }
     save(); draw(); syncUI();
   });
@@ -363,64 +557,143 @@
   function pathDone(raw) {
     if (raw.length < 3) { draw(); return; }
     var o = raw[0], rel = raw.map(function (p) { return [Math.round(p.x - o.x), Math.round(p.y - o.y)]; });
-    if (redrawing) {
-      var id = redrawing; redrawing = null;
-      change(function () { trick.blocks.forEach(function (b) { if (b.id === id) { b.pts = rel; TP.remap(b, TP.timing(b.pts, b.speed).length); } }); });
-      return;
-    }
+    if (redrawing) { var b0 = redrawing.block; redrawing = null; change(function () { b0.pts = rel; TP.remap(b0, TP.timing(b0.pts, b0.speed).length); }); return; }
     var e = E(), base = clone(e.f); delete base.yo; delete base.nudge; delete base.u;
+    Object.keys(base.points || {}).forEach(function (id) { delete base.points[id].key; });
     var blk = { type: 'path', id: newPid(), pts: rel, speed: pathSpeed, frames: [] };
     TP.remap(blk, TP.timing(rel, pathSpeed).length, base);
-    change(function () { trick.blocks.splice(e.bi + 1, 0, blk); });
-    var lastI = cur; flat.forEach(function (x, i) { if (x.path && x.path.id === blk.id) lastI = i; }); cur = lastI;
+    change(function () { e.list.splice(e.li + 1, 0, blk); });
+    var lastI = cur; flat.forEach(function (x, i) { if (x.path === blk) lastI = i; }); cur = lastI;
     noteOverride = 'Path ' + blk.id + ': ' + blk.frames.length + ' frames. Pose the strings in each (← → to step), change its speed below, or draw on from here.';
     draw(); syncUI();
   }
   // a path's speed changed: its frames made again; stay at the same point along it
-  function setPathSpeed(id, v) {
-    var u = E().path && E().path.id === id ? E().f.u : null;
-    change(function () { trick.blocks.forEach(function (b) { if (b.id === id) { b.speed = v; TP.remap(b, TP.timing(b.pts, v).length); } }); });
-    if (u != null) { var best = cur, bd = 9; flat.forEach(function (x, i) { if (x.path && x.path.id === id && Math.abs(x.f.u - u) < bd) { bd = Math.abs(x.f.u - u); best = i; } }); cur = best; draw(); syncUI(); }
+  function setPathSpeed(b, v) {
+    var u = E().path === b ? E().f.u : null;
+    change(function () { b.speed = v; TP.remap(b, TP.timing(b.pts, v).length); });
+    if (u != null) { var best = cur, bd = 9; flat.forEach(function (x, i) { if (x.path === b && Math.abs(x.f.u - u) < bd) { bd = Math.abs(x.f.u - u); best = i; } }); cur = best; draw(); syncUI(); }
+  }
+
+  /* ---------- parts ---------- */
+  function renamePaths(b) { if (b.type === 'path') b.id = newPid(); (b.blocks || []).forEach(renamePaths); }
+  function topPart(e) { return e.part ? e.part : null; }
+  function partIndex(pt) { return trick.blocks.indexOf(pt); }
+  function makePart() {
+    var a = range ? Math.min(range.a, range.b) : cur, b = range ? Math.max(range.a, range.b) : cur, t0 = flat[a].top, t1 = flat[b].top;
+    for (var t = t0; t <= t1; t++) if (trick.blocks[t].type === 'part') { noteOverride = 'A part can’t hold another part: pick frames outside the parts.'; syncUI(); return; }
+    var n = trick.blocks.filter(function (x) { return x.type === 'part'; }).length, name = prompt('Name this part (like Mount or Dismount):', 'Part ' + (n + 1));
+    if (name == null) return;
+    name = name.trim().slice(0, 30) || 'Part ' + (n + 1);
+    var used = []; trick.blocks.forEach(function (x) { if (x.type === 'part') used.push(x.color || 0); });
+    var color = 0; while (used.indexOf(color) >= 0 && color < PART_COLS.length) color++;
+    change(function () { var inner = trick.blocks.splice(t0, t1 - t0 + 1); trick.blocks.splice(t0, 0, { type: 'part', id: newPartId(), name: name, lock: false, reps: 1, color: color % PART_COLS.length, blocks: inner }); range = null; rangeFrom = null; });
+  }
+  function removePart(pt) {
+    var i = partIndex(pt); if (i < 0) return;
+    change(function () {
+      var out = []; for (var r = 0; r < Math.max(1, pt.reps || 1); r++) pt.blocks.forEach(function (b) { var c = r ? clone(b) : b; if (r) renamePaths(c); out.push(c); });   // (linked repeats: each its own frames now)
+      trick.blocks.splice.apply(trick.blocks, [i, 1].concat(out));
+    });
+  }
+  function copyPart(pt) {
+    var i = partIndex(pt); if (i < 0) return;
+    change(function () { var c = clone(pt); c.id = newPartId(); c.name = pt.name + ' copy'; c.lock = false; c.color = ((pt.color || 0) + 1) % PART_COLS.length; c.blocks.forEach(renamePaths); trick.blocks.splice(i + 1, 0, c); });
+  }
+  function matchJoin(pt) {
+    if (pt.lock) { noteOverride = 'Unlock “' + pt.name + '” to match its join.'; syncUI(); return; }
+    var j = null; joins().forEach(function (x) { if (x.part === pt && x.kind === 'join') j = x; });
+    if (!j) return;
+    var F = flat[j.at], prev = flat[j.at - 1];
+    change(function () {
+      F.f.strings = clone(prev.f.strings); F.f.points = clone(prev.f.points || {});
+      Object.keys(F.f.points).forEach(function (id) { F.f.points[id].key = true; });
+      if (!F.path) F.f.yo = rnd(prev.yo);
+    });
   }
 
   /* ---------- buttons and keys ---------- */
   function deleteString() {
+    if (guard()) return;
     var id = selS; if (!id) return;
     selS = null; selPt = null;
-    change(function () { for (var i = cur; i < flat.length; i++) flat[i].f.strings = flat[i].f.strings.filter(function (s) { return s.id !== id; }); });
+    change(function () { laterFrames(function (x) { x.f.strings = x.f.strings.filter(function (s) { return s.id !== id; }); }); });
   }
   function deleteSelected() {
-    if (selPt && removePoint(selPt.id, selPt.i)) return true;
+    if (tool === 'points' && selPoint) { deletePoint(selPoint); return true; }
+    if (selPt) { if (guard()) return true; if (removePoint(selPt.id, selPt.i)) return true; }
     if (selS) { deleteString(); return true; }
     return false;
   }
+  function download(name, text) {
+    var a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
   tools.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-a]'); if (!b) return;
-    var a = b.getAttribute('data-a'), e = E(); noteOverride = '';
+    var a = b.getAttribute('data-a'), e = E(), pt = topPart(e); noteOverride = '';
     if (a === 'play') { if (playing) stop(); else play(); }
     else if (a === 'back') { stop(); go(cur - 1); } else if (a === 'fwd') { stop(); go(cur + 1); }
+    // My tricks
+    else if (a === 'tnew') addEntry('Untitled trick', blank());
+    else if (a === 'tren') { var nm = prompt('Name this trick:', entry(curId).name); if (nm != null && nm.trim()) { entry(curId).name = nm.trim().slice(0, 40); save(); syncUI(); } }
+    else if (a === 'tdup') addEntry(entry(curId).name + ' copy', clone(trick));
+    else if (a === 'tdel') {
+      if (confirm('Delete “' + entry(curId).name + '”? This can’t be undone (Export it first to keep a copy).')) {
+        var i = index.list.indexOf(entry(curId)); lsDel(tkey(curId)); index.list.splice(i, 1);
+        if (!index.list.length) { var id = newEntryId(); index.list.push({ id: id, name: 'Untitled trick', updated: Date.now() }); lsSet(tkey(id), JSON.stringify(blank())); }
+        var to = index.list[Math.min(i, index.list.length - 1)].id; curId = to; trick = readTrick(to); lsSet(IDX, JSON.stringify(index));
+        openTrick(to);
+      }
+    }
+    else if (a === 'texp') download((entry(curId).name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'trick') + '.json', JSON.stringify({ format: 'drqbellcurve-trick', name: entry(curId).name, trick: trick }));
+    else if (a === 'timp') { impFile.value = ''; impFile.click(); }
+    // frames
     else if (a === 'add') {
-      // a posed copy of this frame, next (from a path's frame: after the path)
-      var after = e.path ? e.path.frames.length - 1 - e.k : 0, src = flat[cur + after], f = clone(src.f);
-      delete f.u; delete f.nudge; f.yo = { x: Math.round(src.yo.x), y: Math.round(src.yo.y) };
-      change(function () { trick.blocks.splice(src.bi + 1, 0, { type: 'pose', frame: f }); cur = cur + after + 1; });
+      if (guard()) return;
+      var after = e.path ? e.path.frames.length - 1 - e.k : 0, src = flat[cur + after], f = clone(src.f);   // (from a path's frame: after the path)
+      delete f.u; delete f.nudge; f.yo = rnd(src.yo); Object.keys(f.points || {}).forEach(function (id) { delete f.points[id].key; });
+      change(function () { src.list.splice(src.li + 1, 0, { type: 'pose', frame: f }); cur = cur + after + 1; });
       if (after) { noteOverride = 'Added after the end of path ' + e.path.id + '.'; syncUI(); }
     }
-    else if (a === 'del') { if (!e.path && flat.length > 1) change(function () { trick.blocks.splice(e.bi, 1); }); }
+    else if (a === 'del') { if (guard()) return; if (!e.path && flat.length > 1) change(function () { e.list.splice(e.li, 1); if (e.part && !e.part.blocks.length) trick.blocks.splice(partIndex(e.part), 1); }); }
     else if (a.indexOf('t-') === 0) { tool = a.slice(2); newStr = null; redrawing = null; syncUI(); draw(); }
+    // strings
     else if (a === 'm-taut' || a === 'm-slack') { var m = a.slice(2); fromHere(function (s) { s.mode = m; }); }
     else if (a === 'front') { var f0 = !findS(e.f, selS).front; fromHere(function (s) { s.front = f0; }); }
     else if (a === 'sdel') deleteString();
-    else if (a === 'redraw') { tool = 'path'; redrawing = redrawing ? null : e.path.id; syncUI(); draw(); }
-    else if (a === 'pdel') { if (confirm('Delete path ' + e.path.id + ' and its frames?')) { var bi = e.bi; change(function () { trick.blocks.splice(bi, 1); if (!trick.blocks.length) trick = blank(); }); } }
+    else if (a === 'ptdel') deletePoint(selPoint);
+    // paths
+    else if (a === 'redraw') { if (guard()) return; tool = 'path'; redrawing = redrawing ? null : { block: e.path, id: e.path.id, start: e.start }; syncUI(); draw(); }
+    else if (a === 'pdel') { if (guard()) return; if (confirm('Delete path ' + e.path.id + ' and its frames?')) change(function () { e.list.splice(e.li, 1); if (e.part && !e.part.blocks.length) trick.blocks.splice(partIndex(e.part), 1); if (!trick.blocks.length) trick = blank(); }); }
+    // parts
+    else if (a === 'mkpart') makePart();
+    else if (a === 'unpick') { range = null; rangeFrom = null; syncUI(); draw(); }
+    else if (a === 'plock' && pt) change(function () { pt.lock = !pt.lock; });
+    else if (a === 'pren' && pt) { var pn = prompt('Name this part:', pt.name); if (pn != null && pn.trim()) change(function () { pt.name = pn.trim().slice(0, 30); }); }
+    else if (a === 'pcopy' && pt) copyPart(pt);
+    else if (a === 'prem' && pt) { if (confirm('Remove the part “' + pt.name + '”? Its frames stay.')) removePart(pt); }
+    else if (a === 'match' && pt) matchJoin(pt);
     else if (a === 'undo') undoIt(); else if (a === 'redo') redoIt();
-    else if (a === 'new') { if (confirm('Start a new trick? This one goes (there’s Undo).')) { tool = 'pose'; redrawing = null; change(function () { trick = blank(); cur = 0; selS = null; selPt = null; }); } }
     b.blur();
   });
   tools.addEventListener('change', function (ev) {
-    var v = ev.target.getAttribute('data-v');
+    var v = ev.target.getAttribute('data-v'), e = E();
     if (v === 'onion') { onion = ev.target.checked; draw(); }
-    else if (v === 'thisspeed' && E().path) setPathSpeed(E().path.id, +ev.target.value);
+    else if (v === 'mytricks') openTrick(ev.target.value);
+    else if (v === 'thisspeed' && e.path) { if (guard()) { syncUI(); return; } setPathSpeed(e.path, +ev.target.value); }
+    else if (v === 'reps' && e.part) { var n = Math.max(1, Math.min(20, Math.round(+ev.target.value) || 1)), pt = e.part; if (pt.lock) { lockNote(e); return; } change(function () { pt.reps = n; }); }
+    else if (v === 'impfile') {
+      var file = ev.target.files && ev.target.files[0]; if (!file) return;
+      if (file.size > 1500000) { noteOverride = 'That file is too big to be a trick.'; syncUI(); return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var obj = null; try { obj = JSON.parse(rd.result); } catch (e2) {}
+        var t = obj && TP.convert(obj.trick || obj);
+        if (!t) { noteOverride = 'That file isn’t a trick from the Trick Laboratory.'; syncUI(); return; }
+        addEntry(String((obj && obj.name) || file.name.replace(/\.json$/i, '')).slice(0, 40) || 'Imported trick', t);
+      };
+      rd.readAsText(file);
+    }
   });
   tools.addEventListener('input', function (ev) {
     var v = ev.target.getAttribute('data-v');
@@ -436,7 +709,7 @@
     if (key === 'ArrowLeft') { ev.preventDefault(); stop(); go(cur - 1); }
     else if (key === 'ArrowRight') { ev.preventDefault(); stop(); go(cur + 1); }
     else if (key === ' ') { ev.preventDefault(); if (playing) stop(); else play(); }
-    else if (key === 'Escape') { newStr = null; selS = null; selPt = null; redrawing = null; syncUI(); draw(); }
+    else if (key === 'Escape') { newStr = null; selS = null; selPt = null; selPoint = null; redrawing = null; range = null; rangeFrom = null; syncUI(); draw(); }
   });
   window.addEventListener('resize', draw);
   if (BASE.pic && !ready(BASE.pic)) BASE.pic.addEventListener('load', draw);
@@ -444,5 +717,6 @@
   syncUI();
   setTimeout(draw, 100);
   window.TRICK_LAB = { trick: function () { return trick; }, setTrick: function (x) { change(function () { trick = TP.convert(x) || x; cur = 0; selS = null; selPt = null; }); }, cur: function () { return cur; },
-    go: function (i) { stop(); go(i); }, flat: function () { return flat; }, view: VIEW, playing: function () { return playing; }, playT: function () { return playT; } };
+    go: function (i) { stop(); go(i); }, flat: function () { return flat; }, view: VIEW, playing: function () { return playing; }, playT: function () { return playT; },
+    index: function () { return index; }, open: openTrick, range: function (a, b) { rangeFrom = a; range = { a: a, b: b }; syncUI(); draw(); }, joins: joins };
 })();
