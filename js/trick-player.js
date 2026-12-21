@@ -4,7 +4,7 @@
      { v: 4, char: 'zip', blocks: [ block, ... ] }   in time order; every trick is 12 posed frames a second
      a block is a posed frame:  { type: 'pose', frame: FRAME (with yo: { x, y }) }
               or a drawn path:  { type: 'path', id: 'p1', pts: [[dx, dy] ...] (from where the yoyo starts it), speed: 1, easeIn?, easeOut?,
-                                  frames: [ FRAME + { u (0 to 1: how far along, in time), nudge?: { x, y } } ] }
+                                  frames: [ FRAME + { u (0 to 1: how far along, in time), i (its place in the path's timing), nudge?: { x, y } } ], n }
                  or a part:     { type: 'part', id: 'part1', name, lock, reps (1, or more for linked repeats), color,
                                   blocks: [ pose and path blocks ] }   (linked repeats: the same blocks played reps times)
        a path's frames have no yo: it's worked out from the path, its speed (1 = the existing tricks' pace) and its ease
@@ -15,16 +15,18 @@
        points: the six fingers (only when moved; otherwise where they always are) and the maker's own points P1, P2…;
        a point riding a string is at `at` (0 to 1) of the way along it (x, y: where it was, if the string's gone);
        key marks the frame it was moved on (a move carries on to later frames until the next key).
-     a string's point: { f: 'K' } (stuck to a finger), { p: 'P1' } (stuck to a point of the maker's), { yo: 1 } (the
-       yoyo's middle), { yo: 2 } (its lower point, two thirds of the way down to its bottom edge), { yo: 3 } (just right of its middle), or free: { u, v } along and
+     a string's point: { f: 'K' } (stuck to a finger), { p: 'P1' } (stuck to a point of the maker's), { yo: 1..5 } (the
+       yoyo's five points: its middle, two thirds down to its bottom edge, just right of its middle, its right edge, its top edge), or free: { u, v } along and
        across the line between the stuck points either side of it (so a slack shape follows its string), { dx, dy,
        side: 'a' | 'b' } from the one stuck point beside it, or { x, y } (nothing stuck either side).
    All in the character picture's pixels (896 x 1200). */
 (function () {
   'use strict';
-  // the yoyo's three points: its middle (yo: 1), its lower point two thirds of the way down to its bottom edge (yo: 2),
-  // and one just right of its middle (yo: 3) (the user, 2026-12-21)
-  var FPS = 12, SPEED = 1100, N_BLEND = 48, YO2_DY = 65, YO3_DX = 28;
+  // the yoyo's five points (the user, 2026-12-21), from its middle, in picture pixels (its picture's visible edges are
+  // 78 right, 86 up and 83 down of its middle): 1 its middle; 2 two thirds of the way down to its bottom edge; 3 just
+  // right of its middle; 4 on its right edge; 5 on its top edge
+  var FPS = 12, SPEED = 1100, N_BLEND = 48, YO2_DY = 55, YO3_DX = 28;
+  var YO_PTS = { 1: [0, 0], 2: [0, YO2_DY], 3: [YO3_DX, 0], 4: [76, 0], 5: [0, -82] };
   var FINGERS = { K: { x: 240, y: 641 }, B: { x: 190, y: 700 }, W: { x: 291, y: 712 }, NI: { x: 786, y: 593 }, J: { x: 718, y: 550 }, M: { x: 770, y: 648 } };
   function P(a) { return Array.isArray(a) ? { x: a[0], y: a[1] } : { x: a.x, y: a.y }; }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
@@ -79,7 +81,7 @@
   // e: { f: the frame, yo: where the yoyo is in it }
   function world(e) {
     var f = e.f, pts = f.points || {}, memo = {}, lines = {}, busy = {};
-    function yoPt(n) { return n === 2 ? { x: e.yo.x, y: e.yo.y + YO2_DY } : n === 3 ? { x: e.yo.x + YO3_DX, y: e.yo.y } : e.yo; }
+    function yoPt(n) { var d = YO_PTS[n] || YO_PTS[1]; return d[0] || d[1] ? { x: e.yo.x + d[0], y: e.yo.y + d[1] } : e.yo; }
     function findS(id) { var ss = f.strings || []; for (var i = 0; i < ss.length; i++) if (ss[i].id === id) return ss[i]; return null; }
     function pt(id) {
       if (memo.hasOwnProperty(id)) return memo[id];
@@ -169,10 +171,10 @@
     for (var j = 1; j <= N; j++) {
       var u = j / N, src = won[j] ? won[j].f : null, bd = 9;
       if (!src) old.forEach(function (f) { var d = Math.abs((f.u == null ? 1 : f.u) - u); if (d < bd) { bd = d; src = f; } });
-      var c = clone(src || base || { points: {}, strings: [] }); delete c.yo; delete c.nudge; c.u = Math.round(u * 10000) / 10000;
+      var c = clone(src || base || { points: {}, strings: [] }); delete c.yo; delete c.nudge; c.u = Math.round(u * 10000) / 10000; c.i = j - 1;
       out.push(c);
     }
-    b.frames = out;
+    b.frames = out; b.n = N;
   }
 
   /* ---------- the trick as a row of frames ---------- */
@@ -187,9 +189,12 @@
         if (b.type === 'part') { var n = Math.max(1, b.reps || 1); for (var r = 0; r < n; r++) walk(b.blocks || [], li, b, r); return; }
         if (b.type === 'pose') { var y = P(b.frame.yo); out.push({ f: b.frame, list: list, li: li, top: T, part: part, rep: rep, k: 0, yo: y }); prev = y; prevF = b.frame; return; }
         var tm = timing(b.pts, b.speed, b);
-        if (!b.frames || b.frames.length !== tm.length) remap(b, tm.length, (b.frames && b.frames[b.frames.length - 1]) || prevF);   // (no frames yet: posed as the frame before)
+        // (made again when its timing has changed; frames deleted from it stay deleted until then. No frames yet: posed as
+        // the frame before. A path saved before frames kept their place: each in its own place if they all fit)
+        if (b.n == null && b.frames && b.frames.length === tm.length) { b.n = tm.length; b.frames.forEach(function (f, j) { f.i = j; }); }
+        if (!b.frames || b.n !== tm.length) remap(b, tm.length, (b.frames && b.frames[b.frames.length - 1]) || prevF);
         var st = { x: prev.x, y: prev.y };
-        b.frames.forEach(function (f, j) { var q = tm[j], n2 = f.nudge || { x: 0, y: 0 }; out.push({ f: f, list: list, li: li, top: T, part: part, rep: rep, k: j, path: b, start: st, yo: { x: st.x + q.x + n2.x, y: st.y + q.y + n2.y } }); });
+        b.frames.forEach(function (f, j) { var q = tm[f.i != null ? Math.min(f.i, tm.length - 1) : j], n2 = f.nudge || { x: 0, y: 0 }; out.push({ f: f, list: list, li: li, top: T, part: part, rep: rep, k: j, path: b, start: st, yo: { x: st.x + q.x + n2.x, y: st.y + q.y + n2.y } }); });
         if (b.frames.length) { prev = out[out.length - 1].yo; prevF = b.frames[b.frames.length - 1]; }
       });
     }
@@ -199,7 +204,7 @@
   function sceneOf(e, show) {
     var w = world(e), points = {};
     pointIds(e.f).forEach(function (id) { var q = w.pt(id); if (q) points[id] = { x: q.x, y: q.y, ride: !!(e.f.points && e.f.points[id] && e.f.points[id].ride) }; });
-    return { yo: e.yo, yo2: w.yoPt(2), yo3: w.yoPt(3), points: points, lines: (e.f.strings || []).map(function (s) { return { id: s.id, front: !!s.front, pts: w.lineOfS(s, show && show.id === s.id ? show.i : -1) }; }) };
+    return { yo: e.yo, yoPts: [1, 2, 3, 4, 5].map(function (n) { return w.yoPt(n); }), points: points, lines: (e.f.strings || []).map(function (s) { return { id: s.id, front: !!s.front, pts: w.lineOfS(s, show && show.id === s.id ? show.i : -1) }; }) };
   }
   // smooth playback: between two posed frames, the yoyo (both its points), every point and each string (the same
   // string in both: each spread into the same number of points along it, so a different number of points still blends)
@@ -213,12 +218,14 @@
     }
     return out;
   }
-  function blend(A, B, f) {
+  // M: the first frame's own strings and points worked out with the yoyo where it is at this moment, for anything in the
+  // first frame only (a string deleted at the next frame stays on the yoyo until it goes, instead of being left behind)
+  function blend(A, B, f, M) {
     var points = {};
-    Object.keys(A.points).forEach(function (id) { var a = A.points[id], b = B.points[id]; points[id] = b ? { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ride: a.ride } : a; });
-    return { yo: lerp(A.yo, B.yo, f), yo2: lerp(A.yo2, B.yo2, f), yo3: lerp(A.yo3, B.yo3, f), points: points, lines: A.lines.map(function (la) {
+    Object.keys(A.points).forEach(function (id) { var a = A.points[id], b = B.points[id]; points[id] = b ? { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ride: a.ride } : (M && M.points[id]) || a; });
+    return { yo: lerp(A.yo, B.yo, f), yoPts: A.yoPts.map(function (p, i) { return lerp(p, B.yoPts[i], f); }), points: points, lines: A.lines.map(function (la) {
       var lb = null; B.lines.forEach(function (x) { if (x.id === la.id) lb = x; });
-      if (!lb) return la;   // (gone in the next frame: it goes at the change)
+      if (!lb) { var lm = null; if (M) M.lines.forEach(function (x) { if (x.id === la.id) lm = x; }); return lm || la; }   // (gone in the next frame: it goes at the change, on the yoyo till then)
       var ra = resample(la.pts, N_BLEND), rb = resample(lb.pts, N_BLEND);
       return { id: la.id, front: f < 0.5 ? la.front : lb.front, pts: ra.map(function (p, i) { return lerp(p, rb[i], f); }) };
     }) };
@@ -227,7 +234,8 @@
   function sceneAt(flat, t) {
     var x = Math.max(0, t) * FPS, k = Math.floor(x);
     if (k >= flat.length - 1) return sceneOf(flat[flat.length - 1]);
-    return blend(sceneOf(flat[k]), sceneOf(flat[k + 1]), x - k);
+    var A = flat[k], B = flat[k + 1], f = x - k;
+    return blend(sceneOf(A), sceneOf(B), f, sceneOf({ f: A.f, yo: lerp(A.yo, B.yo, f) }));
   }
 
   /* ---------- tricks saved before: version 2 (frames only), version 3 (blocks, fingers moved per frame) ---------- */
@@ -252,6 +260,6 @@
     framesOf(t.blocks, function (f) { f.points = f.points || {}; f.strings = f.strings || []; });
     return t;
   }
-  window.TRICK_PLAYER = { FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, YO2_DY: YO2_DY, YO3_DX: YO3_DX, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
+  window.TRICK_PLAYER = { FPS: FPS, SPEED: SPEED, FINGERS: FINGERS, YO_PTS: YO_PTS, stuck: stuck, world: world, resolve: resolve, encode: encode, lineOf: lineOf, shownIdx: shownIdx,
     along: along, nearestOn: nearestOn, pointIds: pointIds, timing: timing, remap: remap, flatten: flatten, framesOf: framesOf, sceneOf: sceneOf, sceneAt: sceneAt, duration: duration, convert: convert };
 })();
