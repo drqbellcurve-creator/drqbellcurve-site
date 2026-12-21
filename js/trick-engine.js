@@ -96,6 +96,19 @@
     }
     return { samples: samples, dur: Math.max(t, 1 / FPS), start: S, end: cur, length: total, pieces: pieces, dx: dx, dy: dy };
   }
+  // a slack shape: its points (u, v) with the ends (0, 0) and (1, 0), as a smooth curve of SLN points evenly spaced along it
+  var SLN = 22;
+  function reshape(pts) {
+    var all = [{ x: 0, y: 0 }].concat(pts.map(P)).concat([{ x: 1, y: 0 }]), cu = catmull(all), n = all.length - 1, sm = [{ x: 0, y: 0, d: 0 }];
+    for (var i = 1; i <= 16 * n; i++) { var q = cu(i / 16), l = sm[sm.length - 1]; sm.push({ x: q.x, y: q.y, d: l.d + Math.hypot(q.x - l.x, q.y - l.y) }); }
+    var tot = sm[sm.length - 1].d, out = [], j = 0;
+    for (var k = 0; k < SLN; k++) {
+      var want = tot * k / (SLN - 1); while (j < sm.length - 2 && sm[j + 1].d < want) j++;
+      var a = sm[j], b = sm[j + 1], u = b.d > a.d ? Math.max(0, Math.min(1, (want - a.d) / (b.d - a.d))) : 0;
+      out.push({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
+    }
+    return out;
+  }
   function build(trick) {
     var ch = FINGERS[trick.char || 'zip'] || FINGERS.zip, pivots = {};
     (trick.pivots || []).forEach(function (p) { pivots[p.id] = { x: p.x, y: p.y }; });
@@ -136,6 +149,29 @@
         x += a.x + (b.x - a.x) * u; y += a.y + (b.y - a.y) * u;
       });
       return { x: x, y: y };
+    }
+    // slack (phase 4, stop motion): a piece of a string, between two of its points, drawn in shapes at key frames; the
+    // frames between blend. A shape is kept relative to the piece's ends (u along it, v across it, in its lengths), so it
+    // moves with them. trick.slack: [{ s, seg: [end, end], keys: [{ sec, t, pts: [[u, v] ...] }] }]; no points = taut.
+    var SL = (trick.slack || []).map(function (run) {
+      var ks = (run.keys || []).map(function (k) { var sec = secs[k.sec]; return sec ? { time: sec.t0 + (k.t || 0), shape: reshape(k.pts || []), taut: !(k.pts || []).length } : null; })
+        .filter(Boolean).sort(function (a, b) { return a.time - b.time; });
+      return { s: run.s, key: segKey(run.seg[0], run.seg[1]), first: JSON.stringify(run.seg[0]), keys: ks };
+    }).filter(function (r) { return r.keys.length; });
+    function slackAt(sid, key, t) {
+      var run = null; SL.forEach(function (r) { if (r.s === sid && r.key === key) run = r; });
+      if (!run) return null;
+      var K = run.keys, eps = 1e-6;
+      if (t < K[0].time - eps || t > K[K.length - 1].time + eps) return null;
+      var i = 0; while (i < K.length - 1 && K[i + 1].time <= t + eps) i++;
+      var a = K[i], b = K[i + 1], sh;
+      if (!b || b.time - a.time < eps) { if (a.taut) return null; sh = a.shape; }
+      else {
+        if (a.taut && b.taut) return null;
+        var f = (t - a.time) / (b.time - a.time); f = f * f * (3 - 2 * f);
+        sh = a.shape.map(function (p, j) { var q = b.shape[j]; return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f }; });
+      }
+      return { run: run, shape: sh };
     }
     var total = Math.max(t0, moveEnds, 1 / FPS);
     function yoAt(t) {
@@ -198,12 +234,21 @@
       });
       return { yo: yo, routes: S2, strs: S2.map(function (s) {
         var L = pts(s); L.front = s.front; L.id = s.id;
+        // the slack pieces: their in-between points, in the picture
+        L.slack = {};
+        for (var j = 0; j < s.route.length - 1; j++) {
+          var sl = slackAt(s.id, segKey(s.route[j], s.route[j + 1]), t); if (!sl) continue;
+          var fwd = JSON.stringify(s.route[j]) === sl.run.first, A = fwd ? L[j] : L[j + 1], B = fwd ? L[j + 1] : L[j], dx = B.x - A.x, dy = B.y - A.y;
+          var mid = sl.shape.slice(1, -1).map(function (q) { return { x: A.x + q.x * dx - q.y * dy, y: A.y + q.x * dy + q.y * dx }; });
+          L.slack[j] = fwd ? mid : mid.reverse();
+        }
         L.segFront = s.route.slice(1).map(function (a, j) { var k = segKey(s.route[j], a); return k in s.segFront ? s.segFront[k] : s.front; });   // (each piece: in front of the yoyo or behind)
         return L;
       }) };
     }
     var markers = [];
     secs.forEach(function (s, i) { if (i) markers.push({ time: s.t0, type: 'section', label: 'Section ' + (i + 1) }); });
+    (trick.slack || []).forEach(function (run) { (run.keys || []).forEach(function (k) { var sec = secs[k.sec]; if (sec) markers.push({ time: sec.t0 + (k.t || 0), type: (k.pts || []).length ? 'slack' : 'taut', label: run.s + ' ' + ((k.pts || []).length ? 'slack' : 'taut') + ' ' + aName(run.seg[0]) + '–' + aName(run.seg[1]) }); }); });
     [PV, FV].forEach(function (V) { Object.keys(V).forEach(function (id) { V[id].moves.forEach(function (m) { markers.push({ time: m.t0, type: 'pmove', label: id + ' moves' }); }); }); });
     events.forEach(function (e) { if (e.type === 'pass') return; markers.push({ time: e.time, type: e.type, label: e.type + ' ' + e.s + (e.at ? ' ' + aName(e.at) : '') + (e.seg ? ' ' + aName(e.seg[0]) + '–' + aName(e.seg[1]) : '') }); });
     return { total: total, fps: FPS, frames: Math.max(1, Math.round(total * FPS)), sections: secs, at: at, markers: markers, fingers: ch, pivots: pivots, pivotAt: pivotAt, fingerAt: fingerAt };

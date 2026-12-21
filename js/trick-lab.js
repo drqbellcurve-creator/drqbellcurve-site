@@ -8,6 +8,7 @@
    Phase 3 (this): strings, each end on a finger, a pivot, the yoyo or a point along another string; one sweeping across a
    finger or pivot stops the playback and asks: catch it or pass by. Release, in front of the yoyo or behind it, move an
    end, take a string away, the maker's own pivots, and the stretch warning (each string's length, 700 unless set).
+   Phase 4: slack, stop motion: a piece of string shaped at key frames (relative to its ends), blended between.
    The trick itself is data (see js/trick-engine.js); this file is the tool. */
 (function () {
   'use strict';
@@ -93,8 +94,8 @@
       btn('t-curve', 'Curve', 'A smooth curve through points you click') + btn('t-free', 'Freehand') + '<span class="sep"></span>' + btn('del', 'Delete piece') + btn('undo', 'Undo', 'Undo (Ctrl+Z)') +
       '<span class="sep"></span><label>Speed <input type="range" min="0.25" max="3" step="0.05" data-v="speed"></label><span class="arc-fr" data-v="speedv"></span>' +
       '<span class="sep"></span><label><input type="checkbox" data-v="snap" checked> Snap to fingers</label></div>' +
-    '<div class="arc-tlrow"><span class="lbl">Strings</span>' + btn('t-string', '+ String', 'Click one end, then the other: a finger, a pivot, the yoyo or another string') + btn('t-pivot', '+ Pivot', 'Click to place a pivot; click one to take it away') + btn('t-pmove', 'Animate point', 'Press on a finger point or one of your pivots and draw where it goes') + '<span class="sep"></span><span class="arc-warn"></span></div>' +
-    '<div class="arc-ask" hidden></div><div class="arc-strs"></div><div class="arc-strs arc-pvs"></div>' +
+    '<div class="arc-tlrow"><span class="lbl">Strings</span>' + btn('t-string', '+ String', 'Click one end, then the other: a finger, a pivot, the yoyo or another string') + btn('t-pivot', '+ Pivot', 'Click to place a pivot; click one to take it away') + btn('t-slack', 'Slack', 'Shape a piece of string frame by frame') + btn('t-pmove', 'Animate point', 'Press on a finger point or one of your pivots and draw where it goes') + '<span class="sep"></span><span class="arc-warn"></span></div>' +
+    '<div class="arc-ask" hidden></div><div class="arc-strs"></div><div class="arc-strs arc-pvs"></div><div class="arc-strs arc-sls"></div>' +
     '<div class="arc-tlrow">' + btn('new', 'New trick', 'Start again from a breakaway') + btn('test', 'Load the test trick') + '</div>' +
     '<p class="arc-labnote"></p>';
   var tl = tools.querySelector('.arc-tl'), fr = tools.querySelector('.arc-fr'), playBtn = tools.querySelector('[data-a="play"]'), note = tools.querySelector('.arc-labnote');
@@ -106,6 +107,7 @@
     curve: 'Click points for the curve to pass through; double-click or press Enter to finish (Esc to drop it).',
     string: 'Click where the new string’s first end goes (a finger, a pivot, the yoyo or another string), then its other end. It appears at the playhead.',
     pivot: 'Click to place a pivot a string can catch on (it has no finger: anywhere you like). Click a pivot to take it away.',
+    slack: 'Click a piece of string to pick it, then drag its points: this frame becomes a key frame, and the frames between key frames blend. Double-click the string for a new point; Alt-click or right-click a point to take it away. Drop a point on a finger or pivot to catch the string there. ← → step a frame; the frames either side show faintly.',
     pmove: 'Press on a finger point (K, B, W, NI, J, M) or one of your pivots and draw where it goes. It sets off at the playhead’s frame; its speed is in the list below.',
     free: 'Hold the mouse down and draw; it becomes a smooth curve through points when you let go.'
   };
@@ -182,7 +184,12 @@
     // the strings and the yoyo, at the playhead
     var sc = E.at(t);
     function sCol(L) { return polyLen(L) > lenOf(L.id) ? 'rgb(255, 90, 70)' : COL.string; }   // (stretched past its length: red)
-    function pieces(front) { sc.strs.forEach(function (L) { var col = sCol(L); for (var j = 0; j < L.length - 1; j++) if (!!L.segFront[j] === front) poly([L[j], L[j + 1]], k, col, 2 * 1.95); }); }
+    function line(L, j) { return [L[j]].concat((L.slack && L.slack[j]) || []).concat([L[j + 1]]); }
+    if (tool === 'slack') [-1, 1].forEach(function (d) {   // (onion skin: the frames either side)
+      var tt = t + d / FPS; if (tt < 0 || tt > E.total) return;
+      E.at(tt).strs.forEach(function (L) { for (var j = 0; j < L.length - 1; j++) poly(line(L, j), k, d < 0 ? 'rgba(140,255,140,.35)' : 'rgba(255,160,40,.3)', 2); });
+    });
+    function pieces(front) { sc.strs.forEach(function (L) { var col = sCol(L); for (var j = 0; j < L.length - 1; j++) if (!!L.segFront[j] === front) poly(line(L, j), k, col, 2 * 1.95); }); }
     pieces(false);
     var im = yoyoPic(), y = VIEW.map(sc.yo), w = SH.SPRITE.w * VIEW.yoScale, h = SH.SPRITE.h * VIEW.yoScale;
     if (ready(im)) {
@@ -192,6 +199,7 @@
     pieces(true);
     var c = firstAsk(); if (c && t >= c.time - 0.5 / FPS) { dot(c, k, 11, null, 'rgb(255, 160, 40)'); dot(c, k, 15, null, 'rgb(255, 160, 40)'); }
     if (strPend) dot(strPend, k, 7, 'rgb(140, 255, 140)');
+    if (tool === 'slack' && slackSel) { var hh = handles(); if (hh) { poly([hh.info.A, hh.info.B], k, 'rgba(140,255,140,.35)', 1, [3, 4]); hh.pts.forEach(function (q) { dot(q, k, 5, hh.key ? 'rgb(140, 255, 140)' : null, 'rgb(140, 255, 140)'); }); dot(hh.info.A, k, 3, '#fff'); dot(hh.info.B, k, 3, '#fff'); } }
     ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, 0, 0, cv.width, cv.height);
     drawTimeline(); renderStrs();
   }
@@ -309,7 +317,7 @@
     var pv = (trick.pivots || []).filter(function (x) { return x.id === id; })[0]; if (!pv) return [];
     if (!pv.moves && make) pv.moves = []; return pv.moves || [];
   }
-  function allMoveLists() { var L = []; (trick.pivots || []).forEach(function (pv) { if (pv.moves) L.push(pv.moves); }); Object.keys(trick.fingerMoves || {}).forEach(function (n) { L.push(trick.fingerMoves[n]); }); return L; }
+  function allMoveLists() { var L = []; (trick.pivots || []).forEach(function (pv) { if (pv.moves) L.push(pv.moves); }); (trick.slack || []).forEach(function (r) { L.push(r.keys); }); Object.keys(trick.fingerMoves || {}).forEach(function (n) { L.push(trick.fingerMoves[n]); }); return L; }
   function simplify(raw, space) {
     var SPACE = space || 60, out = [], acc = 0;
     for (var i = 1; i < raw.length; i++) { acc += Math.hypot(raw[i].x - raw[i - 1].x, raw[i].y - raw[i - 1].y); if (acc >= SPACE) { out.push(raw[i]); acc = 0; } }
@@ -318,10 +326,11 @@
   }
   var drag = null;   // (edit: what's being dragged)
   cv.addEventListener('mousedown', function (e) {
-    if (window.ARCADE.tab !== 'lab' || e.button !== 0) return;
+    if (window.ARCADE.tab !== 'lab' || (e.button !== 0 && !(e.button === 2 && tool === 'slack'))) return;
     stop();
     var p = evPoint(e), S = chainEnd();
     if (stringClick(p)) return;
+    if (tool === 'slack') { slackDown(e, p); return; }
     if (tool === 'pmove') {
       var hit = null, hd = 14 / U;
       points(t).forEach(function (pt) { var d = Math.hypot(pt.x - p.x, pt.y - p.y); if (d < hd) { hd = d; hit = { id: pt.a.f || pt.a.p, finger: !!pt.a.f, x: pt.x, y: pt.y }; } });
@@ -347,6 +356,7 @@
   cv.addEventListener('mousemove', function (e) {
     if (window.ARCADE.tab !== 'lab') return;
     var p = evPoint(e);
+    if (sdrag) { slackMove(p); return; }
     if (drag) { dragTo(drag, snap(p)); return; }
     if (!pending) return;
     if (pending.kind === 'pfree') { var lq = pending.raw[pending.raw.length - 1]; if (Math.hypot(lq.x - p.x, lq.y - p.y) > 6) pending.raw.push(p); draw(); return; }
@@ -358,6 +368,7 @@
     if (pending.kind === 'curve') { pending.mouse = snap(p); draw(); }
   });
   window.addEventListener('mouseup', function () {
+    if (sdrag) slackUp();
     if (drag) { drag = null; rebuild(); save(); draw(); syncUI(); }
     if (pending && pending.kind === 'pfree') {
       var o = pending.raw[0], pts2 = simplify(pending.raw.slice(1), 30), id = pending.id, isF = pending.finger; pending = null;
@@ -371,6 +382,7 @@
       if (pts.length) addPiece({ type: 'curve', pts: pts.map(function (q2) { return [q2.x, q2.y]; }) }); else { pending = null; draw(); }
     }
   });
+  cv.addEventListener('contextmenu', function (e) { if (tool === 'slack') e.preventDefault(); });
   cv.addEventListener('dblclick', function () { if (pending && pending.kind === 'curve' && pending.pts.length) { pending.mouse = null; addPiece(pendingPiece()); } });
   // edit: the handle under the pointer (a piece's end, a curve's point, a circle's middle)
   function pick(p) {
@@ -526,11 +538,11 @@
     return false;
   }
   // the list of the strings at the playhead, and the question when one sweeps across a finger
-  var strsBox = tools.querySelector('.arc-strs'), pvsBox = tools.querySelector('.arc-pvs'), askBox = tools.querySelector('.arc-ask'), warn = tools.querySelector('.arc-warn');
+  var strsBox = tools.querySelector('.arc-strs'), pvsBox = tools.querySelector('.arc-pvs'), slsBox = tools.querySelector('.arc-sls'), askBox = tools.querySelector('.arc-ask'), warn = tools.querySelector('.arc-warn');
   function firstAsk() { return CROSS.length ? CROSS[0] : null; }
   function renderStrs() {
     var sc = E.at(t), c = firstAsk(), ask = c && t >= c.time - 0.5 / FPS ? c : null;
-    var sig = JSON.stringify([sc.routes, trick.pivots, trick.fingerMoves, trick.lens, moving, ask && [ask.s, ask.time], CROSS.length, STRETCH.length]);
+    var sig = JSON.stringify([sc.routes, trick.pivots, trick.fingerMoves, trick.slack, slackSel, (trick.slack || []).map(function (r) { return !!keyAtT(r); }), trick.lens, moving, ask && [ask.s, ask.time], CROSS.length, STRETCH.length]);
     if (sig === strSig) return; strSig = sig;
     strsBox.innerHTML = sc.routes.map(function (r) {
       var mids = r.route.slice(1, -1).map(function (a, i) {
@@ -553,6 +565,12 @@
         return ' <span>moves at frame ' + Math.round(at0 * FPS) + '</span> <label>Speed <input type="range" min="0.1" max="2" step="0.05" data-v="pspeed" data-f="' + pv.f + '" data-id="' + pv.id + '" data-m="' + i + '" value="' + (m.speed || 0.4) + '"></label>' + btn('pmdel" data-f="' + pv.f + '" data-id="' + pv.id + '" data-m="' + i, 'Delete move');
       }).join('');
       return '<div class="arc-str"><b>' + pv.id + '</b>' + (mv || ' <i>stays put (Animate point to move it)</i>') + '</div>';
+    }).join('');
+    slsBox.innerHTML = (trick.slack || []).map(function (r, i) {
+      var on = slackSel && slackSel.s === r.s && slackSel.key === TE.segKey(r.seg[0], r.seg[1]), here = keyAtT(r);
+      return '<div class="arc-str"><b>' + r.s + '</b> slack on ' + nm(r.seg[0]) + '–' + nm(r.seg[1]) + ': ' + r.keys.length + (r.keys.length === 1 ? ' key frame' : ' key frames') + (on ? ' (picked)' : '') + ' ' +
+        btn('slpick" data-n="' + i, 'Pick') + btn('sltaut" data-n="' + i, 'Taut here', 'A key frame here with the string straight: to ease it back to taut') +
+        (here ? btn('slkdel" data-n="' + i, 'Delete this frame’s key') : '') + btn('slclr" data-n="' + i, 'Clear slack') + '</div>';
     }).join('');
     if (ask) {
       askBox.hidden = false;
@@ -578,17 +596,118 @@
     }
   }
 
+  /* ---------- slack (phase 4, stop motion): pick a piece of string, drag its points; that frame becomes a key frame,
+     and the frames between key frames blend. Before the first and after the last it's taut ---------- */
+  var slackSel = null, sdrag = null;
+  function keyTime(k) { var s3 = E.sections[k.sec]; return s3 ? s3.t0 + (k.t || 0) : -1; }
+  function findRun(sid, key) { var r = null; (trick.slack || []).forEach(function (x) { if (x.s === sid && TE.segKey(x.seg[0], x.seg[1]) === key) r = x; }); return r; }
+  function keyAtT(run) { var k = null; if (run) run.keys.forEach(function (x) { if (Math.abs(keyTime(x) - t) < 0.5 / FPS) k = x; }); return k; }
+  // the picked piece at the playhead: its ends (in the run's direction) and where it is in the string
+  function segInfo(sel2) {
+    if (!sel2) return null;
+    var sc = E.at(t), out = null;
+    sc.routes.forEach(function (r, k) {
+      if (r.id !== sel2.s || out) return;
+      for (var j = 0; j < r.route.length - 1; j++) if (TE.segKey(r.route[j], r.route[j + 1]) === sel2.key) {
+        var fwd = sameA(r.route[j], sel2.seg[0]), L = sc.strs[k];
+        out = { j: j, A: fwd ? L[j] : L[j + 1], B: fwd ? L[j + 1] : L[j], L: L, r0: r.route[j], r1: r.route[j + 1] }; break;
+      }
+    });
+    return out;
+  }
+  function toUV(p, A, B) { var dx = B.x - A.x, dy = B.y - A.y, l2 = dx * dx + dy * dy || 1, px = p.x - A.x, py = p.y - A.y; return [Math.round((px * dx + py * dy) / l2 * 1000) / 1000, Math.round((-px * dy + py * dx) / l2 * 1000) / 1000]; }
+  function fromUV(q, A, B) { var dx = B.x - A.x, dy = B.y - A.y; return { x: A.x + q[0] * dx - q[1] * dy, y: A.y + q[0] * dy + q[1] * dx }; }
+  // the points to start this frame's shape from: the key frames either side (blended if they match), or straight
+  function startPts(run) {
+    if (!run || !run.keys.length) return [[0.25, 0], [0.5, 0], [0.75, 0]];
+    var before = null, after = null;
+    run.keys.forEach(function (k) { var kt = keyTime(k); if (kt <= t && (!before || kt > keyTime(before))) before = k; if (kt > t && (!after || kt < keyTime(after))) after = k; });
+    var a = before || after, b = after || before;
+    if (a && b && a !== b && a.pts.length === b.pts.length && a.pts.length) { var f = (t - keyTime(a)) / (keyTime(b) - keyTime(a)); return a.pts.map(function (p, i) { return [p[0] + (b.pts[i][0] - p[0]) * f, p[1] + (b.pts[i][1] - p[1]) * f]; }); }
+    var src = (a && a.pts.length) ? a : (b && b.pts.length) ? b : null;
+    return src ? src.pts.map(function (p) { return p.slice(); }) : [[0.25, 0], [0.5, 0], [0.75, 0]];
+  }
+  // this frame's key (made if asked)
+  function ensureKey(make) {
+    var run = findRun(slackSel.s, slackSel.key), k = keyAtT(run);
+    if (k || !make) return k;
+    if (!run) { run = { s: slackSel.s, seg: slackSel.seg, keys: [] }; (trick.slack = trick.slack || []).push(run); }
+    var si = secAt(t); k = { sec: si, t: Math.max(0, t - E.sections[si].t0), pts: startPts(run) }; run.keys.push(k);
+    return k;
+  }
+  function handles() {
+    var info = segInfo(slackSel); if (!info) return null;
+    var run = findRun(slackSel.s, slackSel.key), k = keyAtT(run), pts = k ? k.pts : startPts(run);
+    return { info: info, key: !!k, pts: pts.map(function (q) { return fromUV(q, info.A, info.B); }) };
+  }
+  // a click in slack: a point to drag (or take away), the string to add a point to, or a piece of string to pick
+  function slackDown(e, p) {
+    var h = handles(), r = 10 / U;
+    if (h) {
+      var hi = -1, bd = r; h.pts.forEach(function (q, i) { var d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; hi = i; } });
+      if (hi >= 0) {
+        if (e.altKey || e.button === 2) { change(function () { var k = ensureKey(true); k.pts.splice(hi, 1); }); return; }
+        undo.push(JSON.stringify(trick)); ensureKey(true); sdrag = { i: hi }; E = TE.build(trick); draw(); return;
+      }
+    }
+    if (e.button !== 0) return;
+    // the piece of string under the pointer (with its slack)
+    var sc = E.at(t), best = null; bd = 10 / U;
+    sc.strs.forEach(function (L, k) {
+      for (var j = 0; j < L.length - 1; j++) {
+        var line = [L[j]].concat((L.slack && L.slack[j]) || []).concat([L[j + 1]]);
+        for (var m = 0; m < line.length - 1; m++) {
+          var A = line[m], B = line[m + 1], l2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), u = l2 ? Math.max(0, Math.min(1, ((p.x - A.x) * (B.x - A.x) + (p.y - A.y) * (B.y - A.y)) / l2)) : 0;
+          var d = Math.hypot(A.x + (B.x - A.x) * u - p.x, A.y + (B.y - A.y) * u - p.y);
+          if (d < bd) { bd = d; var r0 = sc.routes[k].route[j], r1 = sc.routes[k].route[j + 1]; best = { s: L.id, key: TE.segKey(r0, r1), seg: [r0, r1] }; }
+        }
+      }
+    });
+    if (!best) { slackSel = null; strSig = ''; draw(); return; }
+    var again = slackSel && slackSel.s === best.s && slackSel.key === best.key;
+    if (!again) { var run0 = findRun(best.s, best.key); if (run0) best.seg = run0.seg; slackSel = best; strSig = ''; draw(); return; }
+    if (e.detail >= 2) {   // (a double-click on the picked piece: a new point there)
+      var info = segInfo(slackSel); if (!info) return;
+      var uv = toUV(p, info.A, info.B);
+      change(function () { var k = ensureKey(true), i = 0; while (i < k.pts.length && k.pts[i][0] < uv[0]) i++; k.pts.splice(i, 0, uv); });
+    }
+  }
+  function slackMove(p) {
+    var info = segInfo(slackSel), k = ensureKey(false); if (!info || !k) return;
+    var near = null, nd = 14 / U;
+    points(t).forEach(function (pt) { if (sameA(pt.a, info.r0) || sameA(pt.a, info.r1)) return; var d = Math.hypot(pt.x - p.x, pt.y - p.y); if (d < nd) { nd = d; near = pt; } });
+    sdrag.snap = near;
+    k.pts[sdrag.i] = toUV(near || p, info.A, info.B);
+    E = TE.build(trick); draw();
+  }
+  function slackUp() {
+    var d = sdrag; sdrag = null;
+    if (d.snap) {   // (dropped on a finger or pivot: the string is caught there)
+      var info = segInfo(slackSel), k = ensureKey(false);
+      if (info && k) { k.pts.splice(d.i, 1); var at = d.snap.a; rebuild(); addEvent({ type: 'catch', s: slackSel.s, at: at, i: info.j + 1 }); slackSel = null; syncUI(); return; }
+    }
+    rebuild(); save(); draw(); syncUI();
+  }
+
   /* ---------- the buttons, keys and checkboxes ---------- */
   tools.addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b) return;
     var a = b.getAttribute('data-a');
     if (a === 'play') { if (playing) stop(); else play(); }
     else if (a === 'back') frameStep(-1); else if (a === 'fwd') frameStep(1); else if (a === 'start') { stop(); setT(0); }
-    else if (a.indexOf('t-') === 0) { tool = a.slice(2); pending = null; strPend = null; moving = null; syncUI(); draw(); }
+    else if (a.indexOf('t-') === 0) { tool = a.slice(2); pending = null; strPend = null; moving = null; if (tool !== 'slack') slackSel = null; strSig = ''; syncUI(); draw(); }
     else if (/^(catch|pass|yofront|yobehind|land)$/.test(a)) decide(a);
     else if (a === 'sfront') { var id = b.getAttribute('data-s'), r0 = E.at(t).routes.filter(function (r) { return r.id === id; })[0]; if (r0) addEvent({ type: 'front', s: id, front: !r0.front }); }
     else if (a === 'srel') { var id2 = b.getAttribute('data-s'), r1 = E.at(t).routes.filter(function (r) { return r.id === id2; })[0]; if (r1) addEvent({ type: 'release', s: id2, at: r1.route[+b.getAttribute('data-i')] }); }
     else if (a === 'smove') { var mv = { s: b.getAttribute('data-s'), end: +b.getAttribute('data-end') }; moving = moving && moving.s === mv.s && moving.end === mv.end ? null : mv; strPend = null; note.textContent = moving ? 'Click where this end goes now: a finger, a pivot, the yoyo or another string.' : HINT[tool]; strSig = ''; draw(); }
+    else if (/^sl(pick|taut|kdel|clr)$/.test(a)) {
+      var run = (trick.slack || [])[+b.getAttribute('data-n')]; if (!run) return;
+      var sel3 = { s: run.s, key: TE.segKey(run.seg[0], run.seg[1]), seg: run.seg };
+      if (a === 'slpick') { tool = 'slack'; slackSel = sel3; strSig = ''; syncUI(); draw(); }
+      else if (a === 'sltaut') { slackSel = sel3; change(function () { var k = ensureKey(true); k.pts = []; }); }
+      else if (a === 'slkdel') { var kk = keyAtT(run); change(function () { run.keys.splice(run.keys.indexOf(kk), 1); if (!run.keys.length) trick.slack.splice(trick.slack.indexOf(run), 1); }); }
+      else if (a === 'slclr' && confirm('Clear all the slack on this piece of string?')) { change(function () { trick.slack.splice(trick.slack.indexOf(run), 1); if (slackSel && slackSel.key === sel3.key) slackSel = null; }); }
+    }
     else if (a === 'pmdel') { var pid = b.getAttribute('data-id'), pf = b.getAttribute('data-f') === '1', mi = +b.getAttribute('data-m'); change(function () { moveList(pid, pf).splice(mi, 1); }); }
     else if (a === 'sdel') { var id3 = b.getAttribute('data-s'); if (confirm('Take string ' + id3 + ' away from here on?')) addEvent({ type: 'remove', s: id3 }); }
     else if (a === 'secprev' || a === 'secnext') { cs = Math.max(0, Math.min(trick.sections.length - 1, cs + (a === 'secnext' ? 1 : -1))); sel = -1; pending = null; t = E.sections[cs].t0; syncUI(); draw(); }
