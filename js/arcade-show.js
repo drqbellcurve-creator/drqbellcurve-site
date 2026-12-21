@@ -325,5 +325,6 @@
   });
   // (the box's width settles once the page is laid out: the lettering follows it)
   window.addEventListener('load', pickRedraw); setTimeout(pickRedraw, 500);
-  window.ARCADE_SHOW = { shows: shows, throwIt: throwIt, trick: function () { return shows[0] ? shows[0].kind : 'rancid'; }, setTrick: function (k) { if (shows[0]) setTrick(shows[0], k); } };
+  // (the Trick Laboratory, js/trick-lab.js, draws with the same characters, sizes and button)
+  window.ARCADE_SHOW = { chars: CHARS, SPRITE: SPRITE, PIX: PIX, COL: COL, drawBtn: drawBtn, btnBox: btnBox, fit: fit, shows: shows, throwIt: throwIt, trick: function () { return shows[0] ? shows[0].kind : 'rancid'; }, setTrick: function (k) { if (shows[0]) setTrick(shows[0], k); } };
 })();
