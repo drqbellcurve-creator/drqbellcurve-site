@@ -531,13 +531,15 @@
   function leaveRule() {
     if (!busy() || M.solo === 'practice' || (!M.online && !M.solo)) return 'free';
     if (M.mode === 'lap' || M.mode === 'again' || M.overNext || M.sdone) return 'free';   // (the match is decided)
-    if (M.solo === 'post') return 'block';
+    if (M.solo === 'post') return 'free';   // (posting your own Best of 3: just abandoned, nothing kept; see leftTab)
     return 'forfeit';
   }
   // the arcade's other tab, picked: practice just stops; a forfeit leaves the match (the server records it)
   function leftTab(how) {
     if (how === 'forfeit') { gone(''); return; }
     if (M.solo === 'practice' && busy()) { M.solo = null; M.mode = 'title'; M.t = 0; }
+    // a Best of 3 you were posting: abandoned (the server only keeps one once all its games are played, so it isn't one of yours)
+    else if (M.solo === 'post' && busy() && !M.sdone) gone('');
   }
   // this player's own board tells the server (and so the other player) what happens on it
   me.onPress = function (tt, k) { if (M.online) send({ t: 'ev', tt: tt, key: k, round: me.round, pts: me.pts }); };
