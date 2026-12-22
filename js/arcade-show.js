@@ -21,9 +21,9 @@
   var REST = [[{ x: 240, y: 641 }, { x: TRAPEZE.x, y: TRAPEZE.y + 4 }, { x: 786, y: 598 }], [{ x: TRAPEZE.x + 4, y: TRAPEZE.y - 3 }, { x: 789, y: 584 }]];
   var REPS = 5, HOLD = 0.7;   // Yuuki Slack's reps (the user: 5); how long the end of a throw stays before he's back at rest
   // their speeds: Green Triangle at Escolar's, the swing in the 1.5 mount at Buddha's first-round pace (eased between the
-  // two); Buddha's Revenge a little quicker than ZIP's first round, with one last move: from the 1.5 mount it swings back
-  // over between the hands and lands in the trapeze he starts in
-  var B_RATE = 1.1, BUD_RATE = 1.35, LAND_T = 0.85, LAND_TOP = { x: 513, y: 360 };
+  // two); Buddha's Revenge a little quicker than ZIP's first round: the breakaway and one rep, and it stays still in the
+  // 1.5 mount it ends in (the user, 2026-12-21: no move back into the trapeze) until the next throw
+  var B_RATE = 1.1, BUD_RATE = 1.35;
 
   /* ---------- the characters ---------- */
   function ready(i) { return !!(i && i.complete && i.naturalWidth > 0); }
@@ -78,6 +78,50 @@
     yoScale: BM.s * BM.k   // (ZIP's picture pixels to the box: the yoyo comes out smaller on him)
   };
 
+  // Bubble Mode, whole (the user, 2026-12-21, for Rancid Milk): his full body as big as the box allows (hood top, picture
+  // row 54, BF.pad below the box's top; his shoes' bottom, row 1103, BF.pad above its bottom), well right of the trick
+  // dropdown, with the title and hint to his right. The trick is fitted to his hands: on each hand his thumb tip, index
+  // fingertip and the curled fingers just under the index take the matching ZIP points (BF.pts: ZIP's -> his, in the
+  // original 864 x 1152 picture's pixels); everything is scaled and turned by the best fit of those six (the yoyo's
+  // path, the strings, the yoyo's size), and bent near the hands just enough to land each point exactly on his
+  var BF = { top: 54, bottom: 1103, cx: 432, pad: 12, at: 470 };
+  BF.k = (H - 2 * BF.pad) / (BF.bottom - BF.top);
+  BF.pts = [
+    [{ x: 240, y: 641 }, { x: 413, y: 499 }],   // K (ZIP: the knot, on the throwhand's thumb): his throwhand's thumb tip
+    [{ x: 291, y: 712 }, { x: 436, y: 580 }],   // W (the throwhand's pointing finger, near its tip): his throwhand's index fingertip
+    [{ x: 190, y: 700 }, { x: 413, y: 558 }],   // B (the throwhand's back, past the fingers): his curled fingers under the index
+    [{ x: 786, y: 593 }, { x: 657, y: 489 }],   // NI (the other hand's index finger): his other index fingertip
+    [{ x: 718, y: 550 }, { x: 604, y: 445 }],   // J (the other hand's thumb tip): his other thumb tip
+    [{ x: 770, y: 648 }, { x: 613, y: 499 }]    // M (the other hand's curled middle finger): his curled fingers under that index
+  ];
+  (function () {
+    var P = BF.pts, n = P.length, mz = { x: 0, y: 0 }, mb = { x: 0, y: 0 }, a = 0, b = 0, d = 0;
+    P.forEach(function (q) { mz.x += q[0].x / n; mz.y += q[0].y / n; mb.x += q[1].x / n; mb.y += q[1].y / n; });
+    P.forEach(function (q) { var x = q[0].x - mz.x, y = q[0].y - mz.y, u = q[1].x - mb.x, v = q[1].y - mb.y; a += x * u + y * v; b += x * v - y * u; d += x * x + y * y; });
+    a /= d; b /= d; BF.s = Math.hypot(a, b);
+    BF.sim = function (p) { return { x: mb.x + a * (p.x - mz.x) - b * (p.y - mz.y), y: mb.y + b * (p.x - mz.x) + a * (p.y - mz.y) }; };
+    // what's left over at each point, spread smoothly round it (gaussian, SIG of ZIP's pixels) so each lands exactly
+    var SIG = 45, kern = function (p, q) { var dx = p.x - q.x, dy = p.y - q.y; return Math.exp(-(dx * dx + dy * dy) / (SIG * SIG)); };
+    var M = P.map(function (r) { return P.map(function (c) { return kern(r[0], c[0]); }); });
+    function solve(rhs) {   // (6 x 6, Gauss-Jordan)
+      var A = M.map(function (row, i) { return row.concat([rhs[i]]); });
+      for (var c = 0; c < n; c++) { var p = c; for (var r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; var t = A[c]; A[c] = A[p]; A[p] = t;
+        for (var r2 = 0; r2 < n; r2++) if (r2 !== c) { var f = A[r2][c] / A[c][c]; for (var j = c; j <= n; j++) A[r2][j] -= f * A[c][j]; } }
+      return A.map(function (row, i) { return row[n] / row[i]; });
+    }
+    var wx = solve(P.map(function (q) { return q[1].x - BF.sim(q[0]).x; })), wy = solve(P.map(function (q) { return q[1].y - BF.sim(q[0]).y; }));
+    BF.warp = function (p) { var q = BF.sim(p); P.forEach(function (c, i) { var w = kern(p, c[0]); q.x += wx[i] * w; q.y += wy[i] * w; }); return q; };
+  })();
+  CHARS.bubblefull = {
+    pic: CHARS.bubble.pic,
+    map: function (p) { var q = BF.warp(p); return { x: BF.at + (q.x - BF.cx) * BF.k, y: BF.pad + (q.y - BF.top) * BF.k }; },
+    drawPic: function (g, k) {
+      var c = CHARS.bubble.pic, r = c.naturalWidth / 864;
+      g.drawImage(c, 0, BF.top * r, 864 * r, (BF.bottom - BF.top) * r, (BF.at - BF.cx * BF.k) * k, BF.pad * k, 864 * BF.k * k, (BF.bottom - BF.top) * BF.k * k);
+    },
+    yoScale: BF.s * BF.k
+  };
+
   /* ---------- the tricks in the dropdown ---------- */
   // engine: how it plays (its own clock); char: who does it; the card's lines (a Trick Laboratory trick will carry its
   // maker's username as its credit)
@@ -86,7 +130,8 @@
     yuuki: { label: 'Yuuki Slack', title: 'YUUKI SLACK', engine: 'yuuki', char: 'zip', by: 'Yuuki Spencer', credit: 'milkandoj' },
     green: { label: 'Green Triangle', title: 'GREEN TRIANGLE', engine: 'green', char: 'zip', by: 'Paul Escolar', credit: 'milkandoj' },
     buddha: { label: 'Buddha’s Revenge', title: 'BUDDHA’S REVENGE', engine: 'buddha', char: 'zip', by: 'Mick Lunzer', credit: 'milkandoj' },
-    greenbubble: { label: 'Green Triangle (Bubble Mode)', title: 'GREEN TRIANGLE', engine: 'green', char: 'bubble', by: 'Paul Escolar', credit: 'milkandoj' }
+    greenbubble: { label: 'Green Triangle (Bubble Mode)', title: 'GREEN TRIANGLE', engine: 'green', char: 'bubble', by: 'Paul Escolar', credit: 'milkandoj' },
+    rancidbubble: { label: 'Rancid Milk (Bubble Mode)', title: 'RANCID MILK', engine: 'rancid', char: 'bubblefull', by: 'Spencer Berry', credit: 'milkandoj', textX: 840 }
   };
   var TAB = 'library';
   function have(k) { var t = TRICKS[k], e = t && t.engine; return e === 'rancid' ? !!RK : e === 'yuuki' ? !!YK : e === 'buddha' || e === 'green' ? !!TK : e === 'lab' ? !!window.TRICK_PLAYER : false; }
@@ -131,20 +176,16 @@
     var e = eng(sh);
     if (e === 'lab') { var lt = TRICKS[sh.kind]; if (!lt.flat) { labLoad(sh.kind, function () { throwIt(sh); }); return; } sh.run = { t: 0, end: -1, flat: lt.flat }; return; }
     if (e === 'rancid') sh.run = { t: 0, end: -1 };
-    else if (e === 'buddha') sh.run = { tt: 0, end: -1, seg: 'trick', lt: 0 };
+    else if (e === 'buddha') sh.run = { tt: 0, end: -1 };
     else if (e === 'green') sh.run = { seg: 'throw', tt: TK.ESC_THROW.a, end: -1 };
     else sh.run = { seg: 'm1', tt: YK.m1a, rep: 0, later: false, end: -1 };
   }
   function step(sh, dt) {
     var r = sh.run, e = eng(sh); if (!r) return;
-    if (r.end >= 0) { r.end += dt; if (r.end > HOLD) sh.run = null; return; }
+    if (r.end >= 0) { r.end += dt; if (r.end > HOLD && !r.stay) sh.run = null; return; }
     if (e === 'rancid') { r.t += dt; if (r.t >= RK.total) { r.t = RK.total; r.end = 0; } return; }
     if (e === 'lab') { var D = window.TRICK_PLAYER.duration(r.flat); r.t += dt; if (r.t >= D) { r.t = D; r.end = 0; } return; }
-    if (e === 'buddha') {
-      if (r.seg === 'land') { r.lt += dt; if (r.lt >= LAND_T) { r.lt = LAND_T; r.end = 0; } return; }
-      r.tt += dt * BUD_RATE; if (r.tt >= TK.TRICKS[0].end) { r.tt = TK.TRICKS[0].end; r.seg = 'land'; r.lt = 0; }
-      return;
-    }
+    if (e === 'buddha') { r.tt += dt * BUD_RATE; if (r.tt >= TK.TRICKS[0].end) { r.tt = TK.TRICKS[0].end; r.end = 0; r.stay = true; } return; }
     if (e === 'green') {
       var swing = (r.seg === 'throw' && r.tt > TK.ESC_THROW.m15 - 0.5) || (r.seg === 'green' && r.tt < TK.GREEN_SHORT.a + TK.GSW_T);
       var want = swing ? B_RATE : TK.TRICKS[1].rate;
@@ -180,12 +221,6 @@
     if (e === 'rancid') {
       var A = RK.at(r.t);   // (js/zip-rancid.js holds its string ends on the yoyo itself now: ZIP and here alike)
       return { yo: A.yo, back: A.strs.filter(function (L) { return !L.front; }), front: A.strs.filter(function (L) { return L.front; }) };
-    }
-    if (e === 'buddha' && r.seg === 'land') {
-      // over the top between the hands (a curve through LAND_TOP) and down into the trapeze; the strings as at rest
-      var u = r.lt / LAND_T; u = u * u * (3 - 2 * u);
-      var Y0 = TK.posAt(TK.TRICKS[0].end), v = 1 - u, P = { x: v * v * Y0.x + 2 * v * u * LAND_TOP.x + u * u * TRAPEZE.x, y: v * v * Y0.y + 2 * v * u * LAND_TOP.y + u * u * TRAPEZE.y };
-      return { yo: P, back: [[{ x: 240, y: 641 }, { x: P.x, y: P.y + 4 }, { x: 786, y: 598 }], [{ x: P.x + 4, y: P.y - 3 }, { x: 789, y: 584 }]], front: [] };
     }
     if (e === 'buddha' || e === 'green') {   // (js/zip-trick.js: the step it's in, its strings as straight lines)
       var tt = e === 'green' && r.seg === 'throw' ? Math.min(r.tt, TK.ESC_THROW.m15) : r.tt;
@@ -230,8 +265,9 @@
     g.fillStyle = COL.blue; g.fillRect(0, 0, sh.buf.width, sh.buf.height);
     // the title and the hint: plain yellow, the game's lettering
     g.fillStyle = COL.yellow; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.font = 'bold ' + Math.round(28 * k) + 'px ' + FONT; g.fillText(TRICKS[sh.kind].title, W / 2 * k, 78 * k);   // (below the trick dropdown in the corner)
-    if (!sh.run) { g.font = 'bold ' + Math.round(26 * k) + 'px ' + FONT; g.fillText('Press ↑ to throw', W / 2 * k, 112 * k); }   // (only while nothing's playing)
+    var tx = TRICKS[sh.kind].textX || W / 2;   // (the middle; or off to the side, clear of a character who fills the box)
+    g.font = 'bold ' + Math.round(28 * k) + 'px ' + FONT; g.fillText(TRICKS[sh.kind].title, tx * k, 78 * k);   // (below the trick dropdown in the corner)
+    if (!sh.run || (sh.run.stay && sh.run.end > HOLD)) { g.font = 'bold ' + Math.round(26 * k) + 'px ' + FONT; g.fillText('Press ↑ to throw', tx * k, 112 * k); }   // (only while nothing's playing)
     if (ready(c.pic)) c.drawPic(g, k);
     var sc = scene(sh);
     strings(g, c, sc.back, k);
