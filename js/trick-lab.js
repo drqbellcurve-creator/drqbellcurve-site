@@ -138,7 +138,7 @@
     '.arc-ucap{font:11px "Times New Roman",Times,serif;color:rgb(140,200,255);min-height:13px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.arc-tlrow select{font:bold 13px Georgia,serif;color:var(--blue);background:#fff;border:2px solid var(--yellow);max-width:230px}' +
     '.arc-labtip{margin:4px 0 0;font:13px Georgia,serif;color:var(--yellow)}' +
-    '.arc-labnote{margin:6px 0 0;font-style:italic;font-size:12px;color:rgba(255,255,255,.85);min-height:1.2em}';
+    '.arc-labnote{margin:2px 0 4px;font-style:italic;font-size:12px;color:rgba(255,255,255,.85);min-height:1.2em}';
   document.head.appendChild(css);
   gameBox.classList.add('arc-labjoin-top'); lbBox.classList.add('arc-labjoin-bot');
   var prevTab = window.ARCADE.onTab;
@@ -205,12 +205,12 @@
     '<div class="arc-tlrow" data-v="strrow"></div>' +
     '<div class="arc-tlrow" data-v="ptrow"></div>' +
     '<div class="arc-tlrow"><span class="arc-ucol">' + btn('undo', 'Undo') + '<span class="arc-ucap" data-v="ucap"></span></span><span class="arc-ucol">' + btn('redo', 'Redo') + '<span class="arc-ucap" data-v="rcap"></span></span></div>' +
+    '<p class="arc-labnote"></p>' +   // (the user, 2026-12-22: the help text right under Undo, Redo and their captions)
     '<div class="arc-tlrow"><span class="lbl">My tricks</span><select data-v="mytricks" aria-label="My tricks"></select>' +
       btn('tnew', 'New') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') + btn('texp', 'Export') + btn('timp', 'Import') +
       '<input type="file" accept=".json,application/json" data-v="impfile" hidden>' + btn('submit', 'Submit to Trick Library <span class="arc-subarr" aria-hidden="true">▾</span>') + btn('sendback', 'Send back to Trick Library') + '</div>' +
     '<div class="arc-tlrow" data-v="subform" style="display:none"></div>' +
-    '<div class="arc-tlrow" data-v="subs" style="display:none"></div>' +
-    '<p class="arc-labnote"></p>';
+    '<div class="arc-tlrow" data-v="subs" style="display:none"></div>';
   var film = tools.querySelector('.arc-film'), fr = tools.querySelector('.arc-fr'), playBtn = tools.querySelector('[data-a="play"]'), note = tools.querySelector('.arc-labnote'), impFile = tools.querySelector('[data-v="impfile"]');
   function q(x) { return tools.querySelector(x); }
   var HINT = {
