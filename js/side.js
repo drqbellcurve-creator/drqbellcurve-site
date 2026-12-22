@@ -88,21 +88,22 @@
     '.arc-bub.arc-yo{right:52px}' +
     '.arc-bub.arc-cartbtn{right:78px}' +
     // the cart box: the items (a small photo, the name, the option, − n +, Remove, the price), the subtotal, Checkout
-    '.arc-cartbox{padding:2px 6px 7px;font:13px/1.3 "Times New Roman",Times,serif;color:#fff}' +
-    // (the thumbnail, square, as tall as the two lines beside it)
-    '.arc-crow{display:grid;grid-template-columns:36px minmax(0,1fr);gap:2px 6px;align-items:center;padding:5px 3px;margin:0 -3px;border-bottom:1px solid rgba(242,32,15,.6);transition:box-shadow .9s,background-color .9s}' +
+    '.arc-cartbox{padding:2px 5px 7px;font:13px/1.3 "Times New Roman",Times,serif;color:#fff}' +
+    // (the user, 2026-12-21: first line the small square thumbnail and the name across the rest; second line, the whole
+    // width, the option, − n +, Remove, and the price at the right)
+    '.arc-crow{display:grid;grid-template-columns:30px minmax(0,1fr);gap:2px 4px;align-items:center;padding:5px 3px;margin:0 -3px;border-bottom:1px solid rgba(242,32,15,.6);transition:box-shadow .9s,background-color .9s}' +
     '.arc-crow.flash{box-shadow:inset 0 0 0 2px var(--yellow);background-color:rgba(255,240,31,.14);transition:none}' +
-    '.arc-cph{grid-row:1/3;align-self:center;width:36px;height:36px;line-height:0}.arc-cph img{width:100%;height:100%;object-fit:contain}' +
+    '.arc-cph{align-self:center;width:30px;height:30px;line-height:0}.arc-cph img{width:100%;height:100%;object-fit:contain}' +
     '.arc-cl1,.arc-cl2{display:flex;align-items:center;gap:4px;min-width:0}' +
-    '.arc-cl1{align-items:flex-start}.arc-cl1 .arc-cname{flex:1;min-width:0;overflow-wrap:anywhere}' +
-    '.arc-cl2{flex-wrap:wrap;gap:1px}.arc-cl2 .arc-copt{flex:0 1 auto;min-width:1.5em;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.arc-cl1 .arc-cname{flex:1;min-width:0;overflow-wrap:break-word}' +
+    '.arc-cl2{grid-column:1/3;flex-wrap:wrap;gap:1px}.arc-cl2 .arc-copt{flex:0 1 auto;min-width:1.5em;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.arc-cl2 .arc-pm{width:14px;height:14px;font-size:11px}.arc-cl2 .q{min-width:9px}' +
     '.arc-cl2 .arc-link{margin-left:3px;font-size:10.5px}' +
-    '.index-head .arc-col .arc-cname{display:block;font:bold 12px/1.25 Georgia,serif;color:var(--yellow);text-decoration:none}' +
+    '.index-head .arc-col .arc-cname{display:block;font:bold 11.5px/1.25 Georgia,serif;color:var(--yellow);text-decoration:none}' +
     '.index-head .arc-col a.arc-cname:hover{background:var(--sticker);color:var(--red)}' +
     '.index-head .arc-col .arc-copt{display:block;font-style:italic;font-size:12px}' +
     '.index-head .arc-col .arc-cout{display:block;font:bold 12px Georgia,serif;color:var(--red)}' +
-    '.arc-cl2 .q{text-align:center}.index-head .arc-col .arc-cl1 .t{flex:none;font-weight:bold;font-size:12px}' +
+    '.arc-cl2 .q{text-align:center}.index-head .arc-col .arc-cl2 .t{flex:none;margin-left:auto;padding-left:4px;font-weight:bold;font-size:12px}' +
     '.arc-pm:disabled{opacity:.4;cursor:default}' +
     '.arc-pm{font:bold 12px/1 Georgia,serif;width:17px;height:17px;padding:0;cursor:pointer;color:var(--red);background:var(--yellow);border:2px outset var(--yellow);border-radius:0}' +
     '.arc-pm:hover,.arc-pm:focus-visible{background:var(--red);color:var(--yellow);border-color:var(--red);outline:none}' +
@@ -545,7 +546,7 @@
     if (!secCart || !secCart.open) return;
     if (!cartBody) { secCart.body.appendChild(el('div', 'arc-h', 'Cart')); cartBody = el('div', 'arc-cartbox'); secCart.body.appendChild(cartBody); }
     cartBody.innerHTML = '';
-    if (!c.length) { cartBody.appendChild(el('p', 'arc-cnote', 'Your cart is empty. The premium line awaits you in the Store.')); var a = el('a', 'arc-cname', 'Visit the Store'); a.href = 'SHOP.html'; cartBody.appendChild(a); return; }
+    if (!c.length) { cartBody.appendChild(el('p', 'arc-cnote', 'Your cart is empty.')); var a = el('a', 'arc-cname', 'Visit the Store'); a.href = 'SHOP.html'; a.style.display = 'inline-block'; cartBody.appendChild(a); return; }   // (the link's highlight just its words)
     if (!prods) { cartBody.appendChild(el('p', 'arc-cnote', failed ? 'The store couldn’t be reached.' : 'Loading…')); if (!failed) loadProds(); return; }
     loadProds();   // (fresh prices and stock, now and then)
     var total = 0;
@@ -560,7 +561,6 @@
       // first line: the name, and its price; second: the option, − n +, Remove
       var l1 = el('div', 'arc-cl1'), nm = el(p ? 'a' : 'span', 'arc-cname', p ? p.name : it.slug); if (p) nm.href = 'product.html?p=' + encodeURIComponent(p.slug);
       l1.appendChild(nm);
-      if (!gone && !out) { l1.appendChild(el('span', 't', money(each * it.qty))); total += each * it.qty; }
       var l2 = el('div', 'arc-cl2');
       l2.appendChild(gone ? el('span', 'arc-cout', 'No longer available') : out ? el('span', 'arc-cout', 'Sold out') : el('span', 'arc-copt', o ? o.name : ''));
       function step(d) { var cc = cartItems(); if (!cc[idx]) return; cc[idx].qty = Math.min(99, cc[idx].qty + d); if (cc[idx].qty < 1) cc.splice(idx, 1); cartSave(cc); }
@@ -571,6 +571,7 @@
         l2.appendChild(mi); l2.appendChild(el('span', 'q', String(it.qty))); l2.appendChild(pl);
       }
       var rm = el('button', 'arc-link', 'Remove'); rm.type = 'button'; rm.onclick = function () { var cc = cartItems(); cc.splice(idx, 1); cartSave(cc); }; l2.appendChild(rm);
+      if (!gone && !out) { l2.appendChild(el('span', 't', money(each * it.qty))); total += each * it.qty; }
       row.appendChild(l1); row.appendChild(l2);
       var wait = flashUntil - Date.now();   // (lit for a moment, then fading; still lit if the box is redrawn meanwhile)
       if (flashKey === it.slug + '|' + (it.opt || 0) && wait > 0) { row.classList.add('flash'); setTimeout(function () { row.classList.remove('flash'); }, wait); }
