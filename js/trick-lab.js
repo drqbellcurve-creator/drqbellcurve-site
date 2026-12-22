@@ -152,7 +152,7 @@
     back: 'Goes to the frame before.\n←',
     fwd: 'Goes to the next frame.\n→',
     add: 'Adds a copy of this frame right after it. Change the copy a little to make the next step of the animation.\nN',
-    del: 'Deletes this frame. To delete several, pick them on the filmstrip first: drag across them, or click one and Shift-click another. Undo brings them back.\nDelete (with frames picked)',
+    del: 'Deletes this frame. To delete several (the button then says Delete frames), pick them on the filmstrip first: drag across them, or click one and Shift-click another. Undo brings them back.\nDelete (with frames picked)',
     onion: 'Shows the frame before in green and the frame after in orange, faintly. Also shows where each point moves next.\nO',
     showpath: 'Shows the yo-yo’s path as a dotted line, with a dot for each frame.',
     showpts: 'Shows the six finger points and their names while you edit.',
@@ -228,7 +228,8 @@
     sel.innerHTML = index.list.map(function (x) { return '<option value="' + x.id + '"' + (x.id === curId ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
     [].forEach.call(tools.querySelectorAll('[data-a^="t-"]'), function (b) { b.classList.toggle('on', b.getAttribute('data-a') === 't-' + tool); });
     var e = E(), inPath = !!e.path, lk = locked(e);
-    q('[data-a="del"]').disabled = flat.length < 2;
+    var pkd = picked(), delB = q('[data-a="del"]');
+    delB.disabled = flat.length < 2; delB.textContent = pkd && pkd.b > pkd.a ? 'Delete frames' : 'Delete frame';   // (more than one picked: plural, the user 2026-12-22)
     q('[data-a="add"]').disabled = lk;
     q('[data-a="sendback"]').style.display = trick.lib && adminKey() ? '' : 'none';
     q('[data-a="submit"]').style.display = trick.lib ? 'none' : '';
@@ -676,7 +677,10 @@
   function picked() { return range ? { a: Math.min(range.a, range.b), b: Math.max(range.a, range.b) } : null; }
   // frames deleted (a path's: that moment goes, the yoyo skipping to the next one's place; the rest of the path stays)
   function deleteFrames(a, b) {
-    if (b - a + 1 >= flat.length) { noteOverride = 'A trick needs at least one frame.'; syncUI(); return; }
+    // every frame picked (the user, 2026-12-22): all but the first go, and the first stays
+    var all = a <= 0 && b >= flat.length - 1;
+    if (all) a = 1;
+    if (flat.length < 2 || a > b) { noteOverride = 'A trick needs at least one frame.'; syncUI(); return; }
     var gone = flat.slice(a, b + 1).map(function (e) { return { e: e, blk: e.list[e.li] }; });
     change(function () {
       gone.forEach(function (x) {
@@ -685,6 +689,7 @@
       });
       range = null; rangeFrom = null; cur = Math.min(a, flat.length - 1);
     }, a === b ? 'Delete frame ' + (a + 1) : 'Delete frames ' + (a + 1) + '–' + (b + 1));
+    if (all) { noteOverride = 'Deleted every frame but the first (a trick keeps at least one). Undo brings them back.'; syncUI(); }
   }
   // a trick saved with parts (since taken out): its frames as plain blocks, linked repeats as separate copies
   function unpart(t) {
