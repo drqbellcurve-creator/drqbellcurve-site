@@ -73,16 +73,16 @@
     // the photos: the big one, ◀ ▶ under it, and the small ones to pick
     var viewer = el('div', 'st-view'), big = el('img', 'st-big'), at = 0;
     big.alt = p.name; viewer.appendChild(big);
-    var nav = el('div', 'st-flip'), prev = el('button', 'st-btn st-small', '◀'), next = el('button', 'st-btn st-small', '▶'), thumbs = el('div', 'st-thumbs');
-    prev.type = next.type = 'button'; prev.setAttribute('aria-label', 'Previous photo'); next.setAttribute('aria-label', 'Next photo');
+    // (the thumbnails under it pick a photo; a click on the big one moves to the next, round to the first again)
+    var nav = el('div', 'st-flip'), thumbs = el('div', 'st-thumbs');
     function show(i) {
       if (!p.photos.length) return;
       at = (i + p.photos.length) % p.photos.length; big.src = p.photos[at].full;
       [].forEach.call(thumbs.children, function (t, j) { t.classList.toggle('on', j === at); });
     }
-    prev.onclick = function () { show(at - 1); }; next.onclick = function () { show(at + 1); };
+    if (p.photos.length > 1) { big.classList.add('st-more'); big.title = 'Next photo'; big.onclick = function () { show(at + 1); }; }
     p.photos.forEach(function (ph, i) { var t = el('button', 'st-thumb'); t.type = 'button'; var im = el('img'); im.src = ph.thumb; im.alt = 'Photo ' + (i + 1); t.appendChild(im); t.onclick = function () { show(i); }; thumbs.appendChild(t); });
-    if (p.photos.length > 1) { nav.appendChild(prev); nav.appendChild(thumbs); nav.appendChild(next); }
+    if (p.photos.length > 1) nav.appendChild(thumbs);
     if (p.photos.length) { box.appendChild(viewer); box.appendChild(nav); }
     box.appendChild(el('h3', 'st-title', p.name));
     var price = el('p', 'st-pprice'); box.appendChild(price);
