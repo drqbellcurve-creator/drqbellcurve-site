@@ -700,7 +700,7 @@
       '<label>Trick name <input type="text" data-v="sname" maxlength="40"></label>' +
       '<label title="' + esc(TIP.inv) + '">Invented by <input type="text" data-v="sinv" maxlength="40"></label>' +
       (u ? '<span class="soft">Animation credit: <b style="color:var(--yellow)"></b></span>' : '<label title="' + esc(TIP.uname) + '">Your username <input type="text" data-v="suser" maxlength="12" placeholder="pick one"></label>') +
-      btn('ssend', 'Send') + btn('scancel', 'Cancel') + '<span class="soft" style="flex-basis:100%;font-size:12px;font-style:italic">Tricks are reviewed by hand. Approved tricks appear in the Trick Library within a few days.</span><span style="flex-basis:100%;font-size:12px;font-style:italic;font-weight:bold;color:var(--red)">Standout tricks may become ZIP mini games.</span>';
+      btn('ssend', 'Send') + btn('scancel', 'Cancel') + '<span class="soft" style="flex-basis:100%;font-size:12px;font-style:italic">Tricks are reviewed by hand. Approved tricks appear in the Trick Library within a few days.</span><span style="flex-basis:100%;font-size:12px;font-style:italic;font-weight:bold;color:var(--red)">Standout tricks will become ZIP mini games.</span>';
     if (u) subForm.querySelector('b').textContent = u;
     subForm.querySelector('[data-v="sname"]').value = entry(curId).name === 'Untitled trick' ? '' : entry(curId).name;
     subForm.style.display = ''; subForm.querySelector('[data-v="sname"]').focus();
