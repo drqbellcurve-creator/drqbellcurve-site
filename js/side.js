@@ -37,7 +37,7 @@
   css.textContent =
     // the column: from the header line down, a little way out to the right of the page's column. It never scrolls:
     // it's as tall as what's open in it, past the page's foot if need be, with some blue below the last box
-    '.arc-col{position:absolute;top:100%;left:calc(100% + 26px);width:160px;z-index:30;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding-bottom:48px}' +
+    '.arc-col{position:absolute;top:100%;left:calc(100% + 12px);width:160px;z-index:30;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding-bottom:48px}' +
     '.arc-col.under{position:static;width:auto;margin:0 0 18px;padding-bottom:0}' +
     // (it hangs from the header, whose own b, span and img looks mustn't reach in)
     '.index-head .arc-col b,.index-head .arc-col span{display:inline;font-size:inherit;line-height:inherit;font-family:inherit;color:inherit}' +
@@ -176,7 +176,7 @@
     col.style.top = '';
     if (!head) { col.remove(); return; }
     if (getComputedStyle(head).position === 'static') head.style.position = 'relative';
-    var lb = document.querySelector('.lbbox'), r = head.getBoundingClientRect(), fits = r.right + 26 + 160 + 8 <= document.documentElement.clientWidth;
+    var lb = document.querySelector('.lbbox'), r = head.getBoundingClientRect(), fits = r.right + 12 + 160 + 8 <= document.documentElement.clientWidth;
     col.classList.toggle('under', !fits && !!lb);
     col.classList.toggle('inside', !fits && !lb);
     if (!fits && lb) { if (col.previousSibling !== lb) lb.parentNode.insertBefore(col, lb.nextSibling); }
