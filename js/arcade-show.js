@@ -119,13 +119,28 @@
     var ex = B.x - A.x, ey = B.y - A.y, c = d2 < 1 ? BF.s : (ex * dx + ey * dy) / d2, sn = d2 < 1 ? 0 : (ey * dx - ex * dy) / d2;
     for (var m = i; m <= j; m++) { var x = L[m].x - a.x, y = L[m].y - a.y; out[m] = { x: A.x + c * x - sn * y, y: A.y + sn * x + c * y }; }
   }
+  // the yoyo carrying the slack (the user, 2026-12-21): where the slack goes behind the yoyo (round its axle), that
+  // stretch is placed by the yoyo exactly as in the regular version, only scaled and turned with the trick, so it stays
+  // on the yoyo and the yoyo never runs ahead of it; the stretches between (out to his hands) are each scaled as one.
+  // YO_R: the yoyo picture's visible disc (155 x 169 of its 178 x 194), in ZIP's picture pixels
+  var YO_R = { x: 78, y: 85 }, YO_FADE = 3;
+  BF.lin = function (v) { var q = BF.sim({ x: v.x, y: v.y }), o = BF.sim({ x: 0, y: 0 }); return { x: q.x - o.x, y: q.y - o.y }; };
   BF.slack = function (L, yo) {
     var n = L.length; if (n < 3) return L.map(BF.warp);
-    // where it rides on the yoyo (if it does), it's cut in two there: each half keeps its shape and they meet on the yoyo
-    var cut = -1, best = 3;
-    if (yo) for (var i = 1; i < n - 1; i++) { var d = Math.hypot(L[i].x - yo.x, L[i].y - yo.y); if (d < best) { best = d; cut = i; } }
-    var out = [];
-    if (cut > 0) { piece(L, 0, cut, out); piece(L, cut, n - 1, out); } else piece(L, 0, n - 1, out);
+    // the whole string scaled and turned as one, by where its two ends land (its shape is the original's)
+    var a = L[0], b = L[n - 1], A = BF.warp(a), B = BF.warp(b), dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy || 1;
+    var ex = B.x - A.x, ey = B.y - A.y, c = (ex * dx + ey * dy) / d2, sn = (ey * dx - ex * dy) / d2;
+    var out = L.map(function (p) { var x = p.x - a.x, y = p.y - a.y; return { x: A.x + c * x - sn * y, y: A.y + sn * x + c * y }; });
+    if (!yo) return out;
+    // near the yoyo: eased onto where it is by the yoyo in the regular version (fully, wherever it's behind the yoyo;
+    // fading out over YO_FADE more of the yoyo's radius), so the yoyo carries it and never runs ahead of it
+    var Y = BF.warp(yo);
+    for (var i = 1; i < n - 1; i++) {
+      var r = Math.hypot((L[i].x - yo.x) / YO_R.x, (L[i].y - yo.y) / YO_R.y); if (r >= 1 + YO_FADE) continue;
+      var w = r <= 1 ? 1 : 1 - (r - 1) / YO_FADE; w = w * w * (3 - 2 * w);
+      var v = { x: (L[i].x - yo.x) * BF.s, y: (L[i].y - yo.y) * BF.s };   // (just scaled: the yoyo picture is drawn upright)
+      out[i] = { x: out[i].x + (Y.x + v.x - out[i].x) * w, y: out[i].y + (Y.y + v.y - out[i].y) * w };
+    }
     return out;
   };
   CHARS.bubblefull = {
