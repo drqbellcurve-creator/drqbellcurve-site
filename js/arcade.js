@@ -43,6 +43,9 @@
     '.arc-banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:var(--blue);border:3px solid var(--yellow);padding:16px 24px 14px;text-align:center;min-width:320px;box-shadow:0 0 0 4px var(--red)}' +
     '.arc-banner b{display:block;font:bold 24px Georgia,serif;color:var(--yellow);margin:0 0 4px}' +
     '.arc-banner span{display:block;font:italic 15px "Times New Roman",Times,serif;color:#fff;margin:0 0 12px}' +
+    // a line over the game (the user, 2026-12-21): plain yellow lettering, no card; it fades away
+    '.arc-line{position:absolute;left:4%;right:4%;top:13%;z-index:40;text-align:center;font:bold 18px Georgia,serif;color:var(--yellow);pointer-events:none;transition:opacity .5s}' +
+    '.arc-line.fade{opacity:0}' +
     '.arc-btn{font:bold 15px Georgia,serif;color:var(--red);background:var(--yellow);border:2px solid var(--yellow);padding:4px 14px;margin:0 6px;cursor:pointer;border-radius:0}' +
     '.arc-btn:hover{color:var(--yellow);background:var(--red);border-color:var(--red)}' +
     '.arc-btn.no{color:#fff;background:transparent;border-color:#fff}.arc-btn.no:hover{color:var(--red);background:#fff}' +
@@ -63,8 +66,18 @@
   tabBorder(); window.addEventListener('resize', tabBorder);
   function pickTab(g, first) {
     if (!GAMES[g]) g = 'zip';
-    // (a live 1v1 match keeps its tab till it's over)
-    if (!first && g !== 'buddha' && window.B1V1 && window.B1V1.busy && window.B1V1.busy()) { flash('Finish the match first'); return; }
+    // leaving Buddha's Revenge 1v1 (the user, 2026-12-21): practice, or a match that's decided, never stops you; a live
+    // match or someone's Best of 3 being taken: the first click warns, a second click (while the warning shows) leaves
+    // and forfeits; posting your own Best of 3: not till it's played
+    var B = window.B1V1;
+    if (!first && g !== 'buddha' && A.tab === 'buddha' && B && B.leaveRule) {
+      var rule = B.leaveRule();
+      if (rule === 'block') { flash('Finish the match first', 1600); return; }
+      if (rule === 'forfeit') {
+        if (!(armed && Date.now() < armed)) { armed = Date.now() + WARN_MS; flash('Leaving now counts as a forfeit. Click again to leave.', WARN_MS - 500); return; }
+        armed = 0; clearFlash(); B.leftTab('forfeit');
+      } else B.leftTab('free');
+    }
     A.tab = g;
     document.documentElement.classList.add('arc-ready');
     scrs.concat(lbs).forEach(function (el) { el.classList.toggle('arc-off', el.getAttribute('data-g') !== g); });
@@ -76,9 +89,15 @@
     if (!first) try { history.replaceState(null, '', location.pathname + q); } catch (e) {}
     if (document.activeElement && document.activeElement.blur && document.activeElement.classList.contains('arc-tab')) document.activeElement.blur();   // (arrow keys back to the game)
   }
-  function flash(msg) {
-    var f = document.createElement('div'); f.className = 'arc-banner'; f.innerHTML = '<b></b>'; f.firstChild.textContent = msg;
-    gameBox.appendChild(f); setTimeout(function () { f.remove(); }, 1600);
+  var WARN_MS = 4000, armed = 0, flashEl = null, flashT = 0;
+  function clearFlash() { if (flashEl) { flashEl.remove(); flashEl = null; } clearTimeout(flashT); }
+  // one line of plain yellow lettering over the game, sized to the box, fading after ms
+  function flash(msg, ms) {
+    clearFlash();
+    var f = flashEl = document.createElement('div'); f.className = 'arc-line'; f.textContent = msg;
+    f.style.fontSize = Math.max(13, Math.round(gameBox.clientWidth * 0.031)) + 'px';
+    gameBox.appendChild(f);
+    flashT = setTimeout(function () { f.classList.add('fade'); flashT = setTimeout(function () { if (flashEl === f) clearFlash(); }, 500); }, ms || 1600);
   }
   // the Trick Laboratory: coming soon (drawn as the games are: yellow Georgia on the blue)
   [].forEach.call(document.querySelectorAll('canvas.arc-soon'), function (c) {

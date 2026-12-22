@@ -477,7 +477,7 @@
     else if (m.t === 'match') {
       them.name = String(m.opp && m.opp.name || 'PLAYER').slice(0, 12); them.hitman = m.opp && m.opp.yoyo === 'hitman';
       them.yoyo = m.opp && /^[a-z0-9]{1,16}$/.test(m.opp.yoyo || '') ? m.opp.yoyo : 'red'; me.yoyo = myYoyo();
-      me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.overNext = false; SFX.start();
+      me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.overNext = false; M.forfeit = false; SFX.start();
     }
     else if (m.t === 'game') { if (m.n === 1) { me.wins = 0; them.wins = 0; } startGame(m.n, m.seed >>> 0); }
     else if (m.t === 'ev') them.queue.push({ tt: +m.tt, key: m.key });
@@ -498,6 +498,13 @@
       if (M.lapper === them && them.phase === 'run') them.queue.push({ tt: them.tt, snag: true, why: '' });
       M.lapper = null;
       M.mode = 'between'; M.t = 2.6 - 1.2;   // a moment to see the snag, then the match's end
+    }
+    else if (m.t === 'left' && m.forfeit) {
+      [me, them].forEach(function (b) { if (b.phase === 'run' || b.goT > 0) { b.phase = 'done'; b.goT = 0; } });
+      me.wins = m.wins[0]; them.wins = m.wins[1]; M.winner = me; M.forfeit = true; M.lapper = null; M.lapRes = { mine: m.mine };
+      if (m.boards) scores.data = m.boards;
+      if (m.mine && m.mine.counted) LB.mine = { name: m.mine.name, score: m.mine.score };
+      M.mode = 'over'; M.t = 0; SFX.win(5);
     }
     else if (m.t === 'left') {
       var mid = M.mode === 'count' || M.mode === 'play' || M.mode === 'between' || M.mode === 'matched';
@@ -521,6 +528,17 @@
   }
   // in a game (a live match, a Best of 3 or practice): the arcade keeps its tabs still till it's over
   function busy() { return ['matched', 'count', 'play', 'between', 'lap', 'again'].indexOf(M.mode) >= 0; }
+  function leaveRule() {
+    if (!busy() || M.solo === 'practice' || (!M.online && !M.solo)) return 'free';
+    if (M.mode === 'lap' || M.mode === 'again' || M.overNext || M.sdone) return 'free';   // (the match is decided)
+    if (M.solo === 'post') return 'block';
+    return 'forfeit';
+  }
+  // the arcade's other tab, picked: practice just stops; a forfeit leaves the match (the server records it)
+  function leftTab(how) {
+    if (how === 'forfeit') { gone(''); return; }
+    if (M.solo === 'practice' && busy()) { M.solo = null; M.mode = 'title'; M.t = 0; }
+  }
   // this player's own board tells the server (and so the other player) what happens on it
   me.onPress = function (tt, k) { if (M.online) send({ t: 'ev', tt: tt, key: k, round: me.round, pts: me.pts }); };
   me.onRound = function () { if (M.online) send({ t: 'prog', round: me.round, pts: me.pts }); };
@@ -639,11 +657,22 @@
       ctx.fillStyle = color || COL.yellow; ctx.fillText(str, CW / 2, y);
     }
     var blink = Math.floor(Date.now() / 450) % 2, mid = TOP + PH * (M.mode === 'title' ? 0.37 : 0.42);
-    // a backing for the messages over the middle (so the line between the boards doesn't run through them)
-    function back(h, more) { var bw = M.solo ? 600 : 400, bh = h + 60 + (more || 0); ctx.fillStyle = COL.blue; ctx.fillRect(CW / 2 - bw / 2, mid - h, bw, bh); ctx.strokeStyle = COL.red; ctx.lineWidth = 3; ctx.strokeRect(CW / 2 - bw / 2, mid - h, bw, bh); }
-    if (M.mode === 'count') back(100, M.solo ? 46 : 0);
-    else if (M.mode === 'between' && M.solo === 'practice' && M.t > 0.3) back(70, 34);
-    else if (M.mode === 'between' && M.t > 0.6) back(70);
+    // (the user, 2026-12-21: no cards: the messages are plain yellow lettering over the scene, where it doesn't cover the
+    // characters: beside him when he's alone (practice, a Best of 3), at the bottom between them in a match, under their
+    // hands and clear of their yoyos). lines: [text, size, colour]; each is wrapped to the space, the block centred there
+    function msgBlock(lines) {
+      var one = M.solo, x = one ? CW * 0.82 : CW / 2, maxW = (one ? 0.30 : 0.29) * CW, out = [];
+      lines.forEach(function (l) {
+        if (!l || !l[0]) return;
+        ctx.font = 'bold ' + l[1] + 'px ' + FONT;
+        var words = String(l[0]).split(' '), cur = '';
+        words.forEach(function (w) { var tr = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(tr).width > maxW) { out.push([cur, l[1], l[2]]); cur = w; } else cur = tr; });
+        if (cur) out.push([cur.trim(), l[1], l[2]]);
+      });
+      var hgt = out.reduce(function (a, l) { return a + l[1] * 1.2; }, 0);
+      var y = one ? TOP + PH * 0.5 - hgt / 2 : TOP + PH - 16 - hgt;
+      out.forEach(function (l) { y += l[1] * 1.2; ctx.font = 'bold ' + l[1] + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = l[2] || COL.yellow; ctx.fillText(l[0], x, y - l[1] * 0.2); });
+    }
     // (the arcade's title: a lighter blue over the two ghosts, so the other player's yellow still shows through)
     function shade() { ctx.fillStyle = COL.blue.replace('rgb', 'rgba').replace(')', arc() && (M.mode === 'title' || (M.mode === 'lobby' && M.viaArc)) ? ', .74)' : ', .86)'); ctx.fillRect(0, TOP, CW, PH); }
     var dots = '...'.slice(0, 1 + Math.floor(M.t * 2) % 3);
@@ -726,10 +755,9 @@
       if (nw) {
         var rr = nw.result || {}, tk = nw.taker || 'Someone', wn = rr.wins || [0, 0], won = rr.winner === 'poster', lost = rr.winner === 'taker';
         var games = (nw.scores || []).length, bh2 = 150 + games * 26 + (won && rr.lap ? 26 : 0), by2 = TOP + (PH - bh2) / 2;
-        ctx.fillStyle = COL.blue; ctx.fillRect(CW / 2 - 330, by2, 660, bh2);
-        ctx.strokeStyle = won ? COL.yellow : COL.red; ctx.lineWidth = 4; ctx.strokeRect(CW / 2 - 330, by2, 660, bh2);
+        ctx.fillStyle = COL.blue.replace('rgb', 'rgba').replace(')', ', .985)'); ctx.fillRect(0, TOP, CW, PH);   // (the menu dimmed right out under it: no card)
         t('YOUR BEST OF 3 WAS PLAYED', by2 + 32, 16, 'rgba(255, 229, 41, .8)');
-        t(lost ? tk + ' beat it' : won ? 'You won! ' + tk + ' couldn’t beat it' : tk + ' drew with it', by2 + 66, 30, lost ? COL.red : COL.yellow);
+        t(lost ? tk + ' beat it' : won ? (rr.forfeit ? 'You won! ' + tk + ' left partway: a forfeit' : 'You won! ' + tk + ' couldn’t beat it') : tk + ' drew with it', by2 + 66, 30, lost ? COL.red : COL.yellow);
         t('You ' + wn[1] + ' – ' + wn[0] + ' ' + tk, by2 + 98, 22);
         var sc = function (s) { return s ? 'Round ' + s[0] + ' · ' + fmt(s[1]) : '—'; };
         for (var gi = 0; gi < games; gi++)
@@ -771,16 +799,14 @@
       shade(); t(M.note, mid, 28);
     } else if (M.mode === 'count') {
       var n = Math.ceil(3 - M.t / 0.7);
-      t(n > 0 ? String(n) : 'GO!', mid, 90);
-      t(M.solo === 'practice' ? 'Practice' : M.solo ? 'Game ' + M.game + ' of ' + (M.of || 3) : 'Game ' + M.game, mid + 46, 24);
-      // a challenge: the score to beat in this game (the winner's best game counts for the leaderboard)
-      if (M.solo === 'take' && M.target) t('To beat: Round ' + M.target[0] + '  ·  ' + fmt(M.target[1]), mid + 72, 18);
+      // (a challenge: the score to beat in this game; the winner's best game counts for the leaderboard)
+      msgBlock([[n > 0 ? String(n) : 'GO!', M.solo ? 84 : 64], [M.solo === 'practice' ? 'Practice' : M.solo ? 'Game ' + M.game + ' of ' + (M.of || 3) : 'Game ' + M.game, 24],
+        M.solo === 'take' && M.target ? ['To beat: Round ' + M.target[0] + '  ·  ' + fmt(M.target[1]), 18] : null]);
     } else if (M.mode === 'between' && M.solo === 'practice' && M.t > 0.3) {
-      t(M.msg, mid, 40); t(M.msg2, mid + 34, 20);
-      t('Press ↑ to go again   ·   ← to go back', mid + 72, 19, blink ? COL.yellow : 'rgba(255, 229, 41, .7)');
+      msgBlock([[M.msg, 34], [M.msg2, 20], ['Press ↑ to go again', 19, blink ? COL.yellow : 'rgba(255, 229, 41, .7)'], ['← to go back', 19, blink ? COL.yellow : 'rgba(255, 229, 41, .7)']]);
     } else if (M.mode === 'between' && M.t > 0.6) {
-      t(M.msg, mid, 40, M.solo === 'post' || M.solo === 'practice' || M.msg.indexOf('YOU') === 0 || M.msg.indexOf('A DRAW') === 0 ? COL.yellow : COL.red);
-      if (M.msg2) t(M.msg2, mid + 34, 20);
+      msgBlock([[M.msg, M.solo ? 34 : 30, M.solo === 'post' || M.solo === 'practice' || M.msg.indexOf('YOU') === 0 || M.msg.indexOf('A DRAW') === 0 ? COL.yellow : COL.red]]
+        .concat(String(M.msg2 || '').split('   ·   ').map(function (x) { return [x, 18]; })));
     } else if (M.mode === 'lap') {
       // over the winner's board: VICTORY LAP (flashing), and that it counts
       var lx = (M.lapper === me ? 0 : PW + GAP) + PW / 2, ly = TOP + 34;
@@ -829,7 +855,8 @@
     } else if (M.mode === 'over') {
       shade();
       var top0 = TOP + 50;
-      t(M.winner === me ? 'YOU WIN THE MATCH!' : them.name + ' WINS THE MATCH', top0, 40, M.winner === me ? COL.yellow : COL.red);
+      if (M.forfeit) t(them.name + ' LEFT: YOU WIN BY FORFEIT', top0, 36);
+      else t(M.winner === me ? 'YOU WIN THE MATCH!' : them.name + ' WINS THE MATCH', top0, 40, M.winner === me ? COL.yellow : COL.red);
       t(me.wins + ' – ' + them.wins, top0 + 40, 30);
       // (the user, 2026-12-20) your best game of the match is your score (the winner's last game with its victory lap)
       var lr = M.lapRes, mn = lr && lr.mine;
@@ -838,7 +865,7 @@
         t(mn.counted ? (mn.rank <= 10 ? '#' + mn.rank + ' on the leaderboard!' : 'On the leaderboard at #' + mn.rank) : 'It didn’t count for the leaderboard', top0 + 110, 18, mn.counted ? null : COL.red);
         drawBoardList(scores.data && scores.data.all, CW / 2, top0 + 146, 5, mn.counted ? mn.name : '', mn.score);
       }
-      if (M.t > 1 && blink) t('Press ↑ for a rematch   ·   ← to leave', TOP + PH - 22, 22);
+      if (M.t > 1 && blink) t(M.forfeit ? 'Press ← to leave' : 'Press ↑ for a rematch   ·   ← to leave', TOP + PH - 22, 22);
     }
   }
   /* -- the high scores (the server's GET /scores: { all: top 10, today: top 5 }) -- */
@@ -890,7 +917,7 @@
         var m = ms[i], y = MV.y + 26 + i * MV.row - LB.scroll;
         if (y < MV.y - MV.row || y > MV.y + MV.h + MV.row) continue;
         t(String(m.ww), x + 34, y, 20, 'right'); t(m.w, x + 48, y, 20);
-        t(String(m.lw), x + 34, y + 22, 17, 'right', 'rgba(255, 229, 41, .62)'); t(m.l, x + 48, y + 22, 17, 'left', 'rgba(255, 229, 41, .62)');
+        t(String(m.lw), x + 34, y + 22, 17, 'right', 'rgba(255, 229, 41, .62)'); t(m.l + (m.f ? '  (forfeit)' : ''), x + 48, y + 22, 17, 'left', 'rgba(255, 229, 41, .62)');
         if (i < ms.length - 1) { b.fillStyle = 'rgba(242, 32, 15, .55)'; b.fillRect(x, y + 32, w - 16, 1.5); }
       }
       b.restore();
@@ -1118,7 +1145,7 @@
     if (M.mode === 'gone') { M.mode = 'title'; M.t = 0; return; }
     if (M.mode === 'over' && M.t > 1) {
       if (k === 'left') { if (M.online) gone(''); else { M.mode = 'title'; M.t = 0; } }
-      else if (k === 'up') { if (M.online) { send({ t: 'again' }); M.mode = 'again'; M.t = 0; } else newMatch(); }
+      else if (k === 'up') { if (M.forfeit) return; if (M.online) { send({ t: 'again' }); M.mode = 'again'; M.t = 0; } else newMatch(); }   // (no rematch: they've gone)
     }
   });
   var STEP = 1 / 240, acc = 0, last = 0;
@@ -1132,5 +1159,5 @@
   me.reset(1); them.reset(1);
   requestAnimationFrame(frame);
   // for testing
-  window.B1V1 = { M: M, me: me, them: them, update: update, newMatch: newMatch, goOnline: goOnline, net: arcNet, busy: busy, leave: function () { if (M.viaArc) gone(''); } };
+  window.B1V1 = { M: M, me: me, them: them, update: update, newMatch: newMatch, goOnline: goOnline, net: arcNet, busy: busy, leaveRule: leaveRule, leftTab: leftTab, leave: function () { if (M.viaArc) gone(''); } };
 })();
