@@ -126,6 +126,7 @@
     '.arc-tb:disabled{opacity:.45;cursor:default}' +
     '.arc-labtools .arc-subline{flex-basis:100%;display:flex;align-items:center;gap:6px;margin:2px 0;font:12px "Times New Roman",Times,serif;color:#fff}' +
     '.arc-subline .k{width:100px;flex:none}.arc-labtools .arc-subbtns{gap:4px;margin:6px 0 4px}' +
+    '.arc-labtools input.arc-req::placeholder{color:rgb(255,90,70);opacity:1;font-style:italic}' +
     '.arc-subarr{font-size:11px;margin-left:3px;vertical-align:0}' +
     '.arc-fr{font:bold 12px Georgia,serif;color:var(--yellow);margin-left:4px}' +
     '.arc-tlrow label{font:12px "Times New Roman",Times,serif;color:#fff;display:inline-flex;align-items:center;gap:3px;cursor:pointer}' +
@@ -720,6 +721,16 @@
   function sendSubmit() {
     var name = (subForm.querySelector('[data-v="sname"]').value || '').trim(), inv = (subForm.querySelector('[data-v="sinv"]').value || '').trim();
     var uIn = subForm.querySelector('[data-v="suser"]'), user = uIn ? (uIn.value || '').trim() : username();
+    // (the user, 2026-12-22) an empty field: nothing is sent, and "Required" shows in red inside it until typing starts there
+    var empty = [subForm.querySelector('[data-v="sname"]'), subForm.querySelector('[data-v="sinv"]'), uIn].filter(function (x) { return x && !(x.value || '').trim(); });
+    if (empty.length) {
+      empty.forEach(function (x) {
+        if (x.classList.contains('arc-req')) return;
+        x.value = ''; x.setAttribute('data-ph', x.getAttribute('placeholder') || ''); x.setAttribute('placeholder', 'Required'); x.classList.add('arc-req');
+        x.addEventListener('input', function un() { x.classList.remove('arc-req'); x.setAttribute('placeholder', x.getAttribute('data-ph')); x.removeEventListener('input', un); });
+      });
+      sayErr(''); empty[0].focus(); return;
+    }
     if (!name) return sayErr(WHY.name);
     if (!inv) return sayErr(WHY.inventor);
     if (!NAME_RE.test(user)) return sayErr(uIn ? 'Pick a username for the animation credit: ' + WHY.user.charAt(0).toLowerCase() + WHY.user.slice(1) : WHY.user);
