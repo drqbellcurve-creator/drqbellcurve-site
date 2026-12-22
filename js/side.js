@@ -116,7 +116,6 @@
     '.arc-csel:focus{border-bottom-color:var(--yellow);outline:none}.arc-csel option{color:#000}' +
     '.arc-cline{display:flex;justify-content:space-between;font:12px "Times New Roman",Times,serif;color:#fff}' +
     '.arc-cerr{margin:4px 0 0;font:italic 12px "Times New Roman",Times,serif;color:rgb(255,140,120)}.arc-cerr:empty{display:none}' +
-    'html .arc-col .arc-cret{margin:6px 0 0}html .arc-col .arc-cret a{color:var(--yellow)}' +
     // phones: the lobby and chat under the leaderboard, to read
     '.arc-col.ph{position:static;width:auto;margin:0 0 18px;padding-bottom:0}' +
     // no room beside the page's column (and no leaderboard to go under): just inside it, under the line's right end
@@ -585,7 +584,7 @@
       cartBody.appendChild(row);
     });
     // where it's shipping to (one flat fee an order; the store's server sets the real fee and only takes addresses there),
-    // the subtotal, shipping and total, Checkout, and the returns line
+    // the subtotal, shipping and total, and Checkout (the returns line is on Stripe's page, by the Pay button)
     var region = shipTo(), shipRow = el('label', 'arc-cship'); shipRow.appendChild(el('span', '', 'Ship to'));
     var sel = el('select', 'arc-csel');
     Object.keys(SHIP).forEach(function (k) { var o = el('option', '', SHIP[k][0] + ' $' + SHIP[k][1] / 100); o.value = k; sel.appendChild(o); });
@@ -597,8 +596,6 @@
     var go = el('button', 'arc-cgo', checkingOut ? 'Opening the payment page…' : 'Checkout'); go.type = 'button'; go.disabled = blocked || checkingOut || total <= 0;
     go.onclick = checkout; cartBody.appendChild(go);
     var err = el('p', 'arc-cerr', blocked ? 'Remove what’s sold out or gone first.' : checkoutErr); cartBody.appendChild(err);
-    var ret = el('p', 'arc-cnote arc-cret'); ret.appendChild(document.createTextNode('Questions or returns? '));
-    var cu = el('a', '', 'Contact us'); cu.href = 'contact.html'; ret.appendChild(cu); ret.appendChild(document.createTextNode(' within 30 days.')); cartBody.appendChild(ret);
   }
   // Checkout: the cart and where it's going to the store's server, which checks it all and answers with Stripe's page
   var SHIP = { us: ['United States', 700], ca: ['Canada', 1500], intl: ['Everywhere else', 2000] }, checkingOut = false, checkoutErr = '';
