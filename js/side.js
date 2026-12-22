@@ -89,14 +89,20 @@
     '.arc-bub.arc-cartbtn{right:78px}' +
     // the cart box: the items (a small photo, the name, the option, − n +, Remove, the price), the subtotal, Checkout
     '.arc-cartbox{padding:2px 6px 7px;font:13px/1.3 "Times New Roman",Times,serif;color:#fff}' +
-    '.arc-crow{display:grid;grid-template-columns:30px minmax(0,1fr);gap:2px 6px;padding:5px 0;border-bottom:1px solid rgba(242,32,15,.6)}' +
-    '.arc-cph{width:30px;height:30px;background:rgba(255,255,255,.06);line-height:0}.arc-cph img{width:100%;height:100%;object-fit:contain}' +
+    // (the thumbnail and the first line side by side; the second line the box's whole width under them)
+    '.arc-crow{display:grid;grid-template-columns:40px minmax(0,1fr);gap:3px 6px;align-items:center;padding:5px 3px;margin:0 -3px;border-bottom:1px solid rgba(242,32,15,.6);transition:box-shadow .9s,background-color .9s}' +
+    '.arc-crow.flash{box-shadow:inset 0 0 0 2px var(--yellow);background-color:rgba(255,240,31,.14);transition:none}' +
+    '.arc-cph{width:40px;height:40px;line-height:0}.arc-cph img{width:100%;height:100%;object-fit:contain}' +
+    '.arc-cl1,.arc-cl2{display:flex;align-items:center;gap:4px;min-width:0}' +
+    '.arc-cl1{align-items:flex-start}.arc-cl1 .arc-cname{flex:1;min-width:0;overflow-wrap:anywhere}' +
+    '.arc-cl2{grid-column:1/3}.arc-cl2 .arc-copt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.arc-cl2 .arc-link{margin-left:2px;font-size:12px}' +
     '.index-head .arc-col .arc-cname{display:block;font:bold 12px/1.25 Georgia,serif;color:var(--yellow);text-decoration:none}' +
     '.index-head .arc-col a.arc-cname:hover{background:var(--sticker);color:var(--red)}' +
     '.index-head .arc-col .arc-copt{display:block;font-style:italic;font-size:12px}' +
     '.index-head .arc-col .arc-cout{display:block;font:bold 12px Georgia,serif;color:var(--red)}' +
-    '.arc-cq{grid-column:1/3;display:flex;align-items:center;gap:5px}' +
-    '.arc-cq .q{min-width:14px;text-align:center}.arc-cq .t{margin-left:auto;font-weight:bold}' +
+    '.arc-cl2 .q{min-width:12px;text-align:center}.index-head .arc-col .arc-cl1 .t{flex:none;font-weight:bold;font-size:12px}' +
+    '.arc-pm:disabled{opacity:.4;cursor:default}' +
     '.arc-pm{font:bold 12px/1 Georgia,serif;width:17px;height:17px;padding:0;cursor:pointer;color:var(--red);background:var(--yellow);border:2px outset var(--yellow);border-radius:0}' +
     '.arc-pm:hover,.arc-pm:focus-visible{background:var(--red);color:var(--yellow);border-color:var(--red);outline:none}' +
     '.arc-csub{display:flex;justify-content:space-between;margin:6px 0 2px;font:bold 13px Georgia,serif;color:var(--yellow)}' +
@@ -189,7 +195,7 @@
   yoBtn.addEventListener('click', function () { collOpen(!secColl.open); });
   // (the cart's: a plain shopping cart, with a count while it isn't empty)
   var cartBtn = document.createElement('button'); cartBtn.type = 'button'; cartBtn.className = 'arc-bub arc-cartbtn'; cartBtn.title = 'Cart'; cartBtn.setAttribute('aria-label', 'Cart');
-  cartBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3h3.6l2.7 11.2c.1.5.6.8 1.1.8h10.4c.5 0 .9-.3 1.1-.8L22.6 7H6.2l-.5-2.2C5.5 3.7 4.6 3 3.6 3H1z" fill="currentColor"/><circle cx="9.5" cy="19.5" r="2" fill="currentColor"/><circle cx="17.5" cy="19.5" r="2" fill="currentColor"/></svg><span class="n"></span>';
+  cartBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3.6h3.1l3.1 11.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M6.3 7h16.3l-2.4 7.4c-.2.5-.6.8-1.1.8H8.4z" fill="currentColor"/><circle cx="9.5" cy="19.5" r="2" fill="currentColor"/><circle cx="17.5" cy="19.5" r="2" fill="currentColor"/></svg><span class="n"></span>';
   cartBtn.addEventListener('click', function () { cartOpen(!(secCart && secCart.open)); });
   function iconsIn() {
     if (phone) return;
@@ -545,26 +551,32 @@
     c.forEach(function (it, idx) {
       var p = prods.filter(function (x) { return x.slug === it.slug; })[0], o = p && it.opt ? p.options.filter(function (x) { return x.id === it.opt; })[0] : null;
       var gone = !p || (it.opt && !o) || (!it.opt && p.options.length), each = gone ? 0 : o ? o.price : p.price, out = !gone && (o ? o.soldOut : p.soldOut);
+      var left = gone ? null : o ? o.left : p.left;   // (counted stock: + stops there)
       var row = el('div', 'arc-crow'), ph = el('div', 'arc-cph'), pic = p && ((o && o.photo) || p.photos[0]);
+      row.setAttribute('data-k', it.slug + '|' + (it.opt || 0));
       if (pic) { var im = el('img'); im.src = pic.thumb; im.alt = ''; ph.appendChild(im); }
-      var info = el('div'), nm = el(p ? 'a' : 'span', 'arc-cname', p ? p.name : it.slug); if (p) nm.href = 'product.html?p=' + encodeURIComponent(p.slug);
-      info.appendChild(nm);
-      if (o) info.appendChild(el('span', 'arc-copt', (p.optionLabel || 'Option') + ': ' + o.name));
-      if (gone) info.appendChild(el('span', 'arc-cout', 'No longer available')); else if (out) info.appendChild(el('span', 'arc-cout', 'Sold out'));
-      row.appendChild(ph); row.appendChild(info);
-      var q = el('div', 'arc-cq');
+      row.appendChild(ph);
+      // first line: the name, and its price; second: the option, − n +, Remove
+      var l1 = el('div', 'arc-cl1'), nm = el(p ? 'a' : 'span', 'arc-cname', p ? p.name : it.slug); if (p) nm.href = 'product.html?p=' + encodeURIComponent(p.slug);
+      l1.appendChild(nm);
+      if (!gone && !out) { l1.appendChild(el('span', 't', money(each * it.qty))); total += each * it.qty; }
+      var l2 = el('div', 'arc-cl2');
+      l2.appendChild(gone ? el('span', 'arc-cout', 'No longer available') : out ? el('span', 'arc-cout', 'Sold out') : el('span', 'arc-copt', o ? o.name : ''));
       function step(d) { var cc = cartItems(); if (!cc[idx]) return; cc[idx].qty = Math.min(99, cc[idx].qty + d); if (cc[idx].qty < 1) cc.splice(idx, 1); cartSave(cc); }
       if (!gone && !out) {
         var mi = el('button', 'arc-pm', '−'), pl = el('button', 'arc-pm', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'One fewer'); pl.setAttribute('aria-label', 'One more');
+        pl.disabled = it.qty >= Math.min(99, left == null ? 99 : left);
         mi.onclick = function () { step(-1); }; pl.onclick = function () { step(1); };
-        q.appendChild(mi); q.appendChild(el('span', 'q', String(it.qty))); q.appendChild(pl);
+        l2.appendChild(mi); l2.appendChild(el('span', 'q', String(it.qty))); l2.appendChild(pl);
       }
-      var rm = el('button', 'arc-link', 'Remove'); rm.type = 'button'; rm.onclick = function () { var cc = cartItems(); cc.splice(idx, 1); cartSave(cc); }; q.appendChild(rm);
-      if (!gone && !out) { q.appendChild(el('span', 't', money(each * it.qty))); total += each * it.qty; }
-      row.appendChild(q); cartBody.appendChild(row);
+      var rm = el('button', 'arc-link', 'Remove'); rm.type = 'button'; rm.onclick = function () { var cc = cartItems(); cc.splice(idx, 1); cartSave(cc); }; l2.appendChild(rm);
+      row.appendChild(l1); row.appendChild(l2);
+      var wait = flashUntil - Date.now();   // (lit for a moment, then fading; still lit if the box is redrawn meanwhile)
+      if (flashKey === it.slug + '|' + (it.opt || 0) && wait > 0) { row.classList.add('flash'); setTimeout(function () { row.classList.remove('flash'); }, wait); }
+      cartBody.appendChild(row);
     });
     var sub = el('div', 'arc-csub'); sub.appendChild(el('span', '', 'Subtotal')); sub.appendChild(el('span', '', money(total))); cartBody.appendChild(sub);
-    cartBody.appendChild(el('p', 'arc-cnote', 'CAD. Shipping and any taxes are added at checkout.'));
+    cartBody.appendChild(el('p', 'arc-cnote', 'USD. Shipping and any taxes are added at checkout.'));
     var go = el('button', 'arc-cgo', 'Checkout coming soon'); go.type = 'button'; go.disabled = true; cartBody.appendChild(go);
   }
   function cartOpen(on, quick) {
@@ -576,6 +588,8 @@
   }
   S.cartOpen = function (on) { cartOpen(on !== false); };
   S.cartRefresh = function () { prodsAt = 0; cartDraw(); };
+  var flashKey = '', flashUntil = 0;
+  S.cartFlash = function (slug, opt) { flashKey = slug + '|' + (opt || 0); flashUntil = Date.now() + 700; cartDraw(); };
   window.addEventListener('storage', function (e) { if (e.key === 'drqCart') cartDraw(); });   // (changed in another tab)
 
   // the boxes as they were left (no animation on arriving)

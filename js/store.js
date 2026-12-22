@@ -89,36 +89,62 @@
     var desc = el('div', 'st-desc');
     String(p.description || '').split(/\n\s*\n/).forEach(function (para) { if (para.trim()) { var pe = el('p'); para.split('\n').forEach(function (ln, i) { if (i) pe.appendChild(el('br')); pe.appendChild(document.createTextNode(ln)); }); desc.appendChild(pe); } });
     box.appendChild(desc);
-    // the option picker, the quantity, Add to cart
-    var form = el('div', 'st-buy'), sel = null;
+    // the option picker (a few short choices: a row of small buttons, sold-out ones greyed and not clickable; many:
+    // a dropdown), the quantity (− n +, from 1 up to what's left), Add to cart
+    var form = el('div', 'st-buy'), sel = null, chosen = null, n = 1;
+    var few = p.options.length && p.options.length <= 6 && p.options.every(function (op) { return op.name.length <= 14; });
+    var firstFree = p.options.filter(function (op) { return !op.soldOut; })[0] || p.options[0] || null;
     if (p.options.length) {
-      var lab = el('label', 'st-field'); lab.appendChild(el('span', '', (p.optionLabel || 'Option') + ': '));
-      sel = el('select', 'st-in');
-      p.options.forEach(function (op) { var oe = el('option', '', op.name + (op.soldOut ? ' (sold out)' : '')); oe.value = op.id; sel.appendChild(oe); });
-      var firstFree = p.options.filter(function (op) { return !op.soldOut; })[0]; if (firstFree) sel.value = firstFree.id;
-      lab.appendChild(sel); form.appendChild(lab);
+      var lab = el('div', 'st-field st-optrow'); lab.appendChild(el('span', '', (p.optionLabel || 'Option') + ': '));
+      if (few) {
+        var row = el('div', 'st-chips');
+        p.options.forEach(function (op) {
+          var b = el('button', 'st-chip', op.name); b.type = 'button'; b.disabled = !!op.soldOut; b.setAttribute('data-id', op.id);
+          if (op.soldOut) b.title = 'Sold out';
+          b.onclick = function () { chosen = op; n = 1; update(); };
+          row.appendChild(b);
+        });
+        lab.appendChild(row);
+      } else {
+        sel = el('select', 'st-in');
+        p.options.forEach(function (op) { var oe = el('option', '', op.name + (op.soldOut ? ' (sold out)' : '')); oe.value = op.id; oe.disabled = !!op.soldOut; sel.appendChild(oe); });
+        sel.onchange = function () { chosen = p.options.filter(function (op) { return String(op.id) === sel.value; })[0]; n = 1; update(); };
+        lab.appendChild(sel);
+      }
+      form.appendChild(lab);
+      chosen = firstFree; if (sel && chosen) sel.value = chosen.id;
     }
-    var ql = el('label', 'st-field'); ql.appendChild(el('span', '', 'Quantity: '));
-    var qty = el('input', 'st-in st-qty'); qty.type = 'number'; qty.min = 1; qty.max = 99; qty.value = 1; ql.appendChild(qty); form.appendChild(ql);
+    var ql = el('div', 'st-field'); ql.appendChild(el('span', '', 'Quantity: '));
+    var minus = el('button', 'st-btn st-small', '−'), qn = el('span', 'st-qn', '1'), plus = el('button', 'st-btn st-small', '+');
+    minus.type = plus.type = 'button'; minus.setAttribute('aria-label', 'One fewer'); plus.setAttribute('aria-label', 'One more');
+    ql.appendChild(minus); ql.appendChild(qn); ql.appendChild(plus); form.appendChild(ql);
     var add = el('button', 'st-btn', 'Add to cart'); add.type = 'button'; form.appendChild(add);
     var said = el('p', 'st-said'); said.setAttribute('role', 'status');
     box.appendChild(form); box.appendChild(said);
-    function opt() { return sel ? p.options.filter(function (op) { return String(op.id) === sel.value; })[0] : null; }
+    function inCart() { var k = chosen ? chosen.id : 0; return cart().filter(function (x) { return x.slug === p.slug && x.opt === k; }).reduce(function (t, x) { return t + x.qty; }, 0); }
+    // how many more can go in the cart: what's left (counted stock) less what's in the cart already; 99 at most
+    function most() { var left = chosen ? chosen.left : p.left; return Math.max(0, Math.min(99, left == null ? 99 : left) - inCart()); }
     function update() {
-      var o = opt(), out = o ? o.soldOut : p.soldOut;
-      price.textContent = money(o ? o.price : p.price) + (out ? '   ·   Sold out' : '');
+      var out = chosen ? chosen.soldOut : p.soldOut, max = most();
+      n = Math.max(1, Math.min(n, Math.max(1, max)));
+      price.textContent = money(chosen ? chosen.price : p.price) + (out ? '   ·   Sold out' : '');
       price.classList.toggle('st-out', !!out);
-      add.disabled = !!out; add.textContent = out ? 'Sold out' : 'Add to cart';
-      if (o && o.photo) { var i = p.photos.map(function (x) { return x.id; }).indexOf(o.photo.id); if (i >= 0) show(i); }
+      [].forEach.call(form.querySelectorAll('.st-chip'), function (b) { b.classList.toggle('on', !!chosen && b.getAttribute('data-id') === String(chosen.id)); });
+      qn.textContent = String(n); minus.disabled = n <= 1 || out; plus.disabled = n >= max || out;
+      add.disabled = !!out || max < 1; add.textContent = out ? 'Sold out' : max < 1 ? 'All in your cart' : 'Add to cart';
+      if (chosen && chosen.photo) { var i = p.photos.map(function (x) { return x.id; }).indexOf(chosen.photo.id); if (i >= 0) show(i); }
     }
-    if (sel) sel.onchange = update;
+    minus.onclick = function () { n--; update(); };
+    plus.onclick = function () { n++; update(); };
     add.onclick = function () {
-      var n = Math.max(1, Math.min(99, parseInt(qty.value, 10) || 1)), o = opt(), c = cart(), k = o ? o.id : 0;
+      var k = chosen ? chosen.id : 0, m = Math.min(n, most()), c = cart();
+      if (m < 1) return;
       var have = c.filter(function (x) { return x.slug === p.slug && x.opt === k; })[0];
-      if (have) have.qty = Math.min(99, have.qty + n); else c.push({ slug: p.slug, opt: k, qty: n });
-      saveCart(c);
+      if (have) have.qty = Math.min(99, have.qty + m); else c.push({ slug: p.slug, opt: k, qty: m });
+      saveCart(c); n = 1; update();
       said.textContent = 'Added to your cart.';
-      if (window.DRQside && window.DRQside.cartOpen) window.DRQside.cartOpen(true);   // (the Cart box, in the side column)
+      var S = window.DRQside;   // (the Cart box, in the side column: opened, the item just added lit up a moment)
+      if (S && S.cartOpen) { S.cartOpen(true); if (S.cartFlash) S.cartFlash(p.slug, k); }
     };
     show(0); update();
     var back = el('p', 'st-back'); var ba = el('a', '', '← Back to the Store'); ba.href = 'SHOP.html'; back.appendChild(ba);
