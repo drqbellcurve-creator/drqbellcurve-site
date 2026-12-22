@@ -124,6 +124,8 @@
     '.arc-tb:hover,.arc-tb:focus-visible{background:#fff;border-color:#fff;outline:none}.arc-tb:active{border-style:inset}' +
     '.arc-tb.on{background:#fff;border-color:#fff;border-style:inset}' +
     '.arc-tb:disabled{opacity:.45;cursor:default}' +
+    '.arc-labtools .arc-subline{flex-basis:100%;display:flex;align-items:center;gap:6px;margin:2px 0;font:12px "Times New Roman",Times,serif;color:#fff}' +
+    '.arc-subline .k{width:100px;flex:none}.arc-labtools .arc-subbtns{gap:4px;margin:6px 0 4px}' +
     '.arc-subarr{font-size:11px;margin-left:3px;vertical-align:0}' +
     '.arc-fr{font:bold 12px Georgia,serif;color:var(--yellow);margin-left:4px}' +
     '.arc-tlrow label{font:12px "Times New Roman",Times,serif;color:#fff;display:inline-flex;align-items:center;gap:3px;cursor:pointer}' +
@@ -701,11 +703,12 @@
   function openSubmit() {
     if (subForm.style.display !== 'none') { subShow(false); return; }
     var u = username();
-    subForm.innerHTML = '<span class="lbl">Submit to Trick Library</span>' +
-      '<label>Trick name <input type="text" data-v="sname" maxlength="40"></label>' +
-      '<label title="' + esc(TIP.inv) + '">Invented by <input type="text" data-v="sinv" maxlength="40"></label>' +
-      (u ? '<span class="soft">Animation credit: <b style="color:var(--yellow)"></b></span>' : '<label title="' + esc(TIP.uname) + '">Your username <input type="text" data-v="suser" maxlength="12" placeholder="pick one"></label>') +
-      btn('ssend', 'Send') + btn('scancel', 'Cancel') + '<span class="soft" style="flex-basis:100%;font-size:12px;font-style:italic">Tricks are reviewed by hand. Approved tricks appear in the Trick Library within a few days.</span><span style="flex-basis:100%;font-size:12px;font-style:italic;font-weight:bold;color:var(--red)">Standout tricks will become ZIP mini games.</span>';
+    // (the user, 2026-12-22) each field on its own line, Send and Cancel underneath
+    subForm.innerHTML = '<span class="lbl" style="flex-basis:100%">Submit to Trick Library</span>' +
+      '<label class="arc-subline"><span class="k">Trick name</span><input type="text" data-v="sname" maxlength="40"></label>' +
+      '<label class="arc-subline" title="' + esc(TIP.inv) + '"><span class="k">Invented by</span><input type="text" data-v="sinv" maxlength="40"></label>' +
+      (u ? '<span class="arc-subline"><span class="k">Animation credit</span><b style="color:var(--yellow)"></b></span>' : '<label class="arc-subline" title="' + esc(TIP.uname) + '"><span class="k">Animation credit</span><input type="text" data-v="suser" maxlength="12" placeholder="your username"></label>') +
+      '<span class="arc-subline arc-subbtns">' + btn('ssend', 'Send') + btn('scancel', 'Cancel') + '</span>' + '<span class="soft" style="flex-basis:100%;font-size:12px;font-style:italic">Tricks are reviewed by hand. Approved tricks appear in the Trick Library within a few days.</span><span style="flex-basis:100%;font-size:12px;font-style:italic;font-weight:bold;color:var(--red)">Standout tricks will become ZIP mini games.</span>';
     if (u) subForm.querySelector('b').textContent = u;
     subForm.querySelector('[data-v="sname"]').value = entry(curId).name === 'Untitled trick' ? '' : entry(curId).name;
     subShow(true); subForm.querySelector('[data-v="sname"]').focus();
