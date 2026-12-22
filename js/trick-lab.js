@@ -154,6 +154,7 @@
     showpts: 'Shows the six finger points and their names while you edit.',
     nextspeed: 'How fast the yo-yo travels along the next path you draw. New paths start at ×1.50.',
     ssplit: 'Splits the picked string in two at one of its tied points, on this frame and the frames after it. Press Split string, then click the point. Each new string can then go in front of the yo-yo or behind it on its own.',
+    scopy: 'Copies every string on this frame onto the next frame, replacing all the strings there: each string’s shape, its points, what each end is tied to, taut or slack, and in front or behind. Only the next frame changes. Undo brings its old strings back.',
     sclear: 'Removes every string from this frame and all the frames after it. Undo brings them back.',
     pspeed: 'Changes how fast the yo-yo travels along this path. Move the slider, then press Apply.',
     papply: 'Uses the new speed. The path’s frames are made again, and its poses are spread to fit.',
@@ -248,7 +249,8 @@
       btn('front', s.front ? 'In front of the yoyo' : 'Behind the yoyo', 'Click to swap') + btn('ssplit', splitting ? 'Click a tied point…' : 'Split string') + btn('sdel', 'Delete string', 'Delete this string from this frame on (Delete)') +
       '<span class="soft">(this frame and the ones after it)</span>'
       : '<span class="lbl">Strings</span><span class="soft">Click a string to pick it: taut or slack, in front of the yoyo or behind.</span>';
-    row.innerHTML += btn('sclear', 'Clear strings');
+    row.innerHTML += btn('scopy', 'Copy strings to next frame') + btn('sclear', 'Clear strings');
+    row.querySelector('[data-a="scopy"]').disabled = cur >= flat.length - 1;
     if (s) { row.querySelector('[data-a="m-taut"]').classList.toggle('on', s.mode === 'taut'); row.querySelector('[data-a="m-slack"]').classList.toggle('on', s.mode === 'slack'); }
     // the picked point
     var prw = q('[data-v="ptrow"]'), pv = selPoint && (e.f.points || {})[selPoint];
@@ -838,6 +840,25 @@
       var sp = findS(e.f, selS), has = sp && sp.pts.some(function (x, j) { return j > 0 && j < sp.pts.length - 1 && TP.stuck(x); });
       if (!has) { noteOverride = 'This string isn’t tied to anything between its ends, so there’s nowhere to split it.'; syncUI(); }
       else { splitting = !splitting; noteOverride = splitting ? 'Click one of the string’s tied points (between its ends) to split it there.' : ''; syncUI(); }
+    }
+    // (the user, 2026-12-22) this frame's strings, exactly, onto the next frame in place of its own (the free points are kept
+    // relative to what the string is tied to, so the shape comes along); a point a string is tied to that the next frame
+    // doesn't have is brought along too, so the ends stay tied
+    else if (a === 'scopy') {
+      var nx = flat[cur + 1];
+      if (!nx) { noteOverride = 'This is the last frame, so there’s no next frame to copy the strings to.'; syncUI(); }
+      else if (locked(nx)) { noteOverride = 'The next frame is in the locked part “' + nx.part.name + '”. Unlock it to change it.'; syncUI(); }
+      else if (nx.f === e.f) { noteOverride = 'The next frame is this same frame, repeated, so its strings are already these.'; syncUI(); }
+      else {
+        var n0 = (e.f.strings || []).length;
+        change(function () {
+          var src = e.f, dst = nx.f, sp = src.points || {};
+          dst.strings = clone(src.strings || []);
+          dst.strings.forEach(function (st) { st.pts.forEach(function (p) { if (p.p && sp[p.p] && !(dst.points && dst.points[p.p])) { dst.points = dst.points || {}; dst.points[p.p] = clone(sp[p.p]); } }); });
+        }, 'Copy strings to next frame');
+        noteOverride = n0 ? 'Copied ' + n0 + (n0 === 1 ? ' string' : ' strings') + ' to frame ' + (cur + 2) + ' (Undo brings its old strings back).' : 'This frame has no strings, so frame ' + (cur + 2) + ' now has none either (Undo brings them back).';
+        syncUI();
+      }
     }
     else if (a === 'sclear') { selS = null; selPt = null; change(function () { laterFrames(function (x) { x.f.strings = []; }); }, 'Clear strings'); noteOverride = 'Strings cleared from this frame on (Undo brings them back).'; syncUI(); }
     else if (a === 'ptdel') deletePoint(selPoint);
