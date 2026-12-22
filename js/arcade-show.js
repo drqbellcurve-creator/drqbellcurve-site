@@ -127,13 +127,14 @@
   // maker's username as its credit)
   var TRICKS = {
     rancid: { label: 'Rancid Milk', title: 'RANCID MILK', engine: 'rancid', char: 'zip', by: 'Spencer Berry', credit: 'milkandoj' },
+    rancidbubble: { label: 'Rancid Milk (Bubble Mode)', title: 'RANCID MILK', engine: 'rancid', char: 'bubblefull', by: 'Spencer Berry', credit: 'milkandoj', textX: 840 },
     yuuki: { label: 'Yuuki Slack', title: 'YUUKI SLACK', engine: 'yuuki', char: 'zip', by: 'Yuuki Spencer', credit: 'milkandoj' },
+    yuukibubble: { label: 'Yuuki Slack (Bubble Mode)', title: 'YUUKI SLACK', engine: 'yuuki', char: 'bubblefull', by: 'Yuuki Spencer', credit: 'milkandoj', textX: 840 },
     green: { label: 'Green Triangle', title: 'GREEN TRIANGLE', engine: 'green', char: 'zip', by: 'Paul Escolar', credit: 'milkandoj' },
-    buddha: { label: 'Buddha’s Revenge', title: 'BUDDHA’S REVENGE', engine: 'buddha', char: 'zip', by: 'Mick Lunzer', credit: 'milkandoj' },
-    greenbubble: { label: 'Green Triangle (Bubble Mode)', title: 'GREEN TRIANGLE', engine: 'green', char: 'bubble', by: 'Paul Escolar', credit: 'milkandoj' },
-    rancidbubble: { label: 'Rancid Milk (Bubble Mode)', title: 'RANCID MILK', engine: 'rancid', char: 'bubblefull', by: 'Spencer Berry', credit: 'milkandoj', textX: 840 }
+    buddha: { label: 'Buddha’s Revenge', title: 'BUDDHA’S REVENGE', engine: 'buddha', char: 'zip', by: 'Mick Lunzer', credit: 'milkandoj' }
   };
   var TAB = 'library';
+  var GONE = { greenbubble: 'green' };   // (entries taken out: their old links open this one instead)
   function have(k) { var t = TRICKS[k], e = t && t.engine; return e === 'rancid' ? !!RK : e === 'yuuki' ? !!YK : e === 'buddha' || e === 'green' ? !!TK : e === 'lab' ? !!window.TRICK_PLAYER : false; }
   // the Trick Laboratory's approved tricks (the buddha-1v1 Worker's /lab/tricks): in the dropdown after these, each
   // fetched when first picked, played with js/trick-player.js (the Laboratory's own smooth playback)
@@ -160,7 +161,9 @@
   var red = img('assets/zip-yoyo.png');
   var shows = cvs.map(function (cv) {
     var kind = cv.getAttribute('data-trick');
-    if (window.ARCADE && window.ARCADE.trick && TRICKS[window.ARCADE.trick]) kind = window.ARCADE.trick;   // (?game=library&trick=..., or the old ?game=rancid / yuuki)
+    var want = window.ARCADE && window.ARCADE.trick;
+    if (want && GONE[want]) { want = GONE[want]; try { history.replaceState(null, '', location.pathname + '?game=library&trick=' + want); } catch (e) {} }
+    if (want && TRICKS[want]) kind = want;   // (?game=library&trick=..., or the old ?game=rancid / yuuki)
     if (!TRICKS[kind]) kind = 'rancid';
     var buf = document.createElement('canvas'); buf.width = Math.ceil(W / PIX); buf.height = Math.ceil(H / PIX);
     return { cv: cv, ctx: cv.getContext('2d'), buf: buf, g: buf.getContext('2d'), kind: kind, run: null, yoyo: '' };
@@ -341,6 +344,7 @@
   }
   function pickRedraw() { pixes.forEach(pixRender); }
   function setTrick(sh, k) {
+    if (GONE[k]) k = GONE[k];
     if (!TRICKS[k]) return;
     sh.kind = k; sh.run = null; pixText(sh.label, TRICKS[k].label + ' ▾', 26, COL.yellow); draw(sh); drawCard(k);
     if (TRICKS[k].engine === 'lab') labLoad(k, function () { draw(sh); });
