@@ -164,11 +164,12 @@
       if (S && S.cartOpen) { S.cartOpen(true); if (S.cartFlash) S.cartFlash(p.slug, k); }
     };
     show(0); update();
-    // the links under it: the previous live product on the left, the next on the right (both round the ends; drafts skipped)
+    // the links under it: the previous product on the left, the next on the right (both round the ends). Visitors are
+    // only ever sent Live products; previewing with the admin key (akey) the list has the drafts too, and they count
     var back = el('p', 'st-back');
     get('/products' + (q ? '?' + q : '')).then(function (o) {
       var list = (o && o.products) || [], n = list.length, i = list.map(function (x) { return x.slug; }).indexOf(p.slug);
-      function live(x) { return x.slug !== p.slug && (!x.status || x.status === 'live'); }
+      function live(x) { return x.slug !== p.slug && (akey || !x.status || x.status === 'live'); }
       function step(d) { for (var k = 1; k <= n; k++) { var x = list[(((i < 0 ? (d > 0 ? -1 : n) : i) + d * k) % n + n) % n]; if (live(x)) return x; } return null; }
       var pv = step(-1), nx = step(1);
       function link(x, cls, text) { var a = el('a', cls, text); a.href = 'product.html?p=' + encodeURIComponent(x.slug); return a; }
