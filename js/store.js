@@ -29,16 +29,21 @@
   function sorry(msg) { root.innerHTML = ''; var b = el('article', 'entry'); b.appendChild(el('p', 'st-note', msg)); root.appendChild(b); }
 
   var sub = document.querySelector('.index-head span');
-  if (sub) sub.textContent = 'Premium life-enhancing products';
+  if (sub) sub.textContent = 'Official goods.';
 
   /* -- the products: two a row, each with its main photo, name, price, and Sold out if it is -- */
   if (view === 'grid') {
     root.innerHTML = '';
-    var intro = el('article', 'entry');
-    intro.appendChild(el('p', 'st-lede', 'Dear Distinguished Client, the Dr. Q Bellcurve Corporation presents its premium line. Each item is engineered at our Mountain-Top Temple to carry you toward higher velocities and thresholds of power you once regarded as myth.'));
-    root.appendChild(intro);
+    // the optional banner (a picture and a line, set on the Products admin page; nothing while both are empty)
+    var bannerBox = el('article', 'entry st-banner'); bannerBox.hidden = true; root.appendChild(bannerBox);
     var grid = el('div', 'st-grid'); root.appendChild(grid);
     get('/products' + (q ? '?' + q : '')).then(function (o) {
+      var bn = (o && o.banner) || {};
+      if (bn.image || bn.text) {
+        if (bn.image) { var bi = el('img', 'st-bimg'); bi.src = bn.image; bi.alt = bn.text || ''; bannerBox.appendChild(bi); }
+        if (bn.text) bannerBox.appendChild(el('p', 'st-btext', bn.text));
+        bannerBox.hidden = false;
+      }
       var list = (o && o.products) || [];
       if (!list.length) { grid.appendChild(el('p', 'st-note', 'The shelves are being stocked. Come back soon.')); return; }
       list.forEach(function (p) {

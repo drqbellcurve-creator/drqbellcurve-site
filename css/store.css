@@ -1,7 +1,11 @@
 /* The store (js/store.js): the site's own look (css/v3.css): red-framed boxes, yellow Georgia titles, the Join-style
    raised yellow buttons and white underline fields. */
 #store[hidden], .store-public[hidden] { display: none; }
-.st-lede { margin: 0; font-style: italic; text-align: justify; }
+/* the Store page's optional banner: a picture across the column, a line under it */
+.entry.st-banner { padding: 0; overflow: hidden; }
+.entry.st-banner[hidden] { display: none; }
+.st-bimg { display: block; width: 100%; height: auto; }
+.st-btext { margin: 0; padding: 7px 12px 8px; font: bold 18px/1.3 Georgia, serif; color: var(--yellow); text-align: center; }
 .st-note { margin: 0 0 .6em; font-style: italic; }
 
 /* the products: two a row (one on narrow phones) */
