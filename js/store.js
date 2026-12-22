@@ -164,13 +164,16 @@
       if (S && S.cartOpen) { S.cartOpen(true); if (S.cartFlash) S.cartFlash(p.slug, k); }
     };
     show(0); update();
-    var back = el('p', 'st-back'); var ba = el('a', '', '← Back to the Store'); ba.href = 'SHOP.html'; back.appendChild(ba);
+    // the links under it: the previous live product on the left, the next on the right (both round the ends; drafts skipped)
+    var back = el('p', 'st-back');
     get('/products' + (q ? '?' + q : '')).then(function (o) {
-      var list = (o && o.products) || [], i = list.map(function (x) { return x.slug; }).indexOf(p.slug);
-      for (var k = 1; k <= list.length; k++) {
-        var nx = list[((i < 0 ? -1 : i) + k) % list.length];
-        if (nx.slug !== p.slug && (!nx.status || nx.status === 'live')) { var na = el('a', 'st-next', nx.name + ' →'); na.href = 'product.html?p=' + encodeURIComponent(nx.slug); back.appendChild(na); break; }
-      }
+      var list = (o && o.products) || [], n = list.length, i = list.map(function (x) { return x.slug; }).indexOf(p.slug);
+      function live(x) { return x.slug !== p.slug && (!x.status || x.status === 'live'); }
+      function step(d) { for (var k = 1; k <= n; k++) { var x = list[(((i < 0 ? (d > 0 ? -1 : n) : i) + d * k) % n + n) % n]; if (live(x)) return x; } return null; }
+      var pv = step(-1), nx = step(1);
+      function link(x, cls, text) { var a = el('a', cls, text); a.href = 'product.html?p=' + encodeURIComponent(x.slug); return a; }
+      back.appendChild(pv ? link(pv, 'st-prev', '← ' + pv.name) : el('span'));
+      if (nx) back.appendChild(link(nx, 'st-next', nx.name + ' →'));
     }).catch(function () {});
     root.appendChild(box); root.appendChild(back);
   }
