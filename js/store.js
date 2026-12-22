@@ -77,7 +77,7 @@
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function gbDay(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) : ''; }
   // the cart's no-mixing rule (the user, 2026-12-22): a cart holds normal items or one group buy, never both
-  function mixMsg(isGb) { return isGb ? 'Group buys are joined on their own. Finish or clear your cart first.' : 'Your cart holds a group buy, which is joined on its own. Join it or clear your cart first.'; }
+  function mixMsg() { return 'Group buys can’t share a cart with other items. Finish or clear your cart first.'; }   // (the user's wording, 2026-12-22, both ways round)
   // "from $40.00" when its options differ in price
   function fromPrice(p) {
     var ps = p.options.length ? p.options.map(function (o) { return o.price; }) : [p.price], lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps);

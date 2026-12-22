@@ -563,7 +563,7 @@
     var gbOf = function (it) { var p = prods.filter(function (x) { return x.slug === it.slug; })[0]; return p ? !!p.groupBuy : !!it.gb; };
     var gbs = c.filter(gbOf), isGb = gbs.length > 0, mixed = isGb && (gbs.length < c.length || gbs.some(function (x) { return x.slug !== gbs[0].slug; }));
     var gbP = isGb ? prods.filter(function (x) { return x.slug === gbs[0].slug; })[0] : null, gbN = gbs.reduce(function (t, x) { return t + x.qty; }, 0);
-    var msg = mixed ? 'Group buys are joined on their own, so this cart can’t be paid for or joined as it is. Remove the group buy or the other items.' : cartMsgText;
+    var msg = mixed ? 'Group buys can’t share a cart with other items. Finish or clear your cart first.' : cartMsgText;
     if (msg) {
       var mp = el('p', 'arc-cmsg', msg); cartBody.appendChild(mp);
       var clr = el('button', 'arc-link arc-cclr', 'Clear cart'); clr.type = 'button'; clr.onclick = function () { cartMsgText = ''; cartSave([]); }; mp.appendChild(document.createTextNode(' ')); mp.appendChild(clr);
