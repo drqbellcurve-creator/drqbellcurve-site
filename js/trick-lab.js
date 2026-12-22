@@ -124,6 +124,7 @@
     '.arc-tb:hover,.arc-tb:focus-visible{background:#fff;border-color:#fff;outline:none}.arc-tb:active{border-style:inset}' +
     '.arc-tb.on{background:#fff;border-color:#fff;border-style:inset}' +
     '.arc-tb:disabled{opacity:.45;cursor:default}' +
+    '.arc-subarr{font-size:11px;margin-left:3px;vertical-align:0}' +
     '.arc-fr{font:bold 12px Georgia,serif;color:var(--yellow);margin-left:4px}' +
     '.arc-tlrow label{font:12px "Times New Roman",Times,serif;color:#fff;display:inline-flex;align-items:center;gap:3px;cursor:pointer}' +
     '.arc-tlrow input[type=range]{width:100px;accent-color:var(--yellow)}' +
@@ -204,7 +205,7 @@
     '<div class="arc-tlrow"><span class="arc-ucol">' + btn('undo', 'Undo') + '<span class="arc-ucap" data-v="ucap"></span></span><span class="arc-ucol">' + btn('redo', 'Redo') + '<span class="arc-ucap" data-v="rcap"></span></span></div>' +
     '<div class="arc-tlrow"><span class="lbl">My tricks</span><select data-v="mytricks" aria-label="My tricks"></select>' +
       btn('tnew', 'New') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') + btn('texp', 'Export') + btn('timp', 'Import') +
-      '<input type="file" accept=".json,application/json" data-v="impfile" hidden>' + btn('submit', 'Submit to Trick Library') + btn('sendback', 'Send back to Trick Library') + '</div>' +
+      '<input type="file" accept=".json,application/json" data-v="impfile" hidden>' + btn('submit', 'Submit to Trick Library <span class="arc-subarr" aria-hidden="true">▾</span>') + btn('sendback', 'Send back to Trick Library') + '</div>' +
     '<div class="arc-tlrow" data-v="subform" style="display:none"></div>' +
     '<div class="arc-tlrow" data-v="subs" style="display:none"></div>' +
     '<p class="arc-labnote"></p>';
@@ -694,9 +695,11 @@
   function cid() { try { var id = localStorage.getItem('b1v1Id'); if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('b1v1Id', id); } return id; } catch (e) { return ''; } }
   function username() { try { return localStorage.getItem('b1v1Name') || localStorage.getItem('zipName') || ''; } catch (e) { return ''; } }
   function setUsername(n) { try { localStorage.setItem('b1v1Name', n); localStorage.setItem('zipName', n); } catch (e) {} }
+  // (the user, 2026-12-22) the Submit button's arrow: down while the form is shut, up while it's open
+  function subShow(on) { subForm.style.display = on ? '' : 'none'; var ar = q('.arc-subarr'); if (ar) ar.textContent = on ? '▴' : '▾'; }
   var subForm = q('[data-v="subform"]'), subsRow = q('[data-v="subs"]'), mine = [];
   function openSubmit() {
-    if (subForm.style.display !== 'none') { subForm.style.display = 'none'; return; }
+    if (subForm.style.display !== 'none') { subShow(false); return; }
     var u = username();
     subForm.innerHTML = '<span class="lbl">Submit to Trick Library</span>' +
       '<label>Trick name <input type="text" data-v="sname" maxlength="40"></label>' +
@@ -705,7 +708,7 @@
       btn('ssend', 'Send') + btn('scancel', 'Cancel') + '<span class="soft" style="flex-basis:100%;font-size:12px;font-style:italic">Tricks are reviewed by hand. Approved tricks appear in the Trick Library within a few days.</span><span style="flex-basis:100%;font-size:12px;font-style:italic;font-weight:bold;color:var(--red)">Standout tricks will become ZIP mini games.</span>';
     if (u) subForm.querySelector('b').textContent = u;
     subForm.querySelector('[data-v="sname"]').value = entry(curId).name === 'Untitled trick' ? '' : entry(curId).name;
-    subForm.style.display = ''; subForm.querySelector('[data-v="sname"]').focus();
+    subShow(true); subForm.querySelector('[data-v="sname"]').focus();
   }
   function sayErr(t) { noteOverride = t; syncUI(); }
   var WHY = { name: 'Give the trick a name (up to 40 letters).', inventor: 'Say who invented the trick (up to 40 letters).', user: 'A username is 1–12 letters, numbers, spaces or . _ ! ? -',
@@ -726,7 +729,7 @@
       .then(function (o) {
         if (!o || !o.ok) return sayErr(WHY[o && o.err] || 'It couldn’t be sent. Try again in a moment.');
         if (uIn) setUsername(user);
-        subForm.style.display = 'none';
+        subShow(false);
         sayErr('Sent! “' + name + '” is waiting for review. It stays in My tricks either way.');
         loadMine();
       })
@@ -872,7 +875,7 @@
     else if (a === 'submit') openSubmit();
     else if (a === 'sendback') sendBack();
     else if (a === 'ssend') sendSubmit();
-    else if (a === 'scancel') { subForm.style.display = 'none'; noteOverride = ''; syncUI(); }
+    else if (a === 'scancel') { subShow(false); noteOverride = ''; syncUI(); }
     else if (a === 'undo') undoIt(); else if (a === 'redo') redoIt();
     b.blur();
   });
