@@ -42,6 +42,9 @@ img, video, canvas { max-width: 100%; }
 /* ---------- inner pages: name + directory on the left, the index on the right (dons.directory's inner pages) ---------- */
 .page { display: grid; grid-template-columns: 210px minmax(0, 560px); gap: 46px; justify-content: center; padding: 24px 16px 30px; }
 .side { text-align: right; }
+/* (the user, 2026-12-21) the left column and the side panels both 14px to the right: the middle stays where it is, the
+   gap on its left 46 -> 32px, on its right 12 -> 26px (the panels: js/side.js, css/music.css) */
+@media (min-width: 761px) { .side { position: relative; left: 14px; } }
 .side .logo { display: block; line-height: 0; }
 .side .logo:hover { background: transparent; }
 .side .logo img { width: 100%; height: auto; }

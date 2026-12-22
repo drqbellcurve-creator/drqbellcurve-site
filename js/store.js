@@ -29,7 +29,7 @@
   function sorry(msg) { root.innerHTML = ''; var b = el('article', 'entry'); b.appendChild(el('p', 'st-note', msg)); root.appendChild(b); }
 
   var sub = document.querySelector('.index-head span');
-  if (sub) sub.textContent = 'Official goods.';
+  if (sub) sub.textContent = 'Official goods';
 
   /* -- the products: two a row, each with its main photo, name, price, and Sold out if it is -- */
   if (view === 'grid') {

@@ -75,7 +75,7 @@ function player(songs) {
   // a window too narrow for it beside the column gets it just inside the column instead, under the line's right end
   function placeBox() {
     placeBar();
-    p.classList.toggle('mu-inside', host.getBoundingClientRect().right + 12 + p.offsetWidth + 8 > document.documentElement.clientWidth);
+    p.classList.toggle('mu-inside', host.getBoundingClientRect().right + 26 + p.offsetWidth + 8 > document.documentElement.clientWidth);
   }
   placeBox(); window.addEventListener('resize', placeBox);
   // moving to another page without a reload (js/nav.js): the same player, still playing, moves into the new page's
