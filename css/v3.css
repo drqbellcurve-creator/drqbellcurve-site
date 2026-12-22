@@ -596,4 +596,4 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 
 /* (the user, 2026-12-22) the PFPLong header logo (Home, Articles, Submit, HQ, Guest Book) about 10% smaller, in its own
    space, so the title beside it stays put */
-.index-head img[src*="pfplong-head"] { transform: scale(0.9); }
+.index-head img[src*="pfplong-head"], .index-head img[src*="PFPsmile-head"] { transform: scale(0.9); }   /* (PFPsmile too: the user, 2026-12-22; Store, product, thanks, cancelled) */
