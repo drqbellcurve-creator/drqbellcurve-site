@@ -510,9 +510,31 @@
       .catch(function () { prodsBusy = false; prods = prods || null; cartDraw(true); });
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  // (the user, 2026-12-21) with anything in the cart its box is at the top of the column, above every other box; empty,
+  // at the bottom. Moving while it shows, it slides there in front of the others (a slight shadow) over a quarter of a
+  // second while they slide behind it; the first placing on a page just puts it there
+  var cartAtTop = null;
+  function cartPlace(full) {
+    if (!secCart || cartAtTop === full) return;
+    var first = cartAtTop === null; cartAtTop = full;
+    var shown = [].slice.call(col.children).filter(function (e) { return !e.hidden && e.offsetHeight; });
+    var was = shown.map(function (e) { return e.getBoundingClientRect().top; });
+    if (full) col.insertBefore(secCart.el, col.firstChild); else col.appendChild(secCart.el);
+    if (first || secCart.el.hidden || !secCart.el.animate) return;
+    var SH = '0 6px 14px rgba(0, 0, 0, .45)';
+    shown.forEach(function (e, i) {
+      var d = was[i] - e.getBoundingClientRect().top; if (Math.abs(d) < 1) return;
+      var lead = e === secCart.el;
+      e.style.position = 'relative'; e.style.zIndex = lead ? '3' : '1';
+      var a = e.animate(lead ? [{ transform: 'translateY(' + d + 'px)', boxShadow: SH }, { transform: 'translateY(0)', boxShadow: SH, offset: 0.85 }, { transform: 'translateY(0)', boxShadow: 'none' }]
+        : [{ transform: 'translateY(' + d + 'px)' }, { transform: 'translateY(0)' }], { duration: 250, easing: 'ease' });
+      a.onfinish = a.oncancel = function () { e.style.position = ''; e.style.zIndex = ''; };
+    });
+  }
   function cartDraw(failed) {
     var c = cartItems(), n = c.reduce(function (a, x) { return a + x.qty; }, 0);
     cartBtn.querySelector('.n').textContent = n ? String(n) : '';
+    cartPlace(n > 0);
     if (!secCart || !secCart.open) return;
     if (!cartBody) { secCart.body.appendChild(el('div', 'arc-h', 'Cart')); cartBody = el('div', 'arc-cartbox'); secCart.body.appendChild(cartBody); }
     cartBody.innerHTML = '';
