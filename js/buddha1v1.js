@@ -477,7 +477,7 @@
     else if (m.t === 'match') {
       them.name = String(m.opp && m.opp.name || 'PLAYER').slice(0, 12); them.hitman = m.opp && m.opp.yoyo === 'hitman';
       them.yoyo = m.opp && /^[a-z0-9]{1,16}$/.test(m.opp.yoyo || '') ? m.opp.yoyo : 'red'; me.yoyo = myYoyo();
-      me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.overNext = false; M.forfeit = false; SFX.start();
+      me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.overNext = false; M.forfeit = false; M.oppGone = false; SFX.start();
     }
     else if (m.t === 'game') { if (m.n === 1) { me.wins = 0; them.wins = 0; } startGame(m.n, m.seed >>> 0); }
     else if (m.t === 'ev') them.queue.push({ tt: +m.tt, key: m.key });
@@ -498,6 +498,20 @@
       if (M.lapper === them && them.phase === 'run') them.queue.push({ tt: them.tt, snag: true, why: '' });
       M.lapper = null;
       M.mode = 'between'; M.t = 2.6 - 1.2;   // a moment to see the snag, then the match's end
+    }
+    else if (m.t === 'left' && m.forfeit && m.lap) {
+      // they left while this player's game was going: it's this player's victory lap, played to the end (the score
+      // comes with lapdone, then the result screen)
+      if (them.phase !== 'snag') them.phase = 'done'; them.goT = 0;
+      them.title = 'LEFT'; them.sub = 'A forfeit';
+      me.wins = m.wins[0]; them.wins = m.wins[1]; M.forfeit = true; M.overNext = true; M.lapRes = null;
+      M.msg = 'YOU WIN BY FORFEIT'; M.msg2 = them.name + ' left the match';
+      if (M.mode === 'play' && me.phase === 'run') { M.lapper = me; M.mode = 'lap'; M.t = 0; SFX.win(5); }
+      else { M.lapper = null; M.mode = 'between'; M.t = 0; send({ t: 'snag', tt: me.tt || 0, round: me.round || 1, pts: me.pts || 0 }); }   // (not yet under way: no lap, the match ends)
+    }
+    else if (m.t === 'oppgone') {   // they've gone once the match was decided: no rematch (a victory lap still going carries on)
+      M.oppGone = true;
+      if (M.mode === 'again') gone(them.name + ' has gone');
     }
     else if (m.t === 'left' && m.forfeit) {
       [me, them].forEach(function (b) { if (b.phase === 'run' || b.goT > 0) { b.phase = 'done'; b.goT = 0; } });
@@ -867,7 +881,8 @@
         t(mn.counted ? (mn.rank <= 10 ? '#' + mn.rank + ' on the leaderboard!' : 'On the leaderboard at #' + mn.rank) : 'It didn’t count for the leaderboard', top0 + 110, 18, mn.counted ? null : COL.red);
         drawBoardList(scores.data && scores.data.all, CW / 2, top0 + 146, 5, mn.counted ? mn.name : '', mn.score);
       }
-      if (M.t > 1 && blink) t(M.forfeit ? 'Press ← to leave' : 'Press ↑ for a rematch   ·   ← to leave', TOP + PH - 22, 22);
+      if (M.oppGone && !M.forfeit) t(them.name + ' has gone', TOP + PH - 52, 18, 'rgba(255, 229, 41, .8)');
+      if (M.t > 1 && blink) t(M.forfeit || M.oppGone ? 'Press ← to leave' : 'Press ↑ for a rematch   ·   ← to leave', TOP + PH - 22, 22);
     }
   }
   /* -- the high scores (the server's GET /scores: { all: top 10, today: top 5 }) -- */
@@ -1147,7 +1162,7 @@
     if (M.mode === 'gone') { M.mode = 'title'; M.t = 0; return; }
     if (M.mode === 'over' && M.t > 1) {
       if (k === 'left') { if (M.online) gone(''); else { M.mode = 'title'; M.t = 0; } }
-      else if (k === 'up') { if (M.forfeit) return; if (M.online) { send({ t: 'again' }); M.mode = 'again'; M.t = 0; } else newMatch(); }   // (no rematch: they've gone)
+      else if (k === 'up') { if (M.forfeit || M.oppGone) return; if (M.online) { send({ t: 'again' }); M.mode = 'again'; M.t = 0; } else newMatch(); }   // (no rematch: they've gone)
     }
   });
   var STEP = 1 / 240, acc = 0, last = 0;

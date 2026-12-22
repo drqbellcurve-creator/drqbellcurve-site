@@ -139,7 +139,7 @@
   function send(m) { if (side()) side().send(m); }
   function queueUp(game, name, yoyo) { if (side()) side().queueUp(game, name, yoyo); }
   function toGame(m) { if (window.B1V1 && window.B1V1.net) window.B1V1.net(m); }
-  var GAME_T = { queued: 1, offering: 1, declined: 1, qerr: 1, match: 1, game: 1, ev: 1, prog: 1, snag: 1, result: 1, lapdone: 1, left: 1, badname: 1, unqueued: 1, closed: 1 };
+  var GAME_T = { queued: 1, offering: 1, declined: 1, qerr: 1, match: 1, game: 1, ev: 1, prog: 1, snag: 1, result: 1, lapdone: 1, left: 1, oppgone: 1, badname: 1, unqueued: 1, closed: 1 };
   A.onNet = function (m) {
     if (m.t === 'offer') {
       // on the Buddha tab already: straight in (its screen says OPPONENT FOUND, then counts down)
