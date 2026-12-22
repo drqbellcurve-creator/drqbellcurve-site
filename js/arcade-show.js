@@ -110,8 +110,24 @@
       return A.map(function (row, i) { return row[n] / row[i]; });
     }
     var wx = solve(P.map(function (q) { return q[1].x - BF.sim(q[0]).x; })), wy = solve(P.map(function (q) { return q[1].y - BF.sim(q[0]).y; }));
+    BF.kern = kern;
     BF.warp = function (p) { var q = BF.sim(p); P.forEach(function (c, i) { var w = kern(p, c[0]); q.x += wx[i] * w; q.y += wy[i] * w; }); return q; };
   })();
+  // (a stretch of string between two points that land exactly, a and b: scaled and turned as one)
+  function piece(L, i, j, out) {
+    var a = L[i], b = L[j], A = BF.warp(a), B = BF.warp(b), dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+    var ex = B.x - A.x, ey = B.y - A.y, c = d2 < 1 ? BF.s : (ex * dx + ey * dy) / d2, sn = d2 < 1 ? 0 : (ey * dx - ex * dy) / d2;
+    for (var m = i; m <= j; m++) { var x = L[m].x - a.x, y = L[m].y - a.y; out[m] = { x: A.x + c * x - sn * y, y: A.y + sn * x + c * y }; }
+  }
+  BF.slack = function (L, yo) {
+    var n = L.length; if (n < 3) return L.map(BF.warp);
+    // where it rides on the yoyo (if it does), it's cut in two there: each half keeps its shape and they meet on the yoyo
+    var cut = -1, best = 3;
+    if (yo) for (var i = 1; i < n - 1; i++) { var d = Math.hypot(L[i].x - yo.x, L[i].y - yo.y); if (d < best) { best = d; cut = i; } }
+    var out = [];
+    if (cut > 0) { piece(L, 0, cut, out); piece(L, cut, n - 1, out); } else piece(L, 0, n - 1, out);
+    return out;
+  };
   CHARS.bubblefull = {
     pic: CHARS.bubble.pic,
     map: function (p) { var q = BF.warp(p); return { x: BF.at + (q.x - BF.cx) * BF.k, y: BF.pad + (q.y - BF.top) * BF.k }; },
@@ -119,7 +135,9 @@
       var c = CHARS.bubble.pic, r = c.naturalWidth / 864;
       g.drawImage(c, 0, BF.top * r, 864 * r, (BF.bottom - BF.top) * r, (BF.at - BF.cx * BF.k) * k, BF.pad * k, 864 * BF.k * k, (BF.bottom - BF.top) * BF.k * k);
     },
-    yoScale: BF.s * BF.k
+    yoScale: BF.s * BF.k,
+    place: function (q) { return { x: BF.at + (q.x - BF.cx) * BF.k, y: BF.pad + (q.y - BF.top) * BF.k }; },
+    slackLine: function (L, yo) { var P = CHARS.bubblefull.place; return BF.slack(L, yo).map(P); }
   };
 
   /* ---------- the tricks in the dropdown ---------- */
@@ -129,7 +147,7 @@
     rancid: { label: 'Rancid Milk', title: 'RANCID MILK', engine: 'rancid', char: 'zip', by: 'Spencer Berry', credit: 'milkandoj' },
     rancidbubble: { label: 'Rancid Milk (Bubble Mode)', title: 'RANCID MILK', engine: 'rancid', char: 'bubblefull', by: 'Spencer Berry', credit: 'milkandoj', textX: 840 },
     yuuki: { label: 'Yuuki Slack', title: 'YUUKI SLACK', engine: 'yuuki', char: 'zip', by: 'Yuuki Spencer', credit: 'milkandoj' },
-    yuukibubble: { label: 'Yuuki Slack (Bubble Mode)', title: 'YUUKI SLACK', engine: 'yuuki', char: 'bubblefull', by: 'Yuuki Spencer', credit: 'milkandoj', textX: 840 },
+    yuukibubble: { label: 'Yuuki Slack (Bubble Mode)', title: 'YUUKI SLACK', engine: 'yuuki', char: 'bubblefull', by: 'Yuuki Spencer', credit: 'milkandoj', textX: 840, slack: true },
     green: { label: 'Green Triangle', title: 'GREEN TRIANGLE', engine: 'green', char: 'zip', by: 'Paul Escolar', credit: 'milkandoj' },
     buddha: { label: 'Buddha’s Revenge', title: 'BUDDHA’S REVENGE', engine: 'buddha', char: 'zip', by: 'Mick Lunzer', credit: 'milkandoj' }
   };
@@ -233,9 +251,9 @@
     var B = YK.at(r.tt, r.later);
     return { yo: B.yo, back: B.strs, front: [] };
   }
-  function strings(g, c, list, k) {
+  function strings(g, c, list, k, yo, slack) {
     g.strokeStyle = COL.string; g.lineWidth = Math.max(1, 2 * c.yoScale / (PIC.s * Z) * Z) * k; g.lineJoin = 'round'; g.lineCap = 'round';
-    list.forEach(function (L) { g.beginPath(); L.forEach(function (p, j) { var q = c.map(p); if (j) g.lineTo(q.x * k, q.y * k); else g.moveTo(q.x * k, q.y * k); }); g.stroke(); });
+    list.forEach(function (L) { g.beginPath(); var M = slack && c.slackLine ? c.slackLine(L, yo) : null; L.forEach(function (p, j) { var q = M ? M[j] : c.map(p); if (j) g.lineTo(q.x * k, q.y * k); else g.moveTo(q.x * k, q.y * k); }); g.stroke(); });
   }
   // ZIP's PRESS F button, exactly: its corners and words, its size (92 x 54 drawn at 0.85 from its bottom-left corner)
   // and its place (22 in from the right, 12 up from the bottom); F and Esc too
@@ -273,7 +291,8 @@
     if (!sh.run || (sh.run.stay && sh.run.end > HOLD)) { g.font = 'bold ' + Math.round(26 * k) + 'px ' + FONT; g.fillText('Press ↑ to throw', tx * k, 112 * k); }   // (only while nothing's playing)
     if (ready(c.pic)) c.drawPic(g, k);
     var sc = scene(sh);
-    strings(g, c, sc.back, k);
+    var slk = !!TRICKS[sh.kind].slack;   // (a slack trick on a fitted character: its loose string keeps its shape)
+    strings(g, c, sc.back, k, sc.yo, slk);
     // the yoyo (the one picked when it was thrown; at rest, the one picked now), its shape kept, a shimmy as it spins
     var im = yoyoPic(sh.run ? sh.yoyo : yoyoName());
     if (ready(im)) {
@@ -282,7 +301,7 @@
       g.save(); g.translate(y.x * k, y.y * k); if (sh.run) g.rotate(Math.sin(Date.now() / 22) * 0.12);
       g.drawImage(im, -w / 2 * k, -h / 2 * k, w * k, h * k); g.restore();
     }
-    strings(g, c, sc.front, k);
+    strings(g, c, sc.front, k, sc.yo, slk);
     drawBtn(g, k);
     // blown up, chunky
     sh.ctx.imageSmoothingEnabled = false; sh.ctx.drawImage(sh.buf, 0, 0, sh.cv.width, sh.cv.height);
