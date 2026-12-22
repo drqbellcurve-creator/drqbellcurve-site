@@ -3,7 +3,6 @@
 #store[hidden], .store-public[hidden] { display: none; }
 .st-lede { margin: 0; font-style: italic; text-align: justify; }
 .st-note { margin: 0 0 .6em; font-style: italic; }
-.st-cartlink { display: inline-block; margin-top: 2px; font: bold 15.5px Georgia, serif; }
 
 /* the products: two a row (one on narrow phones) */
 .st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
@@ -47,18 +46,5 @@
 .st-btn:active { border-style: inset; }
 .st-btn:disabled, .st-btn:disabled:hover { opacity: .5; cursor: default; background: var(--sticker); color: var(--red); border-color: var(--sticker); border-style: outset; }
 .st-btn.st-small { padding: 0 9px; font-size: 15px; }
-.st-link { background: none; border: 0; padding: 0; margin-left: 10px; font: 15px "Times New Roman", Times, serif; color: var(--yellow); text-decoration: underline; cursor: pointer; }
-.st-link:hover { background: var(--sticker); color: var(--red); text-decoration: none; }
-
-/* the cart */
-.st-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(242, 32, 15, .6); }
-.st-rph { width: 64px; height: 64px; background: rgba(255, 255, 255, .05); line-height: 0; }
-.st-rph img { width: 100%; height: 100%; object-fit: contain; }
-.st-rname { font: bold 17px Georgia, serif; }
-.st-ropt { display: block; font-size: 15px; font-style: italic; }
-.st-rq { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.st-rn { min-width: 1.5em; text-align: center; }
-.st-rtot { font-weight: bold; white-space: nowrap; }
-.st-sub { display: flex; justify-content: space-between; margin: 12px 0 2px; font: bold 19px Georgia, serif; color: var(--yellow); }
 
 @media (max-width: 480px) { .st-grid { grid-template-columns: minmax(0, 1fr); } }

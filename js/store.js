@@ -1,4 +1,5 @@
-/* The store (SHOP.html: the products; product.html?p=<link name>: one product; cart.html: the cart). Phase 1: no
+/* The store (SHOP.html: the products; product.html?p=<link name>: one product; the cart is the side column's Cart
+   box, js/side.js, opened by the cart icon in the header). Phase 1: no
    payments yet. Owner-only for now (the arcade's dev gate): everyone else still sees the offline note and the mailing
    list. Products, prices and stock come from the store's server (drq-store); the cart is kept in this browser
    (localStorage drqCart: [{ slug, opt, qty }]). A Preview link from the Products admin page carries the admin key in
@@ -23,21 +24,12 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function money(c) { return '$' + (c / 100).toFixed(2); }
   function cart() { try { var c = JSON.parse(ls('drqCart') || '[]'); return Array.isArray(c) ? c.filter(function (x) { return x && x.slug && x.qty > 0; }) : []; } catch (e) { return []; } }
-  function saveCart(c) { ls('drqCart', JSON.stringify(c)); cartLink(); }
-  function count() { return cart().reduce(function (a, x) { return a + x.qty; }, 0); }
+  function saveCart(c) { ls('drqCart', JSON.stringify(c)); if (window.DRQside && window.DRQside.cartRefresh) window.DRQside.cartRefresh(); }
   function get(path) { return fetch(API + path, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : r.json().then(function (j) { throw j; }); }); }
   function sorry(msg) { root.innerHTML = ''; var b = el('article', 'entry'); b.appendChild(el('p', 'st-note', msg)); root.appendChild(b); }
 
-  // the page header: the cart link with its count (on every store page)
-  function cartLink() {
-    var head = document.querySelector('.index-head > div'); if (!head) return;
-    var a = head.querySelector('.st-cartlink');
-    if (!a) { a = el('a', 'st-cartlink'); a.href = 'cart.html'; head.appendChild(a); }
-    var n = count(); a.textContent = 'Cart (' + n + ')';
-  }
-  cartLink();
   var sub = document.querySelector('.index-head span');
-  if (sub) sub.textContent = view === 'cart' ? 'Your cart' : 'Premium life-enhancing products';
+  if (sub) sub.textContent = 'Premium life-enhancing products';
 
   /* -- the products: two a row, each with its main photo, name, price, and Sold out if it is -- */
   if (view === 'grid') {
@@ -125,57 +117,12 @@
       var have = c.filter(function (x) { return x.slug === p.slug && x.opt === k; })[0];
       if (have) have.qty = Math.min(99, have.qty + n); else c.push({ slug: p.slug, opt: k, qty: n });
       saveCart(c);
-      said.innerHTML = ''; said.appendChild(document.createTextNode('Added to your cart. ')); var a = el('a', '', 'View your cart'); a.href = 'cart.html'; said.appendChild(a);
+      said.textContent = 'Added to your cart.';
+      if (window.DRQside && window.DRQside.cartOpen) window.DRQside.cartOpen(true);   // (the Cart box, in the side column)
     };
     show(0); update();
     var back = el('p', 'st-back'); var ba = el('a', '', '← Back to the Store'); ba.href = 'SHOP.html'; back.appendChild(ba);
     root.appendChild(box); root.appendChild(back);
   }
 
-  /* -- the cart: items, options, quantities, remove, subtotal; Checkout to come -- */
-  if (view === 'cart') { root.innerHTML = ''; drawCart(); }
-  function drawCart() {
-    get('/products' + (q ? '?' + q : '')).then(function (o) { cartBox((o && o.products) || []); })
-      .catch(function () { sorry('The store couldn’t be reached. Your cart is safe here; please try again.'); });
-  }
-  function cartBox(products) {
-    root.innerHTML = '';
-    var box = el('article', 'entry st-cart'); box.appendChild(el('div', 'top')).appendChild(el('span', 't', 'Your cart'));
-    var c = cart(), total = 0, rows = el('div', 'st-rows');
-    if (!c.length) {
-      box.appendChild(el('p', 'st-note', 'Your cart is empty. The premium line awaits you in the Store.'));
-      var a = el('a', 'st-btn', 'Visit the Store'); a.href = 'SHOP.html'; box.appendChild(a);
-      root.appendChild(box); return;
-    }
-    c.forEach(function (it, idx) {
-      var p = products.filter(function (x) { return x.slug === it.slug; })[0], o = p && it.opt ? p.options.filter(function (x) { return x.id === it.opt; })[0] : null;
-      var row = el('div', 'st-row');
-      var gone = !p || (it.opt && !o) || (!it.opt && p && p.options.length);
-      var ph = el('div', 'st-rph'); var pic = p && ((o && o.photo) || p.photos[0]); if (pic) { var im = el('img'); im.src = pic.thumb; im.alt = ''; ph.appendChild(im); } row.appendChild(ph);
-      var info = el('div', 'st-rinfo');
-      var nm = el('a', 'st-rname', p ? p.name : it.slug); if (p) nm.href = 'product.html?p=' + encodeURIComponent(p.slug); info.appendChild(nm);
-      if (o) info.appendChild(el('span', 'st-ropt', (p.optionLabel || 'Option') + ': ' + o.name));
-      var each = gone ? 0 : o ? o.price : p.price, out = !gone && (o ? o.soldOut : p.soldOut);
-      if (gone) info.appendChild(el('span', 'st-sold', 'No longer available'));
-      else if (out) info.appendChild(el('span', 'st-sold', 'Sold out'));
-      else info.appendChild(el('span', 'st-ropt', money(each) + ' each'));
-      var qrow = el('div', 'st-rq');
-      var minus = el('button', 'st-btn st-small', '−'), plus = el('button', 'st-btn st-small', '+'), n = el('span', 'st-rn', String(it.qty)), rm = el('button', 'st-link', 'Remove');
-      minus.type = plus.type = rm.type = 'button'; minus.setAttribute('aria-label', 'One fewer'); plus.setAttribute('aria-label', 'One more');
-      minus.onclick = function () { var cc = cart(); if (cc[idx].qty > 1) cc[idx].qty--; else cc.splice(idx, 1); saveCart(cc); cartBox(products); };
-      plus.onclick = function () { var cc = cart(); cc[idx].qty = Math.min(99, cc[idx].qty + 1); saveCart(cc); cartBox(products); };
-      rm.onclick = function () { var cc = cart(); cc.splice(idx, 1); saveCart(cc); cartBox(products); };
-      if (!gone && !out) { qrow.appendChild(minus); qrow.appendChild(n); qrow.appendChild(plus); }
-      qrow.appendChild(rm); info.appendChild(qrow); row.appendChild(info);
-      var line = gone || out ? 0 : each * it.qty; total += line;
-      row.appendChild(el('div', 'st-rtot', gone || out ? '' : money(line)));
-      rows.appendChild(row);
-    });
-    box.appendChild(rows);
-    var sum = el('p', 'st-sub'); sum.appendChild(el('span', '', 'Subtotal')); sum.appendChild(el('b', '', money(total) + ' CAD')); box.appendChild(sum);
-    box.appendChild(el('p', 'st-note', 'Shipping and any taxes are added at checkout.'));
-    var go = el('button', 'st-btn', 'Checkout coming soon'); go.type = 'button'; go.disabled = true; box.appendChild(go);
-    root.appendChild(box);
-    var back = el('p', 'st-back'); var ba = el('a', '', '← Keep shopping'); ba.href = 'SHOP.html'; back.appendChild(ba); root.appendChild(back);
-  }
 })();
