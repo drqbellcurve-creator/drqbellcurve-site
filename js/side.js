@@ -596,7 +596,9 @@
 
   // the boxes as they were left (no animation on arriving)
   var keepChat = (function () { try { return localStorage.getItem('arcChat') !== '0'; } catch (e) { return true; } })();
-  var keepColl = (function () { try { return localStorage.getItem('zipCollOpen') !== '0'; } catch (e) { return true; } })();
+  // the collection (the user, 2026-12-21): open by itself the first time someone comes to the ZIP page (the arcade); after
+  // that, as they left it (collOpen keeps their choice). Other pages, before any choice: closed
+  var keepColl = (function () { try { var k = localStorage.getItem('zipCollOpen'); return k === '1' || (k === null && (arcade() || /(^|\/)zip\.html$/i.test(location.pathname))); } catch (e) { return false; } })();
   if (secColl && keepColl) collOpen(true, true);
   var keepCart = (function () { try { return localStorage.getItem('storeCartOpen') === '1'; } catch (e) { return false; } })();
   if (secCart && keepCart) cartOpen(true, true); else cartDraw();
