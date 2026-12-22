@@ -114,6 +114,8 @@
     '.arc-cship{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0 3px;font:12px "Times New Roman",Times,serif;color:#fff}' +
     '.arc-csel{min-width:0;flex:1;max-width:none;font:11.5px "Times New Roman",Times,serif;color:#fff;background:transparent;border:0;border-bottom:1px solid #fff;border-radius:0;padding:1px 0}' +
     '.arc-csel:focus{border-bottom-color:var(--yellow);outline:none}.arc-csel option{color:#000}' +
+    'html .arc-col .arc-cmsg{margin:0 0 6px;font:italic 12px "Times New Roman",Times,serif;color:rgb(255,140,120)}html .arc-col .arc-cclr{font-style:normal}' +
+    'html .arc-col .arc-cgbnote{margin:5px 0 0}' +
     '.arc-cline{display:flex;justify-content:space-between;font:12px "Times New Roman",Times,serif;color:#fff}' +
     '.arc-cerr{margin:4px 0 0;font:italic 12px "Times New Roman",Times,serif;color:rgb(255,140,120)}.arc-cerr:empty{display:none}' +
     // phones: the lobby and chat under the leaderboard, to read
@@ -513,7 +515,7 @@
   /* ---------- the cart (the store's; kept in this browser as js/store.js keeps it) ---------- */
   var STORE = window.DRQ_STORE || 'https://drq-store.tyler-vno.workers.dev', prods = null, prodsAt = 0, prodsBusy = false, cartBody = null;
   function cartItems() { try { var c = JSON.parse(localStorage.getItem('drqCart') || '[]'); return Array.isArray(c) ? c.filter(function (x) { return x && x.slug && x.qty > 0; }) : []; } catch (e) { return []; } }
-  function cartSave(c) { try { localStorage.setItem('drqCart', JSON.stringify(c)); } catch (e) {} cartDraw(); }
+  function cartSave(c) { cartMsgText = ''; checkoutErr = ''; try { localStorage.setItem('drqCart', JSON.stringify(c)); } catch (e) {} cartDraw(); }
   function money(c) { return '$' + (c / 100).toFixed(2); }
   function loadProds(force) {
     if (prodsBusy || (!force && prods && Date.now() - prodsAt < 30000)) return;
@@ -556,10 +558,22 @@
     if (!prods) { cartBody.appendChild(el('p', 'arc-cnote', failed ? 'The store couldn’t be reached.' : 'Loading…')); if (!failed) loadProds(); return; }
     loadProds();   // (fresh prices and stock, now and then)
     var total = 0;
+    // group buys (the user, 2026-12-22): a cart holds normal items or one group buy, never both. (A group buy item: its
+    // product is a group buy now, or it was added as one)
+    var gbOf = function (it) { var p = prods.filter(function (x) { return x.slug === it.slug; })[0]; return p ? !!p.groupBuy : !!it.gb; };
+    var gbs = c.filter(gbOf), isGb = gbs.length > 0, mixed = isGb && (gbs.length < c.length || gbs.some(function (x) { return x.slug !== gbs[0].slug; }));
+    var gbP = isGb ? prods.filter(function (x) { return x.slug === gbs[0].slug; })[0] : null, gbN = gbs.reduce(function (t, x) { return t + x.qty; }, 0);
+    var msg = mixed ? 'Group buys are joined on their own, so this cart can’t be paid for or joined as it is. Remove the group buy or the other items.' : cartMsgText;
+    if (msg) {
+      var mp = el('p', 'arc-cmsg', msg); cartBody.appendChild(mp);
+      var clr = el('button', 'arc-link arc-cclr', 'Clear cart'); clr.type = 'button'; clr.onclick = function () { cartMsgText = ''; cartSave([]); }; mp.appendChild(document.createTextNode(' ')); mp.appendChild(clr);
+    }
     c.forEach(function (it, idx) {
       var p = prods.filter(function (x) { return x.slug === it.slug; })[0], o = p && it.opt ? p.options.filter(function (x) { return x.id === it.opt; })[0] : null;
       var gone = !p || (it.opt && !o) || (!it.opt && p.options.length), each = gone ? 0 : o ? o.price : p.price, out = !gone && (o ? o.soldOut : p.soldOut);
       var left = gone ? null : o ? o.left : p.left;   // (counted stock: + stops there)
+      var g = !gone && p.groupBuy, shut = g && g.state !== 'open';
+      if (g) { left = g.perJoin - gbN + it.qty; out = shut; }
       var row = el('div', 'arc-crow'), ph = el('div', 'arc-cph'), pic = p && ((o && o.photo) || p.photos[0]);
       row.setAttribute('data-k', it.slug + '|' + (it.opt || 0));
       if (pic) { var im = el('img'); im.src = pic.thumb; im.alt = ''; ph.appendChild(im); }
@@ -568,7 +582,7 @@
       var l1 = el('div', 'arc-cl1'), nm = el(p ? 'a' : 'span', 'arc-cname', p ? p.name : it.slug); if (p) nm.href = 'product.html?p=' + encodeURIComponent(p.slug);
       l1.appendChild(nm);
       var l2 = el('div', 'arc-cl2');
-      l2.appendChild(gone ? el('span', 'arc-cout', 'No longer available') : out ? el('span', 'arc-cout', 'Sold out') : el('span', 'arc-copt', o ? o.name : ''));
+      l2.appendChild(gone ? el('span', 'arc-cout', 'No longer available') : out ? el('span', 'arc-cout', shut ? (g.state === 'full' ? 'Group buy full' : 'Group buy ended') : 'Sold out') : el('span', 'arc-copt', o ? o.name : ''));
       function step(d) { var cc = cartItems(); if (!cc[idx]) return; cc[idx].qty = Math.min(99, cc[idx].qty + d); if (cc[idx].qty < 1) cc.splice(idx, 1); cartSave(cc); }
       if (!gone && !out) {
         var mi = el('button', 'arc-pm', '−'), pl = el('button', 'arc-pm', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'One fewer'); pl.setAttribute('aria-label', 'One more');
@@ -592,13 +606,18 @@
     shipRow.appendChild(sel); cartBody.appendChild(shipRow);
     function row(a, b, big) { var r = el('div', big ? 'arc-csub' : 'arc-cline'); r.appendChild(el('span', '', a)); r.appendChild(el('span', '', b)); cartBody.appendChild(r); }
     row('Subtotal', money(total)); row('Shipping', money(SHIP[region][1])); row('Total', money(total + SHIP[region][1]) + ' USD', true);
-    var blocked = c.some(function (it) { var p = prods.filter(function (x) { return x.slug === it.slug; })[0], o = p && it.opt ? p.options.filter(function (x) { return x.id === it.opt; })[0] : null; return !p || (it.opt && !o) || (!it.opt && p.options.length) || (o ? o.soldOut : p.soldOut); });
-    var go = el('button', 'arc-cgo', checkingOut ? 'Opening the payment page…' : 'Checkout'); go.type = 'button'; go.disabled = blocked || checkingOut || total <= 0;
-    go.onclick = checkout; cartBody.appendChild(go);
-    var err = el('p', 'arc-cerr', blocked ? 'Remove what’s sold out or gone first.' : checkoutErr); cartBody.appendChild(err);
+    var blocked = mixed || c.some(function (it) { var p = prods.filter(function (x) { return x.slug === it.slug; })[0], o = p && it.opt ? p.options.filter(function (x) { return x.id === it.opt; })[0] : null; return !p || (it.opt && !o) || (!it.opt && p.options.length) || (p.groupBuy ? p.groupBuy.state !== 'open' : o ? o.soldOut : p.soldOut); });
+    var join = isGb && !mixed;
+    var go = el('button', 'arc-cgo', checkingOut ? 'Opening the payment page…' : join ? 'Join group buy' : 'Checkout'); go.type = 'button'; go.disabled = blocked || checkingOut || total <= 0;
+    go.onclick = join ? joinGroupBuy : checkout; cartBody.appendChild(go);
+    if (join) cartBody.appendChild(el('p', 'arc-cnote arc-cgbnote', 'Your card is saved now and only charged if the goal is met' + (gbP && gbP.groupBuy.end ? ', after the group buy ends.' : '.')));
+    var err = el('p', 'arc-cerr', mixed ? '' : blocked ? (isGb ? 'This group buy is closed. Remove it to shop.' : 'Remove what’s sold out or gone first.') : checkoutErr); cartBody.appendChild(err);
   }
   // Checkout: the cart and where it's going to the store's server, which checks it all and answers with Stripe's page
-  var SHIP = { us: ['United States', 700], ca: ['Canada', 1500], intl: ['Everywhere else', 2000] }, checkingOut = false, checkoutErr = '';
+  var SHIP = { us: ['United States', 700], ca: ['Canada', 1500], intl: ['Everywhere else', 2000] }, checkingOut = false, checkoutErr = '', cartMsgText = '';
+  function joinGroupBuy() { checkoutErr = 'Joining a group buy isn’t switched on yet.'; cartDraw(); }
+  // the store page's message for the Cart box (the no-mixing rule); cleared when the cart changes
+  S.cartMsg = function (t) { cartMsgText = t || ''; checkoutErr = ''; cartDraw(); };
   function shipTo() { try { var v = localStorage.getItem('storeShipTo'); return SHIP[v] ? v : 'us'; } catch (e) { return 'us'; } }
   function checkout() {
     if (checkingOut) return;

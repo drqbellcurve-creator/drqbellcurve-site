@@ -342,8 +342,12 @@
     // a brand-new, empty trick (its one starting frame): a suggestion near the top, in the game's own lettering. (Not
     // 'no path yet': a trick from the first stop-motion version keeps its drawn paths as plain frames, with no path in it)
     if (!playing && flat.length === 1) {
-      g.font = 'bold ' + Math.round(22 * k) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = COL.yellow;
-      g.fillText('Suggestion: start by drawing the yo-yo’s path.', W / 2 * k, 40 * k);
+      // (the user, 2026-12-22) a title above it, in bold red, showing and hiding with it
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.font = 'bold ' + Math.round(30 * k) + 'px Georgia, serif'; g.fillStyle = 'rgb(242, 32, 15)';
+      g.fillText('Trick Animation Lab', W / 2 * k, 42 * k);
+      g.font = 'bold ' + Math.round(22 * k) + 'px Georgia, serif'; g.fillStyle = COL.yellow;
+      g.fillText('Suggestion: start by drawing the yo-yo’s path.', W / 2 * k, 74 * k);
     }
     ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, 0, 0, cv.width, cv.height);
     drawFilm();

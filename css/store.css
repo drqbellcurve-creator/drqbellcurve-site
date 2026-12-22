@@ -78,3 +78,12 @@
 .st-btn.st-small { padding: 0 9px; font-size: 15px; }
 
 @media (max-width: 480px) { .st-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* group buys (2026-12-22): the tag on a card; under the price, the bar, "32 of 50 joined · ends March 1", and a note */
+.st-gbtag { font: bold 12px Georgia, serif; color: var(--yellow); white-space: nowrap; }
+.st-gb { margin: -4px 0 12px; }
+.st-gbbar { height: 10px; border: 1px solid var(--yellow); background: transparent; }
+.st-gbfill { height: 100%; background: var(--yellow); }
+.st-gbbar.st-gbmet .st-gbfill { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+.entry .st-gbtext { margin: 5px 0 0; font: bold 14px Georgia, serif; color: var(--white); }
+.entry .st-gbnote { margin: 3px 0 0; font: italic 13px "Times New Roman", Times, serif; color: rgba(255, 255, 255, .85); }

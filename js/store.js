@@ -66,12 +66,18 @@
         var line = el('span', 'st-price'); line.appendChild(el('span', '', fromPrice(p)));
         var tags = el('span', 'st-tags');
         if (p.soldOut) tags.appendChild(el('span', 'st-sold', 'Sold out'));
+        if (p.groupBuy) tags.appendChild(el('span', 'st-gbtag', p.groupBuy.state === 'open' ? 'Group buy' : p.groupBuy.state === 'full' ? 'Group buy · Full' : 'Group buy · Ended'));
         if (p.status && p.status !== 'live') tags.appendChild(el('span', 'st-draft', 'DRAFT'));
         line.appendChild(tags); a.appendChild(line);
         grid.appendChild(a);
       });
     }).catch(function () { grid.appendChild(el('p', 'st-note', 'The store couldn’t be reached. Please try again.')); });
   }
+  // a group buy's end date as "March 1"
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function gbDay(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) : ''; }
+  // the cart's no-mixing rule (the user, 2026-12-22): a cart holds normal items or one group buy, never both
+  function mixMsg(isGb) { return isGb ? 'Group buys are joined on their own. Finish or clear your cart first.' : 'Your cart holds a group buy, which is joined on its own. Join it or clear your cart first.'; }
   // "from $40.00" when its options differ in price
   function fromPrice(p) {
     var ps = p.options.length ? p.options.map(function (o) { return o.price; }) : [p.price], lo = Math.min.apply(null, ps), hi = Math.max.apply(null, ps);
@@ -111,6 +117,17 @@
     if (p.photos.length) box.appendChild(gallery);
     box.appendChild(el('h3', 'st-title', p.name));
     var price = el('p', 'st-pprice'); box.appendChild(price);
+    var gb = p.groupBuy;
+    if (gb) {
+      // the group buy (the user, 2026-12-22): "32 of 50 joined · ends March 1", the maximum if there is one, and a bar
+      var gbBox = el('div', 'st-gb'), bar = el('div', 'st-gbbar'), fill = el('div', 'st-gbfill');
+      fill.style.width = Math.min(100, gb.goal ? gb.joined / gb.goal * 100 : 0) + '%'; bar.appendChild(fill);
+      if (gb.joined >= gb.goal) bar.classList.add('st-gbmet');
+      gbBox.appendChild(bar);
+      gbBox.appendChild(el('p', 'st-gbtext', gb.joined + ' of ' + gb.goal + ' joined · ' + (gb.state === 'ended' ? 'ended ' : 'ends ') + gbDay(gb.end) + (gb.max ? ' · max ' + gb.max : '') + (gb.state === 'full' ? ' · Full' : '')));
+      gbBox.appendChild(el('p', 'st-gbnote', 'Group buy: your card is saved when you join, and only charged if the goal is met.'));
+      box.appendChild(gbBox);
+    }
     var desc = el('div', 'st-desc');
     String(p.description || '').split(/\n\s*\n/).forEach(function (para) { if (para.trim()) { var pe = el('p'); para.split('\n').forEach(function (ln, i) { if (i) pe.appendChild(el('br')); pe.appendChild(document.createTextNode(ln)); }); desc.appendChild(pe); } });
     box.appendChild(desc);
@@ -153,7 +170,10 @@
     box.appendChild(form); box.appendChild(said);
     function inCart() { var k = chosen ? chosen.id : 0; return cart().filter(function (x) { return x.slug === p.slug && x.opt === k; }).reduce(function (t, x) { return t + x.qty; }, 0); }
     // how many more can go in the cart: what's left (counted stock) less what's in the cart already; 99 at most
-    function most() { var left = chosen ? chosen.left : p.left; return Math.max(0, Math.min(99, left == null ? 99 : left) - inCart()); }
+    function most() {
+      if (gb) return Math.max(0, gb.perJoin - cart().filter(function (x) { return x.slug === p.slug; }).reduce(function (t, x) { return t + x.qty; }, 0));
+      var left = chosen ? chosen.left : p.left; return Math.max(0, Math.min(99, left == null ? 99 : left) - inCart());
+    }
     function update() {
       var out = chosen ? chosen.soldOut : p.soldOut, max = most();
       n = Math.max(1, Math.min(n, Math.max(1, max)));
@@ -162,17 +182,31 @@
       [].forEach.call(form.querySelectorAll('.st-chip'), function (b) { b.classList.toggle('on', !!chosen && b.getAttribute('data-id') === String(chosen.id)); });
       qn.textContent = String(n); minus.disabled = n <= 1 || out; plus.disabled = n >= max || out;
       add.disabled = !!out || max < 1; add.textContent = out ? 'Sold out' : max < 1 ? 'All in your cart' : 'Add to cart';
+      if (gb) {
+        var shut = gb.state !== 'open';
+        minus.disabled = minus.disabled || shut; plus.disabled = plus.disabled || shut;
+        add.disabled = shut || max < 1;
+        add.textContent = gb.state === 'full' ? 'Full' : gb.state === 'ended' ? 'Ended' : max < 1 ? gb.perJoin + ' in your cart (the most)' : 'Add to group buy';
+      }
       if (chosen && chosen.photo) { var i = p.photos.map(function (x) { return x.id; }).indexOf(chosen.photo.id); if (i >= 0) show(i); }
     }
     minus.onclick = function () { n--; update(); };
     plus.onclick = function () { n++; update(); };
     add.onclick = function () {
-      var k = chosen ? chosen.id : 0, m = Math.min(n, most()), c = cart();
+      var k = chosen ? chosen.id : 0, m = Math.min(n, most()), c = cart(), S0 = window.DRQside;
       if (m < 1) return;
+      // no mixing: a group buy alone in the cart, or only normal items
+      var clash = gb ? c.some(function (x) { return x.slug !== p.slug || !x.gb; }) : c.some(function (x) { return x.gb; });
+      if (clash) {
+        said.textContent = 'See the Cart box.';
+        if (S0 && S0.cartMsg) { S0.cartMsg(mixMsg(!!gb)); if (S0.cartOpen) S0.cartOpen(true); }
+        return;
+      }
+      if (S0 && S0.cartMsg) S0.cartMsg('');
       var have = c.filter(function (x) { return x.slug === p.slug && x.opt === k; })[0];
-      if (have) have.qty = Math.min(99, have.qty + m); else c.push({ slug: p.slug, opt: k, qty: m });
+      if (have) have.qty = Math.min(99, have.qty + m); else c.push(gb ? { slug: p.slug, opt: k, qty: m, gb: 1 } : { slug: p.slug, opt: k, qty: m });
       saveCart(c); n = 1; update();
-      said.textContent = 'Added to your cart.';
+      said.textContent = gb ? 'Added to your cart. Join the group buy from the Cart box.' : 'Added to your cart.';
       var S = window.DRQside;   // (the Cart box, in the side column: opened, the item just added lit up a moment)
       if (S && S.cartOpen) { S.cartOpen(true); if (S.cartFlash) S.cartFlash(p.slug, k); }
     };
