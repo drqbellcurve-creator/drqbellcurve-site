@@ -22,6 +22,8 @@
   }
 
   var GAMES = { zip: 'ZIP', buddha: 'BUDDHA 1v1', library: 'TRICK LIBRARY', lab: 'TRICK LABORATORY' };
+  // the page header's line under the title, for each tab (the user, 2026-12-21)
+  var SUBS = { zip: 'Play to unlock the YQYQ collection.', buddha: 'Join a live game in the lobby.', library: 'Browse the library.', lab: 'Animate your own yo-yo trick, then submit it to the Trick Library.' };
   var GAME_NAMES = { buddha: 'Buddha 1v1' };   // (in the lobby and chat)
   var YEL = 'rgb(255, 229, 41)', RED = 'rgb(242, 32, 15)';
   var A = window.ARCADE = { tab: 'zip', send: function (m) { send(m); }, queue: function (g, n, y) { queueUp(g, n, y); }, queueList: function () { return side() ? side().queueList() : []; } };
@@ -79,6 +81,7 @@
       } else B.leftTab('free');
     }
     A.tab = g;
+    var hs = document.querySelector('main .index-head span'); if (hs && SUBS[g]) hs.textContent = SUBS[g];
     document.documentElement.classList.add('arc-ready');
     scrs.concat(lbs).forEach(function (el) { el.classList.toggle('arc-off', el.getAttribute('data-g') !== g); });
     [].forEach.call(tabs.children, function (b) { var on = b.getAttribute('data-g') === g; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
