@@ -610,7 +610,7 @@
     var join = isGb && !mixed;
     var go = el('button', 'arc-cgo', checkingOut ? 'Opening the payment page…' : join ? 'Join group buy' : 'Checkout'); go.type = 'button'; go.disabled = blocked || checkingOut || total <= 0;
     go.onclick = join ? joinGroupBuy : checkout; cartBody.appendChild(go);
-    if (join) cartBody.appendChild(el('p', 'arc-cnote arc-cgbnote', 'Your card is saved now and only charged if the goal is met' + (gbP && gbP.groupBuy.end ? ', after the group buy ends.' : '.')));
+    if (join) cartBody.appendChild(el('p', 'arc-cnote arc-cgbnote', 'Your card is only charged if the goal is met after the group buy ends.'   /* (the user's wording, 2026-12-22) */));
     var err = el('p', 'arc-cerr', mixed ? '' : blocked ? (isGb ? 'This group buy is closed. Remove it to shop.' : 'Remove what’s sold out or gone first.') : checkoutErr); cartBody.appendChild(err);
   }
   // Checkout: the cart and where it's going to the store's server, which checks it all and answers with Stripe's page
