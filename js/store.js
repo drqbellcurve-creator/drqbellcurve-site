@@ -13,6 +13,19 @@
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
   var m = /[#&]storekey=([^&]+)/.exec(location.hash || '');
   if (m) { ls('storeAdminKey', decodeURIComponent(m[1])); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  // (2026-12-21) the pages Stripe sends buyers back to: thanks.html (the cart emptied, the order number shown) and
+  // cancelled.html (the cart left as it was). Not behind the dev gate: only someone who's been to checkout lands there
+  var back = root.getAttribute('data-view');
+  if (back === 'thanks' || back === 'cancelled') {
+    root.hidden = false;
+    if (back === 'thanks') {
+      ls('drqCart', null); if (window.DRQside && window.DRQside.cartRefresh) window.DRQside.cartRefresh();
+      var sid = /[?&]session_id=([^&]+)/.exec(location.search), num = document.getElementById('st-orderno');
+      if (sid && num) fetch(API + '/order?session_id=' + sid[1], { cache: 'no-store' }).then(function (r) { return r.json(); })
+        .then(function (o) { if (o && o.number) { num.textContent = 'Your order number is ' + o.number + '.'; num.hidden = false; } }).catch(function () {});
+    }
+    return;
+  }
   var dev = ls('zipDev') === '1' || location.protocol === 'file:';
   if (!dev) return;   // (everyone else: the offline note and the mailing list, as the page has them)
   [].forEach.call(document.querySelectorAll('.store-public'), function (el) { el.hidden = true; });

@@ -109,7 +109,14 @@
     '.arc-pm:hover,.arc-pm:focus-visible{background:var(--red);color:var(--yellow);border-color:var(--red);outline:none}' +
     '.arc-csub{display:flex;justify-content:space-between;margin:6px 0 2px;font:bold 13px Georgia,serif;color:var(--yellow)}' +
     '.arc-cnote{margin:0 0 5px;font-style:italic;font-size:12px}' +
-    '.arc-cgo{display:block;width:100%;font:bold 11px Georgia,serif;color:var(--blue);background:var(--yellow);border:2px outset var(--yellow);padding:2px 4px;border-radius:0;opacity:.55;cursor:default}' +
+    '.arc-cgo{display:block;width:100%;margin-top:6px;font:bold 12px Georgia,serif;color:var(--red);background:var(--sticker,rgb(255,240,31));border:2px outset var(--sticker,rgb(255,240,31));padding:3px 4px;border-radius:0;cursor:pointer}' +
+    '.arc-cgo:hover:not(:disabled),.arc-cgo:focus-visible{background:var(--red);color:var(--yellow);border-color:var(--red);outline:none}.arc-cgo:disabled{opacity:.5;cursor:default}' +
+    '.arc-cship{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0 3px;font:12px "Times New Roman",Times,serif;color:#fff}' +
+    '.arc-csel{min-width:0;flex:1;max-width:none;font:11.5px "Times New Roman",Times,serif;color:#fff;background:transparent;border:0;border-bottom:1px solid #fff;border-radius:0;padding:1px 0}' +
+    '.arc-csel:focus{border-bottom-color:var(--yellow);outline:none}.arc-csel option{color:#000}' +
+    '.arc-cline{display:flex;justify-content:space-between;font:12px "Times New Roman",Times,serif;color:#fff}' +
+    '.arc-cerr{margin:4px 0 0;font:italic 12px "Times New Roman",Times,serif;color:rgb(255,140,120)}.arc-cerr:empty{display:none}' +
+    'html .arc-col .arc-cret{margin:6px 0 0}html .arc-col .arc-cret a{color:var(--yellow)}' +
     // phones: the lobby and chat under the leaderboard, to read
     '.arc-col.ph{position:static;width:auto;margin:0 0 18px;padding-bottom:0}' +
     // no room beside the page's column (and no leaderboard to go under): just inside it, under the line's right end
@@ -577,9 +584,33 @@
       if (flashKey === it.slug + '|' + (it.opt || 0) && wait > 0) { row.classList.add('flash'); setTimeout(function () { row.classList.remove('flash'); }, wait); }
       cartBody.appendChild(row);
     });
-    var sub = el('div', 'arc-csub'); sub.appendChild(el('span', '', 'Subtotal')); sub.appendChild(el('span', '', money(total))); cartBody.appendChild(sub);
-    cartBody.appendChild(el('p', 'arc-cnote', 'USD. Shipping and any taxes are added at checkout.'));
-    var go = el('button', 'arc-cgo', 'Checkout coming soon'); go.type = 'button'; go.disabled = true; cartBody.appendChild(go);
+    // where it's shipping to (one flat fee an order; the store's server sets the real fee and only takes addresses there),
+    // the subtotal, shipping and total, Checkout, and the returns line
+    var region = shipTo(), shipRow = el('label', 'arc-cship'); shipRow.appendChild(el('span', '', 'Ship to'));
+    var sel = el('select', 'arc-csel');
+    Object.keys(SHIP).forEach(function (k) { var o = el('option', '', SHIP[k][0] + ' $' + SHIP[k][1] / 100); o.value = k; sel.appendChild(o); });
+    sel.value = region; sel.onchange = function () { try { localStorage.setItem('storeShipTo', sel.value); } catch (e) {} cartDraw(); };
+    shipRow.appendChild(sel); cartBody.appendChild(shipRow);
+    function row(a, b, big) { var r = el('div', big ? 'arc-csub' : 'arc-cline'); r.appendChild(el('span', '', a)); r.appendChild(el('span', '', b)); cartBody.appendChild(r); }
+    row('Subtotal', money(total)); row('Shipping', money(SHIP[region][1])); row('Total', money(total + SHIP[region][1]) + ' USD', true);
+    var blocked = c.some(function (it) { var p = prods.filter(function (x) { return x.slug === it.slug; })[0], o = p && it.opt ? p.options.filter(function (x) { return x.id === it.opt; })[0] : null; return !p || (it.opt && !o) || (!it.opt && p.options.length) || (o ? o.soldOut : p.soldOut); });
+    var go = el('button', 'arc-cgo', checkingOut ? 'Opening the payment page…' : 'Checkout'); go.type = 'button'; go.disabled = blocked || checkingOut || total <= 0;
+    go.onclick = checkout; cartBody.appendChild(go);
+    var err = el('p', 'arc-cerr', blocked ? 'Remove what’s sold out or gone first.' : checkoutErr); cartBody.appendChild(err);
+    var ret = el('p', 'arc-cnote arc-cret'); ret.appendChild(document.createTextNode('Questions or returns? '));
+    var cu = el('a', '', 'Contact us'); cu.href = 'contact.html'; ret.appendChild(cu); ret.appendChild(document.createTextNode(' within 30 days.')); cartBody.appendChild(ret);
+  }
+  // Checkout: the cart and where it's going to the store's server, which checks it all and answers with Stripe's page
+  var SHIP = { us: ['United States', 700], ca: ['Canada', 1500], intl: ['Everywhere else', 2000] }, checkingOut = false, checkoutErr = '';
+  function shipTo() { try { var v = localStorage.getItem('storeShipTo'); return SHIP[v] ? v : 'us'; } catch (e) { return 'us'; } }
+  function checkout() {
+    if (checkingOut) return;
+    checkingOut = true; checkoutErr = ''; cartDraw();
+    var k = ''; try { k = localStorage.getItem('storeAdminKey') || ''; } catch (e) {}
+    fetch(STORE + '/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: cartItems(), region: shipTo(), key: k || undefined }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (o) { if (o.url) { location.href = o.url; return; } checkingOut = false; checkoutErr = o.err || 'Checkout didn’t work. Please try again.'; prodsAt = 0; cartDraw(); })
+      .catch(function () { checkingOut = false; checkoutErr = 'Couldn’t reach the store. Please try again.'; cartDraw(); });
   }
   function cartOpen(on, quick) {
     if (!secCart) return;

@@ -9,7 +9,7 @@
   if (!desk || !window.fetch || !window.DOMParser || !history.pushState || window.DRQgo) return;
   // pages that always load normally: the ZIP game and the article form keep their own state; the phone welcome page
   // is a different site layout
-  var HARD = ['zip.html', 'submit.html', 'buddha1v1.html', 'welcome_dear_friend.html', 'product.html', 'cart.html'];   // (the store's product and cart pages: always a normal load)
+  var HARD = ['zip.html', 'submit.html', 'buddha1v1.html', 'welcome_dear_friend.html', 'product.html', 'cart.html', 'thanks.html', 'cancelled.html'];   // (the store's product and cart pages: always a normal load)
   // scripts that stay running from page to page (the player and this) and aren't run again
   var KEEP = /(^|\/)js\/(playlist|music|nav|lobby|side)\.js(\?|$)/;
   var busy = 0, added = [];
