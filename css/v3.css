@@ -597,3 +597,9 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 /* (the user, 2026-12-22) the PFPLong header logo (Home, Articles, Submit, HQ, Guest Book) about 10% smaller, in its own
    space, so the title beside it stays put */
 .index-head img[src*="pfplong-head"], .index-head img[src*="PFPsmile-head"] { transform: scale(0.9); }   /* (PFPsmile too: the user, 2026-12-22; Store, product, thanks, cancelled) */
+
+/* (the user, 2026-12-23) the store's thank-you, joined and cancelled boxes: the title yellow, the words white, the links
+   yellow like the site's other links */
+.entry.storebox .top .t { color: var(--yellow); }
+.entry.storebox a { color: var(--yellow); }
+.entry.storebox a:hover, .entry.storebox a:focus-visible { color: var(--red); background: var(--sticker); text-decoration: none; }
