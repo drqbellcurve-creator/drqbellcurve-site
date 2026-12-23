@@ -9,6 +9,10 @@
      chat. On the arcade it also carries a live match (js/arcade.js takes the arcade's messages, ARCADE.onNet). You can wait
      from any page and keep browsing (a page change holds your place); an offer shows a banner, and Accept goes to the
      arcade's Buddha tab (zip.html?game=buddha&accept=...). Joining someone from another page goes to the arcade (&join=...).
+   - Sending a yoyo (2026-12-23, desktop only): drag one you've got from the Collection into the chat. Its line ("NAME
+     sent a HITMAN") has "Add to your collection" for anyone else who hasn't got one; the first to press it gets it
+     and the sender's leaves their collection (the server tells both browsers, now or when they're next on the site).
+     Not snagged in 24 hours: the line goes like any other and the sender keeps it. At most 3 waiting at once.
    - The Cart (the cart icon, furthest from the edge; 2026-12-21): the store's cart (localStorage drqCart, as js/store.js
      keeps it): items, options, quantity − and +, Remove, the subtotal and Checkout (coming soon); prices and names from
      the store's server (drq-store). A count on the icon while it isn't empty.
@@ -135,6 +139,15 @@
     '.arc-offer b{display:block;font:bold 20px Georgia,serif;color:var(--yellow);margin:0 0 6px}' +
     '.arc-offer button{font:bold 14px Georgia,serif;margin:8px 5px 0;padding:3px 12px;cursor:pointer;border-radius:0;color:var(--blue);background:var(--yellow);border:2px outset var(--yellow)}' +
     '.arc-offer button.no{color:#fff;background:transparent;border:2px solid #fff}' +
+    // a yoyo sent in the chat: its picture a little smaller than the Collection's, the line beside it, the button under
+    '.arc-log p.g{margin:3px 0 4px}.arc-gtop{display:flex;align-items:center;gap:5px}' +
+    '.arc-gico{flex:none;width:26px;height:26px;object-fit:contain}' +
+    '.arc-snag{display:block;width:100%;margin:3px 0 1px;font:bold 11px Georgia,serif;color:var(--blue);background:var(--yellow);border:2px outset var(--yellow);padding:1px 4px;cursor:pointer;border-radius:0}' +
+    '.arc-snag:hover:not(:disabled),.arc-snag:focus-visible{background:#fff;border-color:#fff;outline:none}.arc-snag:active{border-style:inset}.arc-snag:disabled{opacity:.6;cursor:default}' +
+    'html .arc-col .arc-gnote{display:block;font-style:italic;font-size:12px;color:rgba(255,255,255,.75);margin:1px 0 0 31px}' +
+    // dragging one from the Collection: its picture follows the pointer; the chat box lights up, more while it's over it
+    '.arc-ghost{position:fixed;z-index:3000;width:30px;height:30px;object-fit:contain;pointer-events:none;transform:translate(-50%,-50%)}' +
+    '.arc-sec.arc-drop{outline:2px dashed var(--yellow);outline-offset:2px}.arc-sec.arc-drop.over{outline-style:solid;background:rgb(30,46,196)}' +
     // opening and closing: the box is clipped while it moves (see show())
     '.arc-sec.moving{overflow:hidden}';
   document.head.appendChild(css);
@@ -262,9 +275,40 @@
       var cc = Math.floor(px / (c.clientWidth / 3)), row = Math.floor((py - COLL_TOP) / COLL_ROW), i = row * 3 + cc;
       return py >= COLL_TOP && row < Math.ceil(SLOTS / 3) && cc >= 0 && cc < 3 && i < SLOTS ? i : -1;
     }
-    c.addEventListener('mousemove', function (e) { var i = hoverAt(e); if (i !== coll.hover) { coll.hover = i; collRefresh(); } c.style.cursor = pickable(i) ? 'pointer' : 'default'; });
+    c.addEventListener('mousemove', function (e) { var i = hoverAt(e); if (i !== coll.hover) { coll.hover = i; collRefresh(); } c.style.cursor = pickable(i) ? 'pointer' : 'default'; c.title = i >= 0 && COLLECTION[i] && have(COLLECTION[i]) && !phone ? 'Click to use it. Drag it into the chat to send it to someone' : ''; });
     c.addEventListener('mouseleave', function () { if (coll.hover !== -1) { coll.hover = -1; collRefresh(); } });
-    c.addEventListener('click', function (e) { var i = hoverAt(e); if (pickable(i)) pick(COLLECTION[i]); });
+    c.addEventListener('click', function (e) { if (coll.dragged) { coll.dragged = false; return; } var i = hoverAt(e); if (pickable(i)) pick(COLLECTION[i]); });
+    // (2026-12-23) press on a yoyo you've got and move: drag it into the chat to send it (a press that doesn't move is a click)
+    var drag = null;
+    function over(e) { var r = secChat.el.getBoundingClientRect(); return !secChat.el.hidden && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }
+    function dragEnd() { if (!drag) return; if (drag.ghost) drag.ghost.remove(); secChat.el.classList.remove('arc-drop', 'over'); document.documentElement.style.cursor = ''; drag = null; }
+    c.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      var i = hoverAt(e), n = COLLECTION[i];
+      if (i < 0 || !n || !have(n)) return;
+      drag = { n: n, x: e.clientX, y: e.clientY, ghost: null };
+      try { c.setPointerCapture(e.pointerId); } catch (x) {}
+    });
+    c.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      if (!drag.ghost) {
+        if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 6) return;
+        var g = drag.ghost = document.createElement('img'); g.className = 'arc-ghost'; g.alt = ''; g.src = YO[drag.n][2];
+        document.body.appendChild(g);
+        if (!secChat.open) chatOpen(true);
+        secChat.el.classList.add('arc-drop'); document.documentElement.style.cursor = 'grabbing';
+      }
+      drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+      secChat.el.classList.toggle('over', over(e));
+    });
+    c.addEventListener('pointerup', function (e) {
+      if (!drag) return;
+      var d = drag, hit = d.ghost && over(e);
+      if (d.ghost) coll.dragged = true;   // (the click that follows isn't a pick)
+      dragEnd();
+      if (hit) giftSend(d.n);
+    });
+    c.addEventListener('pointercancel', dragEnd);
     return coll;
   }
   // a yoyo you've got, when no game's in the way (ZIP mid-round on its own tab), becomes the one used everywhere
@@ -334,7 +378,7 @@
   S.collRefresh = collRefresh;
   S.collToggle = function () { collOpen(!(secColl && secColl.open)); };
   S.collIsOpen = function () { return !!(secColl && secColl.open); };
-  window.addEventListener('storage', function (e) { if (e.key && /^zip/.test(e.key)) collRefresh(); });   // (unlocked or picked in another tab)
+  window.addEventListener('storage', function (e) { if (e.key && /^zip/.test(e.key)) { collRefresh(); if (typeof drawLog === 'function' && log) drawLog(); } });   // (unlocked or picked in another tab)
 
   /* ---------- lobby & chat ---------- */
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -433,6 +477,10 @@
       p.className = 'w'; p.appendChild(document.createTextNode('* ')); p.appendChild(el('b', '', m.name)); p.appendChild(document.createTextNode(' is waiting for ' + (GAME_NAMES[m.game] || m.game)));
       var live = queue.some(function (e) { return e.qid === m.qid && !e.busy; }) && m.qid !== myQid;
       if (live && !phone) p.appendChild(joinBtn(m.qid));
+    } else if (m.kind === 'gift' && YO[m.text]) {
+      return giftLine(m, p);
+    } else if (m.kind === 'snagged' && YO[m.text]) {
+      p.className = 'w'; p.appendChild(el('b', '', m.name)); p.appendChild(document.createTextNode(' snagged the ' + YO[m.text][1] + ' for their collection.'));
     } else {
       var nb = el('b', '', m.name + ':');
       if (!phone && m.name === myName()) { nb.className = 'mine'; nb.title = 'Your username: click to change it'; nb.addEventListener('click', renameStart); }
@@ -448,6 +496,58 @@
     if (atEnd) log.scrollTop = log.scrollHeight;
   }
 
+  /* ---------- yoyos sent in the chat ---------- */
+  var myGifts = {}, claiming = {};   // (id: yoyo, of this browser's still waiting; ids asked for)
+  function an(name) { return /^(A|E|I|O|U|8)/.test(name) ? 'an ' : 'a '; }   // (an ADDICTION, an 888 07)
+  function giftLine(m, p) {
+    var y = m.text, top = el('div', 'arc-gtop'), ico = el('img', 'arc-gico'), t = el('span');
+    p.className = 'g'; ico.src = YO[y][2]; ico.alt = '';
+    t.appendChild(el('b', '', m.name)); t.appendChild(document.createTextNode(' sent ' + an(YO[y][1]) + YO[y][1]));
+    top.appendChild(ico); top.appendChild(t); p.appendChild(top);
+    if (m.taker) p.appendChild(el('span', 'arc-gnote', 'Snagged by ' + m.taker));
+    else if (myGifts[m.id]) p.appendChild(el('span', 'arc-gnote', 'Waiting for someone to snag it'));
+    else if (phone) {}
+    else if (have(y)) p.appendChild(el('span', 'arc-gnote', 'You already have this one'));
+    else {
+      var b = el('button', 'arc-snag', claiming[m.id] ? 'Adding…' : 'Add to your collection'); b.type = 'button'; b.disabled = !!claiming[m.id];
+      b.addEventListener('click', function () { claim(m); });
+      p.appendChild(b);
+    }
+    return p;
+  }
+  function needName(what) { chatOpen(true); say('Type a username in the chat box first, then ' + what); if (sayBox) sayBox.firstChild.focus(); }
+  function giftSend(n) {
+    if (!connected) { say('The chat isn’t connected right now'); return; }
+    if (!myName()) { needName('drag it in again'); return; }
+    if (!have(n)) return;
+    var mine = Object.keys(myGifts);
+    if (mine.some(function (id) { return myGifts[id] === n; })) { say('Your ' + YO[n][1] + ' is already waiting in the chat'); return; }
+    if (mine.length >= 3) { say('You can have 3 yo-yos waiting in the chat at once'); return; }
+    send({ t: 'gift', name: myName(), yoyo: n });
+  }
+  function claim(m) {
+    if (!myName()) { needName('press Add'); return; }
+    if (have(m.text)) { drawLog(); return; }
+    claiming[m.id] = true; drawLog();
+    send({ t: 'claim', id: m.id, name: myName() });
+  }
+  // the server's word that a yoyo came or went: into / out of the collection here, then tell it so
+  function giftNotes(list) {
+    var gave = [], got = [];
+    (list || []).forEach(function (x) {
+      if (!YO[x.yoyo]) return;
+      try { if (x.kind === 'got') { localStorage.setItem(YO[x.yoyo][0], '1'); got.push(x.id); } else { localStorage.removeItem(YO[x.yoyo][0]); gave.push(x.id); } } catch (e) { return; }
+      delete myGifts[x.id];
+    });
+    if (!gave.length && !got.length) return;
+    if (window.ZIP_YOYO && window.ZIP_YOYO.sync) window.ZIP_YOYO.sync();
+    collRefresh(); drawLog();
+    send({ t: 'noted', gave: gave, got: got });
+  }
+  var GIFT_ERR = { many: 'You can have 3 yo-yos waiting in the chat at once', already: 'That one’s already waiting in the chat', yoyo: 'That yo-yo can’t be sent',
+    muted: 'You can’t send or snag yo-yos right now', banned: 'You can’t send or snag yo-yos right now', slow: 'One at a time, please',
+    gone: 'That yo-yo isn’t there any more', taken: 'Someone already snagged it', self: 'That’s your own yo-yo', have: 'You already have that one', name: 'Please pick a different username' };
+
   /* ---------- the connection ---------- */
   var ws = null, pingT = 0, retry = 1000, pending = null, acceptOid = 0;
   // (arrived from another page's Join or lobby button: do it once connected, then tidy the address)
@@ -462,13 +562,19 @@
   function toArcade(m) { if (window.ARCADE && window.ARCADE.onNet) window.ARCADE.onNet(m); }
   function onMsg(m) {
     if (m.t === 'hi') {
-      queue = m.queue || []; lines = m.chat || []; drawLobby(); drawLog();
+      queue = m.queue || []; lines = m.chat || []; myGifts = {}; claiming = {};
+      (m.gifts || []).forEach(function (g) { myGifts[g.id] = g.yoyo; });
+      drawLobby(); drawLog(); giftNotes(m.notes);
       if (pending && myName()) { var p = pending; pending = null; p.name = myName(); p.yoyo = yoyo(); send(p); }
       return;
     }
     if (m.t === 'queue') { queue = m.queue || []; if (myQid && !queue.some(function (e) { return e.qid === myQid; })) myQid = 0; drawLobby(); drawLog(); return; }
     if (m.t === 'chat') { lines.push(m.msg); if (lines.length > 80) lines.shift(); drawLog(); return; }
-    if (m.t === 'chatdel') { lines = lines.filter(function (x) { return x.id !== m.id; }); drawLog(); return; }
+    if (m.t === 'chatdel') { lines = lines.filter(function (x) { return x.id !== m.id; }); delete myGifts[m.id]; drawLog(); return; }
+    if (m.t === 'gifted') { myGifts[m.id] = m.yoyo; drawLog(); return; }
+    if (m.t === 'claimed') { lines.forEach(function (x) { if (x.id === m.id) x.taker = m.taker; }); delete claiming[m.id]; delete myGifts[m.id]; drawLog(); return; }
+    if (m.t === 'got' || m.t === 'gave') { giftNotes([{ id: m.id, yoyo: m.yoyo, kind: m.t }]); return; }
+    if (m.t === 'gifterr') { if (m.id) delete claiming[m.id]; say(GIFT_ERR[m.why] || 'That didn’t work'); drawLog(); return; }
     if (m.t === 'chaterr') { say({ slow: 'One line a second, please', repeat: 'You just said that', rude: 'That line can’t go in the chat', banned: 'You can’t chat right now' }[m.why] || 'That didn’t send'); return; }
     if (m.t === 'queued') { myQid = m.qid; asking = ''; drawLobby(); drawLog(); }
     if (m.t === 'offering') { asking = String(m.name || ''); drawLobby(); }

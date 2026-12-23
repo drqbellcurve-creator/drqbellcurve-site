@@ -2609,6 +2609,8 @@ if (OPEN) document.addEventListener('DOMContentLoaded', function () {
 window.ZIP_YOYO = { now: function () { return yoyoNow(); }, img: function (n) { return n && n !== 'red' ? yoyoImgOf(n) : yoyoImg; }, ready: ready, onPick: [],
   // (the side column's collection picks through these: not mid-round on ZIP's own tab)
   pick: function (n) { unlocked[n] = isUnlocked(n); if (unlocked[n]) pickYoyo(n); },
+  // (the side column, after a yoyo came or went through the chat: read the collection again; his yoyo given away: red)
+  sync: function () { var was = yoyoNow(); Object.keys(UNLOCKS).forEach(function (n) { unlocked[n] = isUnlocked(n); }); collRefresh(); var now = yoyoNow(); if (now !== was) window.ZIP_YOYO.onPick.forEach(function (f) { f(now); }); },
   canPick: function () { return (s.mode !== 'play' && !s.trick && !s.combo) || !!(window.ARCADE && window.ARCADE.tab !== 'zip'); } };
 // (the arcade column's title bar opens and folds it, as the button in the game does)
 window.ZIP_COLL = { toggle: function () { if (window.DRQside) { window.DRQside.collToggle(); return; } var on = !(coll && coll.open); collOpen(on); try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e) {} }, isOpen: function () { return !!(coll && coll.open); } };
