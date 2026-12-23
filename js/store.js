@@ -21,19 +21,25 @@
     // (2026-12-23) a group buy: ?gb=1 after joining (the card saved, nothing charged), ?gb=paid after paying by the link
     // a failed card's email gives; the page's words changed to fit
     var gbBack = (/[?&]gb=(1|paid)/.exec(location.search) || [])[1];
-    if (back === 'thanks' && gbBack) {
-      var box = root.previousElementSibling, ps = box ? box.querySelectorAll('p') : [];
-      if (ps.length >= 3) {
-        var tt = box.querySelector('.t'); if (tt) tt.textContent = gbBack === '1' ? 'You’ve joined!' : 'Thank you!';
-        ps[0].textContent = gbBack === '1' ? 'You’ve joined the group buy. Your card is saved, and nothing has been charged: it’s only charged if the goal is met after the group buy ends. We’ve emailed you the details, with a link in case you change your mind.' : 'Your payment went through. Your group buy order is paid.';
-        if (gbBack === '1') { var cu = ps[2].querySelector('a'); ps[2].textContent = 'If the goal is met, we’ll email you when you’re charged, and again when it ships. Questions? '; if (cu) { cu.textContent = 'Contact us'; ps[2].appendChild(cu); ps[2].appendChild(document.createTextNode('.')); } }
-      }
+    function el0(tag, text) { var e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
+    // (the user's wording, 2026-12-23) the joined page: its own title and lines, the Contact link and Back to the Store kept
+    var box = root.previousElementSibling;
+    if (back === 'thanks' && gbBack === '1' && box) {
+      var tt = box.querySelector('.t'); if (tt) tt.textContent = 'You’ve joined the group buy.';
+      var cu = box.querySelector('a[href="contact.html"]'), home = box.querySelector('a[href="SHOP.html"]');
+      [].forEach.call(box.querySelectorAll('p'), function (x) { x.remove(); });
+      ['Your card has been saved. Nothing has been charged.', 'Your card will only be charged if the goal is met after the group buy ends.',
+        'A confirmation has been sent to your email, with a link to leave the group buy before it ends.'].forEach(function (t) { box.appendChild(el0('p', t)); });
+      var qp = el0('p', 'Questions? '); if (cu) { cu.textContent = 'Contact us'; qp.appendChild(cu); } qp.appendChild(document.createTextNode('.')); box.appendChild(qp);
+      if (home) { var hp = el0('p'); hp.appendChild(home); box.appendChild(hp); }
     }
+    // paid by the link after a failed card: the thank-you page as it is, its first line saying so
+    if (back === 'thanks' && gbBack === 'paid' && box) { var p0 = box.querySelector('p'); if (p0) p0.textContent = 'Your payment was received. Your group buy order is paid.'; }
     if (back === 'thanks') {
       if (gbBack !== 'paid') { ls('drqCart', null); if (window.DRQside && window.DRQside.cartRefresh) window.DRQside.cartRefresh(); }
       var sid = /[?&]session_id=([^&]+)/.exec(location.search), num = document.getElementById('st-orderno');
-      if (sid && num) fetch(API + '/order?session_id=' + sid[1], { cache: 'no-store' }).then(function (r) { return r.json(); })
-        .then(function (o) { if (o && o.number) { num.textContent = 'Your order number is ' + o.number + '.'; num.hidden = false; } }).catch(function () {});
+      if (sid && num && gbBack !== '1') fetch(API + '/order?session_id=' + sid[1], { cache: 'no-store' }).then(function (r) { return r.json(); })
+        .then(function (o) { if (o && o.number) { num.textContent = 'Order number: ' + o.number; num.hidden = false; } }).catch(function () {});
     }
     return;
   }
