@@ -362,6 +362,10 @@
       }
       if (lines.length > 1) fsz = Math.min(fsz, 9.5);
       lines.forEach(function (L, j) { t(L, cw / 2, fy + (lines.length === 1 ? 14 : 9) + j * 10.5, fsz); });
+    } else {
+      // (the user, 2026-12-23) not on a yoyo: how to give one away, small and light blue, on two lines
+      x.font = '9px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = 'rgb(160, 200, 255)';
+      x.fillText('Drag a yo-yo into the chat', cw / 2, ch - COLL_FOOT + 9); x.fillText('to give it away.', cw / 2, ch - COLL_FOOT + 19);
     }
     var dpr = window.devicePixelRatio || 1, W2 = Math.round(cw * dpr), H2 = Math.round(ch * dpr);
     if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
