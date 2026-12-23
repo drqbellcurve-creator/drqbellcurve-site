@@ -142,8 +142,9 @@
     // a yoyo sent in the chat: its picture a little smaller than the Collection's, the line beside it, the button under
     '.arc-log p.g{margin:3px 0 4px}.arc-gtop{display:flex;align-items:center;gap:5px}' +
     '.arc-gico{flex:none;width:26px;height:26px;object-fit:contain}' +
-    '.arc-snag{display:block;width:100%;margin:3px 0 1px;font:bold 11px Georgia,serif;color:var(--blue);background:var(--yellow);border:2px outset var(--yellow);padding:1px 4px;cursor:pointer;border-radius:0}' +
-    '.arc-snag:hover:not(:disabled),.arc-snag:focus-visible{background:#fff;border-color:#fff;outline:none}.arc-snag:active{border-style:inset}.arc-snag:disabled{opacity:.6;cursor:default}' +
+    // (the user, 2026-12-23: a plain link, not bold, like the Submit link in the Articles page's paragraph: white, underlined; on hover red on yellow, no underline)
+    'html .arc-col .arc-snag{display:inline-block;margin:2px 0 0;white-space:nowrap;font:13px/15px "Times New Roman",Times,serif;color:#fff;background:none;border:0;padding:0;cursor:pointer;border-radius:0;text-decoration:underline;text-underline-offset:3px;text-align:left}' +
+    'html .arc-col .arc-snag:hover:not(:disabled),html .arc-col .arc-snag:focus-visible{background:var(--sticker,rgb(255,240,31));color:var(--red);text-decoration:none;outline:none}html .arc-col .arc-snag:disabled{text-decoration:none;opacity:.7;cursor:default}' +
     'html .arc-col .arc-gnote{display:block;font-style:italic;font-size:12px;color:rgba(255,255,255,.75);margin:1px 0 0 31px}' +
     // dragging one from the Collection: its picture follows the pointer; the chat box lights up, more while it's over it
     '.arc-ghost{position:fixed;z-index:3000;width:30px;height:30px;object-fit:contain;pointer-events:none;transform:translate(-50%,-50%)}' +
