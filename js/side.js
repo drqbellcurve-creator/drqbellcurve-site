@@ -12,7 +12,7 @@
    - Sending a yoyo (2026-12-23, desktop only): drag one you've got from the Collection into the chat. Its line ("NAME
      sent a HITMAN") has "Add to your collection" for anyone else who hasn't got one; the first to press it gets it
      and the sender's leaves their collection (the server tells both browsers, now or when they're next on the site).
-     Not snagged in 24 hours: the line goes like any other and the sender keeps it. At most 3 waiting at once.
+     Not snagged in 24 hours: the line goes like any other and the sender keeps it. No limit on how many (the user).
    - The Cart (the cart icon, furthest from the edge; 2026-12-21): the store's cart (localStorage drqCart, as js/store.js
      keeps it): items, options, quantity − and +, Remove, the subtotal and Checkout (coming soon); prices and names from
      the store's server (drq-store). A count on the icon while it isn't empty.
@@ -141,14 +141,17 @@
     '.arc-offer button.no{color:#fff;background:transparent;border:2px solid #fff}' +
     // a yoyo sent in the chat: its picture a little smaller than the Collection's, the line beside it, the button under
     '.arc-log p.g{margin:3px 0 4px}.arc-gtop{display:flex;align-items:center;gap:5px}' +
-    '.arc-gico{flex:none;width:26px;height:26px;object-fit:contain}' +
+    // (as big as the Collection shows them: its pictures are fitted into a 32px square, so these are too; the header's own
+    // img size mustn't reach in)
+    'html .arc-col img.arc-gico{flex:none;width:32px;height:32px;object-fit:contain;transform:none}' +
     // (the user, 2026-12-23: a plain link, not bold, like the Submit link in the Articles page's paragraph: white, underlined; on hover red on yellow, no underline)
     'html .arc-col .arc-snag{display:inline-block;margin:2px 0 0;white-space:nowrap;font:13px/15px "Times New Roman",Times,serif;color:#fff;background:none;border:0;padding:0;cursor:pointer;border-radius:0;text-decoration:underline;text-underline-offset:3px;text-align:left}' +
     'html .arc-col .arc-snag:hover:not(:disabled),html .arc-col .arc-snag:focus-visible{background:var(--sticker,rgb(255,240,31));color:var(--red);text-decoration:none;outline:none}html .arc-col .arc-snag:disabled{text-decoration:none;opacity:.7;cursor:default}' +
-    'html .arc-col .arc-gnote{display:block;font-style:italic;font-size:12px;color:rgba(255,255,255,.75);margin:1px 0 0 31px}' +
-    // dragging one from the Collection: its picture follows the pointer; the chat box lights up, more while it's over it
+    'html .arc-col .arc-gnote{display:block;font-style:italic;font-size:12px;color:rgba(255,255,255,.75);margin:1px 0 0 37px}' +
+    // dragging one from the Collection: its picture follows the pointer; over the Chat part (not the Lobby) that part lightens
+    // (the user, 2026-12-23: no outline)
     '.arc-ghost{position:fixed;z-index:3000;width:30px;height:30px;object-fit:contain;pointer-events:none;transform:translate(-50%,-50%)}' +
-    '.arc-sec.arc-drop{outline:2px dashed var(--yellow);outline-offset:2px}.arc-sec.arc-drop.over{outline-style:solid;background:rgb(30,46,196)}' +
+    '.arc-sec.arc-drop.over>.arc-body>:not(.arc-lobpart){background:rgb(30,46,196)}' +
     // opening and closing: the box is clipped while it moves (see show())
     '.arc-sec.moving{overflow:hidden}';
   document.head.appendChild(css);
@@ -281,7 +284,7 @@
     c.addEventListener('click', function (e) { if (coll.dragged) { coll.dragged = false; return; } var i = hoverAt(e); if (pickable(i)) pick(COLLECTION[i]); });
     // (2026-12-23) press on a yoyo you've got and move: drag it into the chat to send it (a press that doesn't move is a click)
     var drag = null;
-    function over(e) { var r = secChat.el.getBoundingClientRect(); return !secChat.el.hidden && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }
+    function over(e) { var r = secChat.el.getBoundingClientRect(), top = hChat.getBoundingClientRect().top; return !secChat.el.hidden && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= top && e.clientY <= r.bottom; }
     function dragEnd() { if (!drag) return; if (drag.ghost) drag.ghost.remove(); secChat.el.classList.remove('arc-drop', 'over'); document.documentElement.style.cursor = ''; drag = null; }
     c.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
@@ -363,9 +366,11 @@
       if (lines.length > 1) fsz = Math.min(fsz, 9.5);
       lines.forEach(function (L, j) { t(L, cw / 2, fy + (lines.length === 1 ? 14 : 9) + j * 10.5, fsz); });
     } else {
-      // (the user, 2026-12-23) not on a yoyo: how to give one away, small and light blue, on two lines
-      x.font = '9px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = 'rgb(160, 200, 255)';
-      x.fillText('Drag a yo-yo into the chat', cw / 2, ch - COLL_FOOT + 9); x.fillText('to give it away.', cw / 2, ch - COLL_FOOT + 19);
+      // (the user, 2026-12-23) not on a yoyo: how to give one away, small and light blue, on one line (as big as fits)
+      var hint = 'Drag a yo-yo into chat to give it away.', hs = 9;
+      x.font = hs + 'px Georgia, serif'; while (hs > 5 && x.measureText(hint).width > cw - 6) { hs -= 0.25; x.font = hs + 'px Georgia, serif'; }
+      x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = 'rgb(160, 200, 255)';
+      x.fillText(hint, cw / 2, ch - COLL_FOOT + 14);
     }
     var dpr = window.devicePixelRatio || 1, W2 = Math.round(cw * dpr), H2 = Math.round(ch * dpr);
     if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
@@ -527,7 +532,6 @@
     if (!have(n)) return;
     var mine = Object.keys(myGifts);
     if (mine.some(function (id) { return myGifts[id] === n; })) { say('Your ' + YO[n][1] + ' is already waiting in the chat'); return; }
-    if (mine.length >= 3) { say('You can have 3 yo-yos waiting in the chat at once'); return; }
     send({ t: 'gift', name: myName(), yoyo: n });
   }
   function claim(m) {
@@ -549,7 +553,7 @@
     collRefresh(); drawLog();
     send({ t: 'noted', gave: gave, got: got });
   }
-  var GIFT_ERR = { many: 'You can have 3 yo-yos waiting in the chat at once', already: 'That one’s already waiting in the chat', yoyo: 'That yo-yo can’t be sent',
+  var GIFT_ERR = { already: 'That one’s already waiting in the chat', yoyo: 'That yo-yo can’t be sent',
     muted: 'You can’t send or snag yo-yos right now', banned: 'You can’t send or snag yo-yos right now', slow: 'One at a time, please',
     gone: 'That yo-yo isn’t there any more', taken: 'Someone already snagged it', self: 'That’s your own yo-yo', have: 'You already have that one', name: 'Please pick a different username' };
 
