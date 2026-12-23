@@ -615,15 +615,15 @@
   }
   // Checkout: the cart and where it's going to the store's server, which checks it all and answers with Stripe's page
   var SHIP = { us: ['United States', 700], ca: ['Canada', 1500], intl: ['Everywhere else', 2000] }, checkingOut = false, checkoutErr = '', cartMsgText = '';
-  function joinGroupBuy() { checkoutErr = 'Joining a group buy isn’t switched on yet.'; cartDraw(); }
+  function joinGroupBuy() { checkout('/join'); }   // (Stripe's page that saves the card: 2026-12-23)
   // the store page's message for the Cart box (the no-mixing rule); cleared when the cart changes
   S.cartMsg = function (t) { cartMsgText = t || ''; checkoutErr = ''; cartDraw(); };
   function shipTo() { try { var v = localStorage.getItem('storeShipTo'); return SHIP[v] ? v : 'us'; } catch (e) { return 'us'; } }
-  function checkout() {
+  function checkout(route) {
     if (checkingOut) return;
     checkingOut = true; checkoutErr = ''; cartDraw();
     var k = ''; try { k = localStorage.getItem('storeAdminKey') || ''; } catch (e) {}
-    fetch(STORE + '/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: cartItems(), region: shipTo(), key: k || undefined }) })
+    fetch(STORE + (route === '/join' ? '/join' : '/checkout'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: cartItems(), region: shipTo(), key: k || undefined }) })
       .then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (o) { if (o.url) { location.href = o.url; return; } checkingOut = false; checkoutErr = o.err || 'Checkout didn’t work. Please try again.'; prodsAt = 0; cartDraw(); })
       .catch(function () { checkingOut = false; checkoutErr = 'Couldn’t reach the store. Please try again.'; cartDraw(); });

@@ -18,8 +18,19 @@
   var back = root.getAttribute('data-view');
   if (back === 'thanks' || back === 'cancelled') {
     root.hidden = false;
+    // (2026-12-23) a group buy: ?gb=1 after joining (the card saved, nothing charged), ?gb=paid after paying by the link
+    // a failed card's email gives; the page's words changed to fit
+    var gbBack = (/[?&]gb=(1|paid)/.exec(location.search) || [])[1];
+    if (back === 'thanks' && gbBack) {
+      var box = root.previousElementSibling, ps = box ? box.querySelectorAll('p') : [];
+      if (ps.length >= 3) {
+        var tt = box.querySelector('.t'); if (tt) tt.textContent = gbBack === '1' ? 'You’ve joined!' : 'Thank you!';
+        ps[0].textContent = gbBack === '1' ? 'You’ve joined the group buy. Your card is saved, and nothing has been charged: it’s only charged if the goal is met after the group buy ends. We’ve emailed you the details, with a link in case you change your mind.' : 'Your payment went through. Your group buy order is paid.';
+        if (gbBack === '1') { var cu = ps[2].querySelector('a'); ps[2].textContent = 'If the goal is met, we’ll email you when you’re charged, and again when it ships. Questions? '; if (cu) { cu.textContent = 'Contact us'; ps[2].appendChild(cu); ps[2].appendChild(document.createTextNode('.')); } }
+      }
+    }
     if (back === 'thanks') {
-      ls('drqCart', null); if (window.DRQside && window.DRQside.cartRefresh) window.DRQside.cartRefresh();
+      if (gbBack !== 'paid') { ls('drqCart', null); if (window.DRQside && window.DRQside.cartRefresh) window.DRQside.cartRefresh(); }
       var sid = /[?&]session_id=([^&]+)/.exec(location.search), num = document.getElementById('st-orderno');
       if (sid && num) fetch(API + '/order?session_id=' + sid[1], { cache: 'no-store' }).then(function (r) { return r.json(); })
         .then(function (o) { if (o && o.number) { num.textContent = 'Your order number is ' + o.number + '.'; num.hidden = false; } }).catch(function () {});
@@ -124,7 +135,7 @@
       fill.style.width = Math.min(100, gb.goal ? gb.joined / gb.goal * 100 : 0) + '%'; bar.appendChild(fill);
       if (gb.joined >= gb.goal) bar.classList.add('st-gbmet');
       gbBox.appendChild(bar);
-      gbBox.appendChild(el('p', 'st-gbtext', gb.joined + ' of ' + gb.goal + ' joined · ' + (gb.state === 'ended' ? 'ended ' : 'ends ') + gbDay(gb.end) + (gb.max ? ' · max ' + gb.max : '') + (gb.state === 'full' ? ' · Full' : '')));
+      gbBox.appendChild(el('p', 'st-gbtext', gb.joined + ' of ' + gb.goal + ' joined · ' + (gb.state === 'ended' ? 'ended ' : 'ends ') + gbDay(gb.end) + (gb.max ? ' · max ' + gb.max : '') + (gb.state === 'full' ? ' · Full' : '') + (gb.result === 'missed' ? ' · goal not met' : gb.result === 'charged' ? ' · goal met' : '')));
       gbBox.appendChild(el('p', 'st-gbnote', 'Group buy: your card is saved when you join, and only charged if the goal is met.'));
       box.appendChild(gbBox);
     }
