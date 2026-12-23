@@ -194,8 +194,8 @@
     function update() {
       var out = chosen ? chosen.soldOut : p.soldOut, max = most();
       n = Math.max(1, Math.min(n, Math.max(1, max)));
-      price.textContent = money(chosen ? chosen.price : p.price) + (out ? '   ·   Sold out' : '');
-      price.classList.toggle('st-out', !!out);
+      price.textContent = money(chosen ? chosen.price : p.price);
+      if (out) price.appendChild(el('span', 'st-psold', 'Sold out'));
       [].forEach.call(form.querySelectorAll('.st-chip'), function (b) { b.classList.toggle('on', !!chosen && b.getAttribute('data-id') === String(chosen.id)); });
       qn.textContent = String(n); minus.disabled = n <= 1 || out; plus.disabled = n >= max || out;
       add.disabled = !!out || max < 1; add.textContent = out ? 'Sold out' : max < 1 ? 'All in your cart' : 'Add to cart';

@@ -22,7 +22,7 @@
 .st-tags { display: flex; gap: 5px; align-items: baseline; }
 .st-price .st-sold { display: inline; font-size: 14px; }
 .st-price .st-draft { margin-top: 0; }
-.st-sold { display: block; font: bold 15px Georgia, serif; color: var(--red); }
+.st-sold { display: block; font: bold 15px Georgia, serif; color: rgba(255, 255, 255, .45); }   /* (dimmed white, as on the product page) */
 .st-draft, .st-draftnote { display: inline-block; font: bold 12px Georgia, serif; color: var(--white); border: 1px solid var(--white); padding: 0 5px; margin-top: 4px; }
 .st-draftnote { display: block; margin: 0 0 10px; border: 0; padding: 0; color: var(--yellow); font-style: italic; }
 
@@ -40,9 +40,12 @@
 .st-thumb { flex: none; width: 60px; height: 60px; padding: 0; border: 2px solid transparent; background: rgba(255, 255, 255, .05); cursor: pointer; border-radius: 0; }
 .st-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .st-thumb.on, .st-thumb:hover { border-color: var(--yellow); }
-.st-title { margin: 12px 0 0; font: bold 24px/1.25 Georgia, serif; color: var(--yellow); }
-.st-pprice { margin: 2px 0 10px; font-size: 19px; }
-.st-pprice.st-out { color: var(--red); font-weight: bold; }
+.st-title { margin: 14px 0 0; font: bold 24px/1.25 Georgia, serif; color: var(--yellow); }
+/* the price in white; Sold out beside it in a dimmed white (2026-12-23: only yellow and white on the page) */
+.st-pprice { margin: 7px 0 15px; font-size: 19px; color: var(--white); }
+.st-psold { margin-left: .9em; font-weight: bold; color: rgba(255, 255, 255, .45); }
+.st-desc { margin: 0 0 16px; }
+.st-desc p:last-child { margin-bottom: 0; }
 .st-desc { text-align: left; hyphens: manual; -webkit-hyphens: manual; }   /* (left-aligned; no words split across lines) */
 /* the specs: a small two-column list, as the YQ-YQs spec sheet (Georgia bold, "Name: value//") */
 .st-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 18px; margin: 4px 0 0; font: bold 14.5px/1.4 Georgia, serif; }
@@ -50,7 +53,7 @@
 .entry .st-specs dt { color: var(--yellow); white-space: nowrap; }
 .entry .st-specs dd { margin: 0; color: var(--white); font-style: normal; overflow-wrap: anywhere; }
 .entry .st-specs dt { margin: 0; font-size: inherit; }
-.st-buy { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; margin: 12px 0 0; }
+.st-buy { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; margin: 18px 0 0; }
 .st-field { display: flex; align-items: flex-end; gap: 6px; font-style: italic; }
 /* the option choices as small buttons (few short ones), and the quantity */
 .st-optrow { flex-wrap: wrap; align-items: center; }
@@ -58,7 +61,6 @@
 .st-chip { min-width: 34px; padding: 2px 9px; font: 15px "Times New Roman", Times, serif; cursor: pointer; color: var(--white); background: transparent; border: 2px solid var(--white); border-radius: 0; }
 .st-chip:hover, .st-chip:focus-visible { border-color: var(--yellow); color: var(--yellow); outline: none; }
 .st-chip.on { background: var(--sticker); color: var(--red); border-color: var(--sticker); }
-.st-chip:disabled, .st-chip:disabled:hover { opacity: .35; cursor: default; color: var(--white); border-color: var(--white); text-decoration: line-through; }
 .st-field .st-btn.st-small { align-self: center; }
 .st-qn { min-width: 1.6em; text-align: center; font-style: normal; align-self: center; }
 .st-said { min-height: 1.3em; margin: 8px 0 0; font-size: 15px; }
@@ -74,7 +76,9 @@
   color: var(--red); background: var(--sticker); border: 3px outset var(--sticker); border-radius: 0; }
 .st-btn:hover, .st-btn:focus-visible { background: var(--red); color: var(--yellow); border-color: var(--red); outline: none; }
 .st-btn:active { border-style: inset; }
-.st-btn:disabled, .st-btn:disabled:hover { opacity: .5; cursor: default; background: var(--sticker); color: var(--red); border-color: var(--sticker); border-style: outset; }
+/* every disabled control (a sold-out option, − and +, the Sold out button): one plain dimmed look */
+.st-btn:disabled, .st-btn:disabled:hover, .st-chip:disabled, .st-chip:disabled:hover { opacity: 1; cursor: default; color: rgba(255, 255, 255, .45);
+  background: rgba(255, 255, 255, .12); border-color: transparent; border-style: solid; text-decoration: none; }
 .st-btn.st-small { padding: 0 9px; font-size: 15px; }
 
 @media (max-width: 480px) { .st-grid { grid-template-columns: minmax(0, 1fr); } }
