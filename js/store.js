@@ -145,16 +145,24 @@
     }
     buildStrip();
     big.classList.add('st-zoom'); big.title = 'Full screen';
-    var full = null;
+    // (the user, 2026-12-23) in full screen the left and right arrow keys go through all of the product's photos, round
+    // the ends, starting from the one shown
+    var full = null, fi = null, fat = 0;
+    function fullShow(i) { var all = p.photos; if (!all.length || !fi) return; fat = (i + all.length) % all.length; fi.src = all[fat].full; }
     function fullOpen(on) {
       if (on && !full) {
-        full = el('div', 'st-full'); var fi = el('img'); fi.src = pics[at] ? pics[at].full : big.src; fi.alt = p.name; full.appendChild(fi);
+        full = el('div', 'st-full'); fi = el('img'); fi.alt = p.name; full.appendChild(fi);
+        var cur = pics[at] ? p.photos.map(function (x) { return x.id; }).indexOf(pics[at].id) : 0; fullShow(cur < 0 ? 0 : cur);
         full.onclick = function () { fullOpen(false); };
         document.body.appendChild(full); document.documentElement.classList.add('st-full-open');
-      } else if (!on && full) { full.parentNode.removeChild(full); full = null; document.documentElement.classList.remove('st-full-open'); }
+      } else if (!on && full) { full.parentNode.removeChild(full); full = null; fi = null; document.documentElement.classList.remove('st-full-open'); }
     }
     big.onclick = function () { if (pics.length) fullOpen(true); };
-    document.addEventListener('keydown', function (e) { if (full && e.key === 'Escape') { fullOpen(false); e.preventDefault(); } });
+    document.addEventListener('keydown', function (e) {
+      if (!full) return;
+      if (e.key === 'Escape') { fullOpen(false); e.preventDefault(); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { fullShow(fat + (e.key === 'ArrowRight' ? 1 : -1)); e.preventDefault(); }
+    });
     gallery.appendChild(viewer);
     if (p.photos.length) box.appendChild(gallery);
     box.appendChild(el('h3', 'st-title', p.name)); fitAll();
