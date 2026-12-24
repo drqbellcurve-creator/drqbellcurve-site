@@ -8,8 +8,10 @@
   var desk = window.matchMedia && matchMedia('(min-width: 821px) and (hover: hover) and (pointer: fine)').matches;
   if (!desk || !window.fetch || !window.DOMParser || !history.pushState || window.DRQgo) return;
   // pages that always load normally: the ZIP game and the article form keep their own state; the phone welcome page
-  // is a different site layout
-  var HARD = ['zip.html', 'submit.html', 'buddha1v1.html', 'welcome_dear_friend.html', 'product.html', 'cart.html', 'thanks.html', 'cancelled.html'];   // (the store's product and cart pages: always a normal load)
+  // is a different site layout. The store's pages swap like the rest (2026-12-23: the music carries on from product to
+  // product); only the pages Stripe sends buyers back to load normally (they're only ever reached from Stripe, and the
+  // thank-you page empties the cart)
+  var HARD = ['zip.html', 'submit.html', 'buddha1v1.html', 'welcome_dear_friend.html', 'thanks.html', 'cancelled.html'];
   // scripts that stay running from page to page (the player and this) and aren't run again
   var KEEP = /(^|\/)js\/(playlist|music|nav|lobby|side)\.js(\?|$)/;
   var busy = 0, added = [];

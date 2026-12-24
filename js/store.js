@@ -8,6 +8,11 @@
 (function () {
   'use strict';
   var API = window.DRQ_STORE || 'https://drq-store.tyler-vno.workers.dev';
+  // (2026-12-23) js/nav.js swaps store and product pages in without a reload (the music keeps playing) and runs this
+  // again each time: the last run's window-wide listeners come off first, and a full-screen photo left open is closed
+  (window.DRQstoreOff || []).forEach(function (f) { try { f(); } catch (e) {} }); window.DRQstoreOff = [];
+  function on(t, ev, f) { t.addEventListener(ev, f); window.DRQstoreOff.push(function () { t.removeEventListener(ev, f); }); }
+  [].forEach.call(document.querySelectorAll('.st-full'), function (x) { x.remove(); }); document.documentElement.classList.remove('st-full-open');
   var root = document.getElementById('store');
   if (!root) return;
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
@@ -100,7 +105,7 @@
   }
   function fitAll() { [].forEach.call(document.querySelectorAll('.st-name, .st-title'), fitText); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
-  addEventListener('resize', fitAll);
+  on(window, 'resize', fitAll);
   // a group buy's end date as "March 1"
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function gbDay(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) : ''; }
@@ -137,7 +142,7 @@
     }
     var wrap = el('div', 'st-stripwrap'); wrap.appendChild(strip); gallery.appendChild(wrap);   // (the strip as tall as the photo, whatever it holds)
     var fade = function () { wrap.classList.toggle('st-more-below', strip.scrollHeight - strip.clientHeight - strip.scrollTop > 2); };
-    strip.addEventListener('scroll', fade); window.addEventListener('resize', fade);
+    strip.addEventListener('scroll', fade); on(window, 'resize', fade);
     function buildStrip() {
       strip.innerHTML = '';
       pics.forEach(function (ph, i) { var t = el('button', 'st-thumb'); t.type = 'button'; var im = el('img'); im.src = ph.thumb; im.alt = 'Photo ' + (i + 1); t.appendChild(im); t.onclick = function () { show(i); }; strip.appendChild(t); });
@@ -158,7 +163,7 @@
       } else if (!on && full) { full.parentNode.removeChild(full); full = null; fi = null; document.documentElement.classList.remove('st-full-open'); }
     }
     big.onclick = function () { if (pics.length) fullOpen(true); };
-    document.addEventListener('keydown', function (e) {
+    on(document, 'keydown', function (e) {
       if (!full) return;
       if (e.key === 'Escape') { fullOpen(false); e.preventDefault(); }
       else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { fullShow(fat + (e.key === 'ArrowRight' ? 1 : -1)); e.preventDefault(); }
