@@ -25,12 +25,12 @@
   /* closed: rolled up against the end of the line; opening unrolls it to the right */
   clip-path: inset(0 100% 0 0); visibility: hidden; transition: clip-path .3s ease, visibility 0s linear .3s;
 }
-.mu-panel.open { clip-path: inset(0 0 0 0); visibility: visible; transition: clip-path .3s ease; }
+.mu-panel.open { clip-path: inset(-4px -190px -100px -190px); visibility: visible; transition: clip-path .3s ease; }   /* (room for the song list beside it) */
 .mu-panel.mu-quick { transition: none; }
 .mu-panel * { box-sizing: border-box; }
 /* a window with no room beside the column: just inside it, under the line's right end, opening leftward */
 .mu-panel.mu-inside { left: auto; right: 0; clip-path: inset(0 0 0 100%); }
-.mu-panel.mu-inside.open { clip-path: inset(0 0 0 0); }
+.mu-panel.mu-inside.open { clip-path: inset(-4px -190px -100px -190px); }
 
 /* the DJ: the gif while playing, a still of it while paused */
 .mu-dj { flex: none; position: relative; width: 72px; height: 84px; margin: 0 auto; line-height: 0; }
@@ -57,10 +57,39 @@
 
 /* the volume: a slim, faint white line on the right beside the DJ, filling red from the bottom, a small speaker under
    it; brighter on hover */
-.mu-vol { position: absolute; right: 9px; top: 14px; width: 11px; height: 60px; cursor: pointer; }
+.mu-vol { position: absolute; right: 9px; top: 27px; width: 11px; height: 48px; cursor: pointer; }
 .mu-vol::before { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 3px; background: rgba(255, 255, 255, .45); }
 .mu-vol i { position: absolute; left: 4px; bottom: 0; width: 3px; height: 80%; background: var(--red); }
 .mu-vol:hover::before, .mu-vol:focus-visible::before { background: #fff; }
 .mu-vol:focus-visible { outline: 1px dotted #fff; outline-offset: 1px; }
 .mu-vol-ic { position: absolute; right: 8px; top: 78px; width: 13px; height: 13px; color: #fff; opacity: .55; pointer-events: none; }
 .mu-vol-ic svg { width: 100%; height: 100%; display: block; }
+
+/* (the user, 2026-12-24) the song list: a CD just above the volume opens it; a panel that folds out from the side of
+   the player, to the right (beside the side column), the column's width and half as tall again as the player, the list
+   scrolling inside it. Minimal: the red frame, and inside only white and light blue; the names white, thin light blue
+   lines between them, a light blue highlight under the pointer, a small arrow beside the song playing */
+html .mu-panel .mu-cd { position: absolute; right: 7px; top: 8px; width: 15px; height: 15px; padding: 0; margin: 0; display: grid; place-items: center;
+  color: #fff; background: transparent; border: 0; border-radius: 0; cursor: pointer; opacity: .8; }
+.mu-cd svg { width: 13px; height: 13px; display: block; }
+html .mu-panel .mu-cd:hover, html .mu-panel .mu-cd:focus-visible, html .mu-panel .mu-cd.on { color: var(--red); opacity: 1; outline: none; background: transparent; }
+.mu-list {
+  position: absolute; top: -2px; left: calc(100% + 10px); z-index: 31; width: 160px; height: 240px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--blue); border: 2px solid var(--red);
+  clip-path: inset(0 100% 0 0); visibility: hidden; transition: clip-path .3s ease, visibility 0s linear .3s;
+}
+@supports not selector(::-webkit-scrollbar) { .mu-list { scrollbar-width: thin; scrollbar-color: rgb(160, 200, 255) rgba(160, 200, 255, .22); } }
+.mu-list::-webkit-scrollbar { width: 4px; }
+.mu-list::-webkit-scrollbar-button { display: none; height: 0; }
+.mu-list::-webkit-scrollbar-track { background: rgba(160, 200, 255, .22); }
+.mu-list::-webkit-scrollbar-thumb { background: rgb(160, 200, 255); }
+.mu-list.open { clip-path: inset(0 0 0 0); visibility: visible; transition: clip-path .3s ease; }
+.mu-list.mu-quick { transition: none; }
+.mu-lleft .mu-list { left: auto; right: calc(100% + 10px); clip-path: inset(0 0 0 100%); }
+.mu-lleft .mu-list.open { clip-path: inset(0 0 0 0); }
+html .mu-list .mu-song { display: flex; align-items: baseline; width: 100%; margin: 0; padding: 4px 6px 4px 2px; text-align: left; cursor: pointer;
+  font: 12.5px/1.25 "Times New Roman", Times, serif; color: #fff; background: transparent; border: 0; border-bottom: 1px solid rgba(160, 200, 255, .55); border-radius: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html .mu-list .mu-song:hover, html .mu-list .mu-song:focus-visible { background: rgba(160, 200, 255, .28); color: #fff; outline: none; }
+html .mu-list .mu-song .mu-t { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; color: inherit; }   /* (a long name ends in …) */
+.mu-list .mu-arr { flex: none; width: 11px; font-style: normal; font-size: 10px; color: #fff; text-align: center; }

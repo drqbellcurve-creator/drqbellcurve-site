@@ -26,7 +26,7 @@
 
 function player(songs) {
   // st.src: which song (by its file, so adding or removing songs never moves it to another); st.i its place in the list
-  var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, src: '', t: 0, back: [], rep: false, vol: 0.8 };
+  var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, src: '', t: 0, back: [], rep: false, vol: 0.8, list: false };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in st) if (k in saved) st[k] = saved[k]; } catch (e) {}
   if (st.src) { st.i = -1; for (var si = 0; si < songs.length; si++) if (songs[si].src === st.src) st.i = si; }
   if (!(st.i >= 0 && st.i < songs.length)) { st.i = songs.length - 1; st.t = 0; }   // (a first visit starts on the bottom song of the list)
@@ -42,6 +42,8 @@ function player(songs) {
     '<ellipse cx="17.6" cy="15.4" rx="3.1" ry="2.4" fill="currentColor"/></svg>';
 
   var I_REP = svg('M3 7V6a2 2 0 0 1 2-2h6V2l3 3-3 3V6H5v1zM13 9v1a2 2 0 0 1-2 2H5v2l-3-3 3-3v2h6V9z');
+  // (2026-12-24) a CD: the song list's button
+  var I_CD = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="1.7" fill="currentColor"/><path d="M8 3.6A4.4 4.4 0 0 1 12.4 8" fill="none" stroke="currentColor" stroke-width="1"/></svg>';
   var I_VOL = svg('M2 6h3l4-3v10l-4-3H2zM11 5.5a3.5 3.5 0 0 1 0 5v-1.6a2 2 0 0 0 0-1.8z');
 
   // the strip along the line: in the index header itself, or in the space above the entrance GIF (looked for again
@@ -70,13 +72,18 @@ function player(songs) {
       '<button type="button" class="mu-next" title="Next" aria-label="Next song">' + I_NEXT + '</button>' +
       '<button type="button" class="mu-rep" title="Repeat this song" aria-pressed="false">' + I_REP + '</button></div>' +
     '<div class="mu-vol" role="slider" tabindex="0" title="Volume" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"><i></i></div>' +
-    '<span class="mu-vol-ic" aria-hidden="true">' + I_VOL + '</span>';
+    '<span class="mu-vol-ic" aria-hidden="true">' + I_VOL + '</span>' +
+    '<button type="button" class="mu-cd" title="Song list" aria-label="Song list" aria-expanded="false" aria-controls="mu-list">' + I_CD + '</button>' +
+    '<div class="mu-list" id="mu-list" aria-label="Song list"></div>';
   bar.appendChild(p);
   // a window too narrow for it beside the column gets it just inside the column instead, under the line's right end
   function placeBox() {
     placeBar();
     p.classList.toggle('mu-inside', host.getBoundingClientRect().right + 12 + p.offsetWidth + 8 > document.documentElement.clientWidth);
+    placeList();
   }
+  // the song list opens to the right of the player (beside the side column); no room there: to its left
+  function placeList() { var r = p.getBoundingClientRect(); if (r.width) p.classList.toggle('mu-lleft', r.right + 10 + 160 + 4 > document.documentElement.clientWidth); }
   placeBox(); window.addEventListener('resize', placeBox);
   // moving to another page without a reload (js/nav.js): the same player, still playing, moves into the new page's
   // header (or above its welcome GIF)
@@ -86,11 +93,11 @@ function player(songs) {
     host = head || gif.parentNode; host.classList.add('mu-host');
     bar.style.top = ''; bar.style.height = '';
     host.appendChild(bar); placeBox();
-  } };
+  }, placeList: function () { placeList(); } };
 
   var $ = function (s) { return p.querySelector(s); };
   var img = $('.mu-dj img'), still = $('.mu-dj canvas'), name = $('.mu-name span'), seek = $('.mu-seek'), fill = $('.mu-seek i');
-  var playB = $('.mu-play');
+  var playB = $('.mu-play'), cdB = $('.mu-cd'), lst = $('.mu-list');
   var audio = new Audio(); audio.preload = 'metadata';
 
   // the DJ moves while the music plays; while paused, the gif is hidden behind a still of its current frame
@@ -109,6 +116,7 @@ function player(songs) {
     name.parentNode.classList.remove('mu-scroll');
     var over = name.scrollWidth - name.parentNode.clientWidth;
     if (over > 0) { name.style.setProperty('--mu-run', -over + 'px'); name.style.animationDuration = Math.max(6, over / 15) + 's'; name.parentNode.classList.add('mu-scroll'); }
+    markList();
     if (s && 'mediaSession' in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({ title: s.title, artist: 'Dr. Q Bellcurve' }); } catch (e) {}
   }
 
@@ -207,12 +215,41 @@ function player(songs) {
     navigator.mediaSession.setActionHandler('previoustrack', prev);
   } catch (e) {}
 
+  // (the user, 2026-12-24) the song list: folds out from the side when the CD is clicked, and stays open (song after
+  // song, and from page to page) until the CD is clicked again. Each song's name, a thin light blue line between them;
+  // the one playing has a small arrow beside it; a click plays that song
+  function drawList() {
+    lst.innerHTML = '';
+    songs.forEach(function (s, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'mu-song'; b.title = s.title;
+      var a = document.createElement('i'); a.className = 'mu-arr'; a.setAttribute('aria-hidden', 'true');
+      var t = document.createElement('span'); t.className = 'mu-t'; t.textContent = s.title;
+      b.appendChild(a); b.appendChild(t);
+      b.addEventListener('click', function () { load(i, 0); play(); });
+      lst.appendChild(b);
+    });
+    markList();
+  }
+  function markList() {
+    if (!lst) return;
+    [].forEach.call(lst.children, function (b, i) { var on = i === st.i; b.classList.toggle('cur', on); b.firstChild.textContent = on ? '\u25B8' : ''; if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  }
+  function setList(on, quick) {
+    st.list = on; save();
+    if (quick) { lst.classList.add('mu-quick'); requestAnimationFrame(function () { requestAnimationFrame(function () { lst.classList.remove('mu-quick'); }); }); }
+    if (on) placeList();
+    lst.classList.toggle('open', on); cdB.classList.toggle('on', on); cdB.setAttribute('aria-expanded', on);
+    var cur = lst.querySelector('.cur'); if (on && cur) lst.scrollTop = Math.max(0, cur.offsetTop - lst.clientHeight / 2 + cur.offsetHeight / 2);
+  }
+  cdB.addEventListener('click', function () { setList(!st.list); });
+  drawList();
+
   // open and close (the note button)
   function setOpen(on, quick) {
     st.open = on; save();
     if (quick) { p.classList.add('mu-quick'); requestAnimationFrame(function () { requestAnimationFrame(function () { p.classList.remove('mu-quick'); }); }); }
     p.classList.toggle('open', on); btn.classList.toggle('on', on); btn.setAttribute('aria-expanded', on);
-    if (on) { dj(!audio.paused); showName(); }
+    if (on) { dj(!audio.paused); showName(); placeList(); }
   }
   btn.addEventListener('click', function () { setOpen(!st.open); });
   img.addEventListener('load', function () { if (audio.paused) dj(false); });
@@ -222,6 +259,7 @@ function player(songs) {
   if (songs.length) { var wasPlaying = st.playing; load(st.i, st.t); if (wasPlaying) play(); }
   else showName();
   setOpen(st.open, true);
+  setList(!!st.list, true);
   window.addEventListener('pagehide', function () { if (audio.src) st.t = audio.currentTime; save(); });
 }
 })();
