@@ -42,7 +42,9 @@
   function readTrick(id) {
     var raw = lsGet(tkey(id)), t = null; try { t = JSON.parse(raw || 'null'); } catch (e) {}
     if (t && t.v && t.v !== 4) lsSet(tkey(id) + ':backup-v' + t.v, raw);   // (an older trick: kept as it was)
-    return unpart(TP.convert(t)) || blank();
+    t = unpart(TP.convert(t));
+    if (hasFreehand(t) && !lsGet(tkey(id) + ':backup-freehand')) lsSet(tkey(id) + ':backup-freehand', JSON.stringify(t));   // (paths drawn freehand: kept as they were, once)
+    return t || blank();
   }
   var index = (function () {
     var ix = null; try { ix = JSON.parse(lsGet(IDX) || 'null'); } catch (e) {}
@@ -66,15 +68,79 @@
   function newEntryId() { return 't' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
 
   /* ---------- the open trick ---------- */
+  curves(trick.blocks);
   var flat = TP.flatten(trick), cur = 0, playing = false, tool = 'pose', onion = true, undo = [], redo = [];
-  var selS = null, selPt = null, selPoint = null, drag = null, newStr = null, pathRaw = null, redrawing = null, pathSpeed = 1.5, snapTo = null, snapRide = null;
+  var selS = null, selPt = null, selPoint = null, drag = null, newStr = null, placing = null, hoverP = null, redrawing = null, pathSpeed = 1.5, snapTo = null, snapRide = null;
   var range = null, rangeFrom = null, noteOverride = '', showPath = true, showPts = true, splitting = false, speedEdit = null, speedTmp = 1, hoverYo = null;
   function E() { return flat[cur]; }
   function locked(e) { return !!(e && e.part && e.part.lock); }
   function lockNote(e) { noteOverride = 'This frame is in the locked part “' + e.part.name + '”. Unlock it to change it.'; syncUI(); }
   function guard() { if (locked(E())) { lockNote(E()); return true; } return false; }
   function snap() { return JSON.stringify([trick, cur]); }
-  function reflat() { flat = TP.flatten(trick); cur = Math.max(0, Math.min(flat.length - 1, cur)); }
+  function reflat() { curves(trick.blocks); flat = TP.flatten(trick); cur = Math.max(0, Math.min(flat.length - 1, cur)); }
+  /* ---------- yoyo paths: a smooth curve through points the maker clicks (the user, 2026-12-24) ----------
+     A path keeps ctrl: [[dx, dy] ...] (its points, from where it starts; the first is its start) and pts: the curve through
+     them, every few pixels, which is what the player times and plays. A path drawn freehand before (pts only) gets just
+     enough points to keep its shape the first time it's opened. */
+  function P2(a) { return { x: a[0], y: a[1] }; }
+  // a centripetal Catmull-Rom curve through the points (no loops or overshoot where points are unevenly spaced), its
+  // ends running straight on
+  function curveThrough(C) {
+    var L = []; C.forEach(function (p) { var q = L[L.length - 1]; if (!q || Math.hypot(p.x - q.x, p.y - q.y) > 0.5) L.push(p); });
+    if (L.length < 2) return L.length ? [L[0], L[0]] : [];
+    var out = [{ x: L[0].x, y: L[0].y }], n = L.length;
+    for (var i = 0; i < n - 1; i++) {
+      var p1 = L[i], p2 = L[i + 1], p0 = i ? L[i - 1] : { x: 2 * p1.x - p2.x, y: 2 * p1.y - p2.y }, p3 = i + 2 < n ? L[i + 2] : { x: 2 * p2.x - p1.x, y: 2 * p2.y - p1.y };
+      var t0 = 0, t1 = t0 + Math.max(1e-3, Math.sqrt(Math.hypot(p1.x - p0.x, p1.y - p0.y))), t2 = t1 + Math.max(1e-3, Math.sqrt(Math.hypot(p2.x - p1.x, p2.y - p1.y))), t3 = t2 + Math.max(1e-3, Math.sqrt(Math.hypot(p3.x - p2.x, p3.y - p2.y)));
+      var steps = Math.max(2, Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y) / 4));
+      for (var k2 = 1; k2 <= steps; k2++) {
+        var t = t1 + (t2 - t1) * k2 / steps;
+        var mix = function (a, b, ta, tb) { var w = (t - ta) / (tb - ta); return { x: a.x + (b.x - a.x) * w, y: a.y + (b.y - a.y) * w }; };
+        var A1 = mix(p0, p1, t0, t1), A2 = mix(p1, p2, t1, t2), A3 = mix(p2, p3, t2, t3), B1 = mix(A1, A2, t0, t2), B2 = mix(A2, A3, t1, t3);
+        out.push(mix(B1, B2, t1, t2));
+      }
+    }
+    return out;
+  }
+  function curvePts(ctrl) { return curveThrough(ctrl.map(P2)).map(function (p) { return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]; }); }
+  function distToLine(p, L) {
+    var bd = 1e9;
+    for (var j = 0; j < L.length - 1; j++) {
+      var A = L[j], B = L[j + 1], l2 = (B.x - A.x) * (B.x - A.x) + (B.y - A.y) * (B.y - A.y), u = l2 ? Math.max(0, Math.min(1, ((p.x - A.x) * (B.x - A.x) + (p.y - A.y) * (B.y - A.y)) / l2)) : 0;
+      var d = Math.hypot(A.x + (B.x - A.x) * u - p.x, A.y + (B.y - A.y) * u - p.y); if (d < bd) bd = d;
+    }
+    return bd;
+  }
+  // few points whose curve stays within FIT_TOL picture pixels of a freehand line (under one of the Lab's own pixels on
+  // screen, so the hand's wobble isn't kept as points)
+  var FIT_TOL = 8;
+  function fitCtrl(pts) {
+    var L = (pts || []).map(P2); if (L.length < 2) return [[0, 0], [0, 0]];
+    function rdp(a, b, out) {
+      var A = L[a], B = L[b], best = -1, bd = 40;
+      for (var i = a + 1; i < b; i++) { var d = distToLine(L[i], [A, B]); if (d > bd) { bd = d; best = i; } }
+      if (best < 0) return; rdp(a, best, out); out.push(best); rdp(best, b, out);
+    }
+    var keep = [0]; rdp(0, L.length - 1, keep); keep.push(L.length - 1);
+    for (var round = 0; round < 200; round++) {
+      var cu = curveThrough(keep.map(function (i) { return L[i]; })), worst = -1, wd = FIT_TOL;
+      for (var i = 1; i < L.length - 1; i++) { var d = distToLine(L[i], cu); if (d > wd) { wd = d; worst = i; } }
+      if (worst < 0 || keep.indexOf(worst) >= 0) break;
+      keep.push(worst); keep.sort(function (a, b) { return a - b; });
+    }
+    var o = L[0];
+    return keep.map(function (i) { return [Math.round(L[i].x - o.x), Math.round(L[i].y - o.y)]; });
+  }
+  function setCurve(b, ctrl) { b.ctrl = ctrl; b.pts = curvePts(ctrl); }
+  function curves(list) { (list || []).forEach(function (b) { if (b.type === 'part') curves(b.blocks); else if (b.type === 'path' && !b.ctrl) toCurve(b); }); }
+  // a freehand path made a curve: its frames kept as they are. (Frames the maker deleted from it stay deleted: where its
+  // timing changes length, each frame keeps its place along it instead of the path's frames being made again)
+  function toCurve(b) {
+    var n0 = b.n; setCurve(b, fitCtrl(b.pts));
+    var N = TP.timing(b.pts, b.speed, b).length;
+    if (n0 != null && b.frames && b.frames.length < n0 && N !== n0) { b.frames.forEach(function (f) { if (f.i != null) f.i = Math.round(f.i * (N - 1) / Math.max(1, n0 - 1)); }); b.n = N; }
+  }
+  function hasFreehand(t) { return !!(t && (t.blocks || []).some(function (b) { return b.type === 'path' && !b.ctrl; })); }
   // every edit is kept with a short plain name (shown under Undo and Redo)
   function change(fn, name) { undo.push({ s: snap(), n: name || 'Change' }); if (undo.length > 100) undo.shift(); redo = []; fn(); reflat(); save(); draw(); syncUI(); }
   function restore(s) { var u = JSON.parse(s); trick = u[0]; cur = u[1]; drag = null; selPt = null; reflat(); save(); draw(); syncUI(); }
@@ -164,7 +230,7 @@
     papply: 'Uses the new speed. The path’s frames are made again, and its poses are spread to fit.',
     pcancel: 'Keeps the speed as it was.',
     't-pose': 'Drag the yo-yo to move it. Drag a string to bend it. Drag a string’s point onto a finger or a green yo-yo point to tie it there. To remove a point, click it and press Delete, or right-click it.\nP',
-    't-path': 'Hold the mouse down and draw where the yo-yo goes. The path makes the frames for you. Drawing from a frame replaces any path that comes after it.\nD',
+    't-path': 'Click to place points where the yo-yo goes. The path curves smoothly through them and makes the frames for you. Double-click, press Enter or click the last point again to finish. Drag a point to reshape the path, drag the path to add a point, or right-click a point to remove it.\nD',
     't-string': 'Click where a new string starts, then where it ends. Click on a finger, a point or a green yo-yo point to tie that end to it. The string appears on this frame and every frame after it.\nS',
     't-ride': 'Click on a string to add a point that rides along it. The point moves with the string on every frame after this one, and other strings can be tied to it. Drag it along the string to move it, or far away to unhook it. To remove it, click it and press Delete, or right-click it.\nR',
     't-points': 'Drag a finger point to move it. Click empty space to add a point that stays where you put it. A moved point stays there on later frames until you move it again. To remove one of your points, click it and press Delete, or right-click it.\nM',
@@ -173,7 +239,7 @@
     front: 'Puts the picked string in front of the yo-yo or behind it, on this frame and the frames after it.\nF',
     sdel: 'Deletes the picked string from this frame on. Undo brings it back.\nDelete',
     ptdel: 'Deletes the picked point from this frame on. Strings tied to it stay where they are.\nDelete',
-    redraw: 'Draw this path again from its start. Only this path’s frames are made again.\nEsc cancels',
+    redraw: 'Place this path’s points again from its start. Only this path’s frames are made again.\nEsc cancels',
     pdel: 'Deletes this path and its frames. Undo brings it back.',
     undo: 'Undoes the last change. The change is named under the button.\nCtrl+Z',
     redo: 'Redoes the change you just undid. It’s named under the button.\nCtrl+Shift+Z or Ctrl+Y',
@@ -183,6 +249,7 @@
     tdel: 'Deletes this trick from this browser for good. Export it first if you want to keep a copy.',
     texp: 'Saves this trick as a file on your computer. Your tricks are kept in this browser, and clearing its data deletes them, so export to keep a backup.',
     timp: 'Opens a trick file and adds it to your tricks.',
+    tvid: 'Makes a vertical phone video of this trick, played once on the site blue with the yo-yo you have picked, and downloads it as an MP4 you can send to your phone and post on Instagram. It’s cropped as narrow as the trick allows.',
     sendback: 'Replaces the approved Trick Library trick this came from with your edited version. Its name, inventor and animation credit stay the same. Only you see this.',
     submit: 'Sends this trick to be reviewed for the Trick Library, with who invented it and your username as the animator.',
     ssend: 'Sends the trick for review.', scancel: 'Closes the form without sending.',
@@ -208,7 +275,7 @@
     '<div class="arc-tlrow"><span class="arc-ucol">' + btn('undo', 'Undo') + '<span class="arc-ucap" data-v="ucap"></span></span><span class="arc-ucol">' + btn('redo', 'Redo') + '<span class="arc-ucap" data-v="rcap"></span></span></div>' +
     '<p class="arc-labnote"></p>' +   // (the user, 2026-12-22: the help text right under Undo, Redo and their captions)
     '<div class="arc-tlrow"><span class="lbl">My tricks</span><select data-v="mytricks" aria-label="My tricks"></select>' +
-      btn('tnew', 'New') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') + btn('texp', 'Export') + btn('timp', 'Import') +
+      btn('tnew', 'New') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') + btn('texp', 'Export') + btn('timp', 'Import') + btn('tvid', 'Export vertical video') +
       '<input type="file" accept=".json,application/json" data-v="impfile" hidden>' + btn('submit', 'Submit to Trick Library <span class="arc-subarr" aria-hidden="true">▾</span>') + btn('sendback', 'Send back to Trick Library') + '</div>' +
     '<div class="arc-tlrow" data-v="subform" style="display:none"></div>' +
     '<div class="arc-tlrow" data-v="subs" style="display:none"></div>';
@@ -216,7 +283,7 @@
   function q(x) { return tools.querySelector(x); }
   var HINT = {
     pose: 'Drag the yo-yo to move it. Drag a string to bend it, or drag a string’s point onto a finger or a green yo-yo point to tie it there. Click a point and press Delete (or right-click it) to remove it.',
-    path: 'Hold the mouse down and draw where the yo-yo goes from here. The path makes the frames for you. Drawing from a frame replaces any path after it.',
+    path: 'Click to place points where the yo-yo goes from here; the path curves through them. Double-click, press Enter or click the last point again to finish. Drag a point to reshape the path, drag the path to add a point, right-click a point to remove it. A new path from a frame replaces any path after it.',
     string: 'Click where the new string starts, then where it ends. Click on a finger, a point or a green yo-yo point to tie that end to it.',
     points: 'Drag a finger point to move it. Click empty space to add a point that stays where you put it. Click a point and press Delete (or right-click it) to remove it.',
     ride: 'Click on a string to add a point that rides along it. Drag it along the string to move it, or far away to unhook it. Other strings can be tied to it.'
@@ -264,7 +331,7 @@
         (FINGERS[selPoint] ? '<span class="soft">a finger: drag it to move it</span>' : btn('ptdel', 'Delete point', 'Delete this point from this frame on (Delete)'));
       prw.style.display = '';
     } else prw.style.display = 'none';
-    note.textContent = storageNote || noteOverride || (redrawing ? 'Draw path ' + redrawing.id + ' again, from where it starts (hold the mouse down). Esc to leave it as it is.' : HINT[tool] || '');
+    note.textContent = storageNote || noteOverride || (placing ? 'Click to add points. Double-click, press Enter or click the last point again to finish. Backspace or right-click takes the last point off; Esc stops.' : redrawing ? 'Place path ' + redrawing.id + '’s points again, from where it starts. Esc to leave it as it is.' : HINT[tool] || '');
   }
 
   /* ---------- drawing (the game's low-res look) ---------- */
@@ -338,7 +405,17 @@
       if (snapTo) dot(snapTo.pos, 11, null, ORANGE);
       if (snapRide) dot(snapRide.pos, 11, null, ORANGE);
       if (newStr) dot(newStr.pos, 7, GREEN);
-      if (pathRaw) poly(pathRaw, COL.yellow, 2);
+      if (tool === 'path') {
+        if (placing) {   // (being placed: the curve through the points so far, and on to the mouse)
+          var pl = [placing.start].concat(placing.pts), cu = curveThrough(hoverP ? pl.concat([hoverP]) : pl);
+          if (cu.length > 1) poly(cu, COL.yellow, 2);
+          dot(placing.start, 5, GREEN, 'rgba(0,0,0,.6)');
+          placing.pts.forEach(function (q2, j) { dot(q2, j === placing.pts.length - 1 ? 7 : 6, '#ffffff', COL.yellow); });
+        } else {
+          var ep = editPath();   // (the path here: its curve and its points, to drag)
+          if (ep) { poly(ep.line, 'rgba(255,229,41,.9)', 2); ep.pts.forEach(function (q2, j) { if (j) dot(q2, drag && drag.kind === 'ctrl' && drag.i === j ? 8 : 6, drag && drag.kind === 'ctrl' && drag.i === j ? ORANGE : '#ffffff', COL.yellow); else dot(q2, 4, GREEN, 'rgba(0,0,0,.6)'); }); }
+        }
+      }
     }
     // a brand-new, empty trick (its one starting frame): a suggestion near the top, in the game's own lettering. (Not
     // 'no path yet': a trick from the first stop-motion version keeps its drawn paths as plain frames, with no path in it)
@@ -402,6 +479,13 @@
   /* ---------- posing with the mouse ---------- */
   function evPoint(e) { var r = cv.getBoundingClientRect(); return VIEW.inv({ x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }); }
   function near(a, b, r) { return Math.hypot(a.x - b.x, a.y - b.y) < r / U; }
+  // on the yoyo: anywhere inside its picture's own outline (measured up, right and down from its middle), right up to
+  // its edge and a few pixels past it
+  function onYoyo(p, yo) {
+    var im = yoyoPic(), sh = TP.measureYo(im, im === red) || { up: 83, right: 77, down: 80 }, dx = p.x - yo.x, dy = p.y - yo.y;
+    var rx = sh.right + 4 / U, ry = (dy < 0 ? sh.up : sh.down) + 4 / U;
+    return (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1;
+  }
   // what a string point can stick to here: a finger, a point of the maker's, the yoyo's second point or its middle
   function stickAt(p) {
     var e = E(), w = TP.world(e), best = null, bd = 14 / U;
@@ -524,6 +608,15 @@
       if (si < 0) { noteOverride = 'That isn’t one of the string’s tied points. Press Split string and click a point it’s tied to, between its ends.'; syncUI(); return; }
       splitAt(si); return;
     }
+    if (ev.button === 2 && tool === 'path') {
+      if (placing) { placing.pts.pop(); if (!placing.pts.length) placing = null; syncUI(); draw(); return; }
+      var ep2 = editPath(), hj = -1; if (ep2) ep2.pts.forEach(function (q2, j) { if (j && near(q2, p, 10)) hj = j; });
+      if (hj > 0) {
+        if (ep2.b.ctrl.length <= 2) { noteOverride = 'A path needs at least one point after its start. Delete path removes it.'; syncUI(); return; }
+        var b2 = ep2.b; change(function () { b2.ctrl.splice(hj, 1); setCurve(b2, b2.ctrl); }, 'Remove a point from path ' + b2.id);
+      }
+      return;
+    }
     if (ev.button === 2) {
       var own = pointHit(p); if (own && !FINGERS[own]) { deletePoint(own); return; }
       var hit = pointAt(p); if (hit) { selS = hit.s.id; removePoint(hit.s.id, hit.i); } return;
@@ -537,8 +630,23 @@
       return;
     }
     if (tool === 'path') {
-      if (redrawing) { pathRaw = [rnd(redrawing.start), p]; draw(); return; }
-      pathRaw = [rnd(e.yo), p]; draw(); return;
+      if (placing) {   // (clicking the last point again finishes it; a double-click does that too)
+        var lastP = placing.pts[placing.pts.length - 1];
+        if (lastP && near(lastP, p, 9)) { finishPath(); return; }
+        placing.pts.push(rnd(p)); hoverP = rnd(p); draw(); return;
+      }
+      var ep = !redrawing && editPath();
+      if (ep) {
+        var hi = -1; ep.pts.forEach(function (q2, j) { if (j && near(q2, p, 10) && (hi < 0 || Math.hypot(q2.x - p.x, q2.y - p.y) < Math.hypot(ep.pts[hi].x - p.x, ep.pts[hi].y - p.y))) hi = j; });
+        var orig = clone(ep.b.frames || []), n0 = ep.b.n;
+        if (hi > 0) { beginEdit('Reshape path ' + ep.b.id); drag = { kind: 'ctrl', b: ep.b, i: hi, start: ep.start, orig: orig, n0: n0, moved: false }; draw(); return; }
+        if (distToLine(p, ep.line) < 8 / U) {   // (pressed on the curve itself: a new point there, dragged)
+          var at = insertAt(ep, p); beginEdit('Reshape path ' + ep.b.id);
+          ep.b.ctrl.splice(at, 0, [Math.round(p.x - ep.start.x), Math.round(p.y - ep.start.y)]);
+          drag = { kind: 'ctrl', b: ep.b, i: at, start: ep.start, orig: orig, n0: n0, moved: false, made: true }; draw(); return;
+        }
+      }
+      placing = { start: rnd(redrawing ? redrawing.start : e.yo), pts: [rnd(p)] }; hoverP = rnd(p); syncUI(); draw(); return;
     }
     if (tool === 'ride') {
       var mine = pointHit(p);
@@ -563,21 +671,25 @@
     // pressed: a new point there)
     var pt = pointAt(p);
     if (pt) { beginEdit('Move a point of string ' + pt.s.id); selS = pt.s.id; selPt = { id: pt.s.id, i: pt.i }; decode(e, pt.s); drag = { kind: 'pt', id: pt.s.id, i: pt.i, moved: false }; syncUI(); draw(); return; }
-    if (near(e.yo, p, 26)) { beginEdit('Move the yoyo'); drag = { kind: 'yo', dx: e.yo.x - p.x, dy: e.yo.y - p.y }; return; }
+    if (onYoyo(p, e.yo)) { beginEdit('Move the yoyo'); drag = { kind: 'yo', dx: e.yo.x - p.x, dy: e.yo.y - p.y }; return; }
     var sa = stringAt(p);
     if (sa) { beginEdit('Bend string ' + sa.s.id); selS = sa.s.id; decode(e, sa.s); sa.s.pts.splice(sa.at, 0, rnd(p)); selPt = { id: sa.s.id, i: sa.at }; drag = { kind: 'pt', id: sa.s.id, i: sa.at, made: true }; syncUI(); draw(); return; }
     selS = null; selPt = null; syncUI(); draw();
   });
   cv.addEventListener('mousemove', function (ev) {
-    if (window.ARCADE.tab !== 'lab' || drag || pathRaw || playing) return;
+    if (window.ARCADE.tab !== 'lab' || drag || playing) return;
+    if (placing) { hoverP = rnd(evPoint(ev)); draw(); return; }
     var hy = tool === 'pose' ? yoGrab(evPoint(ev)) : null;
     if (!!hy !== !!hoverYo || (hy && hoverYo && (hy.x !== hoverYo.x || hy.y !== hoverYo.y))) { hoverYo = hy; draw(); }
   });
   cv.addEventListener('mouseleave', function () { if (hoverYo) { hoverYo = null; draw(); } });
   window.addEventListener('mousemove', function (ev) {
-    if (window.ARCADE.tab !== 'lab' || (!drag && !pathRaw)) return;
+    if (window.ARCADE.tab !== 'lab' || !drag) return;
     var p = evPoint(ev), e = E();
-    if (pathRaw) { var lp = pathRaw[pathRaw.length - 1]; if (Math.hypot(lp.x - p.x, lp.y - p.y) > 6) pathRaw.push(rnd(p)); draw(); return; }
+    if (drag.kind === 'ctrl') {   // (a path's point dragged: its curve and its frames made again as it goes, from the frames it had)
+      var b = drag.b; b.ctrl[drag.i] = [Math.round(p.x - drag.start.x), Math.round(p.y - drag.start.y)]; b.pts = curvePts(b.ctrl);
+      b.frames = clone(drag.orig); b.n = drag.n0; drag.moved = true; reflat(); draw(); return;
+    }
     if (drag.kind === 'yo') {
       var to = { x: Math.round(p.x + drag.dx), y: Math.round(p.y + drag.dy) };
       if (e.path) { var n0 = e.f.nudge || { x: 0, y: 0 }; e.f.nudge = { x: n0.x + to.x - e.yo.x, y: n0.y + to.y - e.yo.y }; }   // (a path's frame: nudged off its path)
@@ -597,9 +709,9 @@
     draw();
   });
   window.addEventListener('mouseup', function () {
-    if (pathRaw) { var raw = pathRaw; pathRaw = null; pathDone(raw); return; }
     if (!drag) return;
     var d = drag, e = E(); drag = null;
+    if (d.kind === 'ctrl') { if (!d.moved && !d.made) undo.pop(); else if (d.made) nameEdit('Add a point to path ' + d.b.id); save(); draw(); syncUI(); return; }
     if (d.kind === 'pt') {
       var s = findS(e.f, d.id);
       if (s) {
@@ -617,10 +729,34 @@
     save(); draw(); syncUI();
   });
   // a path drawn: kept as its own block, its frames made from it (or, redrawn, only its frames made again)
+  // the path being placed: done (Enter, a double-click, or a click on its last point again)
+  function finishPath() {
+    var pl = placing; placing = null; hoverP = null;
+    if (!pl || !pl.pts.length) { syncUI(); draw(); return; }
+    pathDone([pl.start].concat(pl.pts));
+  }
+  // the path the maker can reshape here: this frame's, or (on a posed frame) the one drawn from it. Its points in place
+  function editPath() {
+    var e = E(); if (!e) return null;
+    var b = e.path, st = e.start;
+    if (!b) { var nx = e.list[e.li + 1]; if (nx && nx.type === 'path') { b = nx; st = e.yo; } }
+    if (!b || !b.ctrl) return null;
+    var pts = b.ctrl.map(function (c) { return { x: st.x + c[0], y: st.y + c[1] }; });
+    return { b: b, start: st, pts: pts, line: b.pts.map(function (c) { return { x: st.x + c[0], y: st.y + c[1] }; }) };
+  }
+  // where a point pressed on a path's curve goes among its points (by how far along the curve it is)
+  function insertAt(ep, p) {
+    var L = ep.line, best = 0, bd = 1e9, c = [0];
+    for (var j = 1; j < L.length; j++) c.push(c[j - 1] + Math.hypot(L[j].x - L[j - 1].x, L[j].y - L[j - 1].y));
+    for (var j2 = 0; j2 < L.length; j2++) { var d = Math.hypot(L[j2].x - p.x, L[j2].y - p.y); if (d < bd) { bd = d; best = j2; } }
+    var want = c[best], at = 1;
+    ep.pts.forEach(function (q2, i) { if (!i) return; var bi = 0, bdd = 1e9; for (var j3 = 0; j3 < L.length; j3++) { var d3 = Math.hypot(L[j3].x - q2.x, L[j3].y - q2.y); if (d3 < bdd) { bdd = d3; bi = j3; } } if (c[bi] < want) at = i + 1; });
+    return at;
+  }
   function pathDone(raw) {
-    if (raw.length < 3) { draw(); return; }
-    var o = raw[0], rel = raw.map(function (p) { return [Math.round(p.x - o.x), Math.round(p.y - o.y)]; });
-    if (redrawing) { var b0 = redrawing.block; redrawing = null; change(function () { b0.pts = rel; TP.remap(b0, TP.timing(b0.pts, b0.speed, b0).length); }, 'Redraw path ' + b0.id); return; }
+    if (raw.length < 2) { draw(); return; }
+    var o = raw[0], ctrl = raw.map(function (p) { return [Math.round(p.x - o.x), Math.round(p.y - o.y)]; }), rel = curvePts(ctrl);
+    if (redrawing) { var b0 = redrawing.block; redrawing = null; change(function () { setCurve(b0, ctrl); TP.remap(b0, TP.timing(b0.pts, b0.speed, b0).length); }, 'Redraw path ' + b0.id); return; }
     var e = E(), base = clone(e.f); delete base.yo; delete base.nudge; delete base.u;
     Object.keys(base.points || {}).forEach(function (id) { delete base.points[id].key; });
     var n = TP.timing(rel, pathSpeed).length;
@@ -629,10 +765,10 @@
     if (e.path && e.k < e.path.frames.length - 1) {
       var A = e.path, k = e.k, AL = A.pts.map(function (p) { return { x: p[0], y: p[1] }; }), here = TP.nearestOn(AL, TP.timing(A.pts, A.speed, A)[e.f.i != null ? e.f.i : k]);
       var keep = A.frames.slice(0, k + 1), rest = A.frames.slice(k + 1);
-      var nb = { type: 'path', id: newPid(), pts: rel, speed: pathSpeed, frames: rest.map(function (f, j) { var c = clone(f); c.u = (j + 1) / rest.length; delete c.nudge; return c; }) };
+      var nb = { type: 'path', id: newPid(), ctrl: ctrl, pts: rel, speed: pathSpeed, frames: rest.map(function (f, j) { var c = clone(f); c.u = (j + 1) / rest.length; delete c.nudge; return c; }) };
       TP.remap(nb, n, base);
       change(function () {
-        A.pts = cutAt(A.pts, here ? here.at : 1);
+        A.pts = cutAt(A.pts, here ? here.at : 1); A.ctrl = fitCtrl(A.pts); A.pts = curvePts(A.ctrl);
         A.frames = keep.map(function (f, j) { f.u = (j + 1) / keep.length; return f; }); TP.remap(A, TP.timing(A.pts, A.speed, A).length);
         e.list.splice(e.li + 1, 0, nb);
       }, 'Draw path ' + nb.id + ' (the rest of ' + A.id + ' replaced)');
@@ -641,10 +777,10 @@
     // a path right after this frame: the new one replaces it (its poses spread over the new frames, as for a speed change)
     var next = e.list[e.li + 1];
     if (next && next.type === 'path') {
-      change(function () { next.pts = rel; next.speed = pathSpeed; TP.remap(next, n); }, 'Replace path ' + next.id);
+      change(function () { setCurve(next, ctrl); next.speed = pathSpeed; TP.remap(next, n); }, 'Replace path ' + next.id);
       return landOn(next, 'Path ' + next.id + ' replaced, its poses carried onto the new frames (Undo brings the old one back)');
     }
-    var blk = { type: 'path', id: newPid(), pts: rel, speed: pathSpeed, frames: [] };
+    var blk = { type: 'path', id: newPid(), ctrl: ctrl, pts: rel, speed: pathSpeed, frames: [] };
     TP.remap(blk, n, base);
     change(function () { e.list.splice(e.li + 1, 0, blk); }, 'Draw path ' + blk.id);
     landOn(blk, 'Path ' + blk.id);
@@ -813,6 +949,126 @@
   }
   askRow.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') { ev.preventDefault(); askDone(true); } else if (ev.key === 'Escape') { ev.preventDefault(); askDone(false); } });
 
+  /* ---------- Export vertical video (the user, 2026-12-24): the trick played once, 9:16, as an MP4 for phones ----------
+     Drawn as on playback (60 frames a second, the Lab's own low-res look, no points), on the site blue, with the yoyo
+     picked. Cropped round everything that moves: the yoyo (its whole picture), every string and the hand (all three of
+     its fingers) of any finger a string is tied to, over the whole trick; then as narrow as 9:16 allows. H.264 through
+     the browser's own encoder (WebCodecs), put in an MP4 file here (vidMp4). */
+  var VID = { w: 1080, h: 1920, fps: 60, hold: 0.5, minLen: 3, blue: 'rgb(0, 10, 168)' }, vidBusy = false;
+  var HANDS = [['K', 'B', 'W'], ['NI', 'J', 'M']];
+  function vidCrop(fl, im) {
+    var sh = TP.measureYo(im, im === red) || { up: 83, right: 77, down: 80 }, D = TP.duration(fl), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    function add(x, y, m) { x0 = Math.min(x0, x - m); y0 = Math.min(y0, y - m); x1 = Math.max(x1, x + m); y1 = Math.max(y1, y + m); }
+    for (var t = 0; t <= D + 1e-9; t += 1 / VID.fps) {
+      var sc = TP.sceneAt(fl, Math.min(t, D)), used = {};
+      x0 = Math.min(x0, sc.yo.x - sh.right - 12); x1 = Math.max(x1, sc.yo.x + sh.right + 12); y0 = Math.min(y0, sc.yo.y - sh.up - 12); y1 = Math.max(y1, sc.yo.y + sh.down + 12);
+      sc.lines.forEach(function (l) {
+        l.pts.forEach(function (q2) { add(q2.x, q2.y, 12); });
+        Object.keys(sc.points).forEach(function (id) { var pp = sc.points[id]; if (l.pts.some(function (q2) { return Math.hypot(q2.x - pp.x, q2.y - pp.y) < 3; })) used[id] = 1; });
+      });
+      HANDS.forEach(function (h) { if (h.some(function (id) { return used[id]; })) h.forEach(function (id) { var pp = sc.points[id]; if (pp) add(pp.x, pp.y, 55); }); });
+    }
+    var cw = Math.max(x1 - x0, (y1 - y0) * VID.w / VID.h), ch = cw * VID.h / VID.w;
+    return { x: (x0 + x1) / 2 - cw / 2, y: (y0 + y1) / 2 - ch / 2, w: cw, h: ch };
+  }
+  // one video frame: drawn small (the Lab's own pixel size) then blown up without smoothing, as the Lab is
+  function vidFrame(out, buf2, crop, sc, im) {
+    var b = buf2.getContext('2d'), s2 = buf2.width / crop.w;
+    b.setTransform(1, 0, 0, 1, 0, 0); b.imageSmoothingEnabled = true; b.fillStyle = VID.blue; b.fillRect(0, 0, buf2.width, buf2.height);
+    b.setTransform(s2, 0, 0, s2, -crop.x * s2, -crop.y * s2);
+    if (ready(BASE.pic)) b.drawImage(BASE.pic, 0, 0, PIC.w, PIC.h);
+    function line(pts) { if (pts.length < 2) return; b.strokeStyle = COL.string; b.lineWidth = 2 * 1.95 / PIX / s2; b.lineJoin = 'round'; b.lineCap = 'round'; b.beginPath(); pts.forEach(function (q2, j) { if (j) b.lineTo(q2.x, q2.y); else b.moveTo(q2.x, q2.y); }); b.stroke(); }
+    sc.lines.forEach(function (l) { if (!l.front) line(l.pts); });
+    if (ready(im)) { var w = SH.SPRITE.w, h = SH.SPRITE.h; if (im !== red) { var kk = Math.min(w / im.naturalWidth, h / im.naturalHeight) * 1.05; w = im.naturalWidth * kk; h = im.naturalHeight * kk; } b.drawImage(im, sc.yo.x - w / 2, sc.yo.y - h / 2, w, h); }
+    sc.lines.forEach(function (l) { if (l.front) line(l.pts); });
+    var o = out.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(buf2, 0, 0, out.width, out.height);
+  }
+  function exportVideo(btnEl) {
+    if (vidBusy) return;
+    if (!window.VideoEncoder || !window.VideoFrame) { noteOverride = 'This browser can’t make videos. Try it in Chrome or Edge.'; syncUI(); return; }
+    stop();
+    var fl = TP.flatten(JSON.parse(JSON.stringify(trick))), D = TP.duration(fl), im = yoyoPic(), yim = im; TP.setYoShape(TP.measureYo(yim, yim === red));
+    if (fl.length < 2) { noteOverride = 'This trick is a single frame, so there’s nothing to play yet.'; syncUI(); return; }
+    var crop = vidCrop(fl, im), out = document.createElement('canvas'); out.width = VID.w; out.height = VID.h;
+    // the Lab's pixel size: a pixel of it is PIX / U picture pixels; blown up a whole number of times
+    var F2 = Math.max(2, Math.round(VID.w / (crop.w * U / PIX))); while (VID.w % F2 || VID.h % F2) F2++;
+    var buf2 = document.createElement('canvas'); buf2.width = VID.w / F2; buf2.height = VID.h / F2;
+    var total = Math.round(D * VID.fps) + 1, hold = Math.max(Math.round(VID.hold * VID.fps), Math.round(VID.minLen * VID.fps) - total), N = total + hold;
+    var codecs = ['avc1.42E02A', 'avc1.4D402A', 'avc1.64002A', 'avc1.42E028', 'avc1.640028'], chunks = [], desc = null, failed = null;
+    var name = (entry(curId).name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'trick') + '-vertical.mp4';
+    vidBusy = true; btnEl.disabled = true; noteOverride = 'Making the video…'; syncUI();
+    function pick(i) {
+      if (i >= codecs.length) return Promise.resolve(null);
+      var cfg = { codec: codecs[i], width: VID.w, height: VID.h, bitrate: 12e6, framerate: VID.fps, avc: { format: 'avc' } };
+      return VideoEncoder.isConfigSupported(cfg).then(function (r) { return r.supported ? cfg : pick(i + 1); }, function () { return pick(i + 1); });
+    }
+    function done(msg) { vidBusy = false; btnEl.disabled = false; noteOverride = msg; syncUI(); }
+    pick(0).then(function (cfg) {
+      if (!cfg) return done('This browser can’t make MP4 videos. Try it in Chrome or Edge.');
+      var enc = new VideoEncoder({ output: function (ch, meta) {
+        var d = new Uint8Array(ch.byteLength); ch.copyTo(d); chunks.push({ d: d, key: ch.type === 'key', ts: ch.timestamp });
+        if (meta && meta.decoderConfig && meta.decoderConfig.description && !desc) { var dd = meta.decoderConfig.description; desc = ArrayBuffer.isView(dd) ? new Uint8Array(dd.buffer.slice(dd.byteOffset, dd.byteOffset + dd.byteLength)) : new Uint8Array(dd.slice(0)); }
+      }, error: function (er) { failed = er; } });
+      enc.configure(cfg);
+      var i = 0;
+      function step() {
+        if (failed) return done('The video couldn’t be made (' + (failed.message || failed) + ').');
+        if (enc.encodeQueueSize > 6) { setTimeout(step, 5); return; }
+        var end = Math.min(N, i + 4);
+        for (; i < end; i++) {
+          vidFrame(out, buf2, crop, TP.sceneAt(fl, Math.min(D, i / VID.fps)), im);
+          var vf = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / VID.fps), duration: Math.round(1e6 / VID.fps) });
+          enc.encode(vf, { keyFrame: i % (VID.fps * 2) === 0 }); vf.close();
+        }
+        noteOverride = 'Making the video… ' + Math.round(i / N * 100) + '%'; syncUI();
+        if (i < N) { setTimeout(step, 0); return; }
+        enc.flush().then(function () {
+          enc.close();
+          if (!desc || chunks.length !== N) return done('The video couldn’t be made. Try again.');
+          var blob = new Blob([vidMp4(chunks, desc, VID.w, VID.h, VID.fps)], { type: 'video/mp4' });
+          var a2 = document.createElement('a'), url = URL.createObjectURL(blob); a2.href = url; a2.download = name; document.body.appendChild(a2); a2.click(); a2.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          window.TRICK_LAB_LASTVIDEO = blob;
+          done('Video saved: ' + name + ' (' + (Math.round(N / VID.fps * 10) / 10) + ' s, ' + VID.w + ' × ' + VID.h + ', ' + (Math.round(blob.size / 1e5) / 10) + ' MB).');
+        }, function (er) { done('The video couldn’t be made (' + (er && er.message || er) + ').'); });
+      }
+      step();
+    });
+  }
+  // an MP4 file (one H.264 video track, the samples in one run, the index first so phones can start it at once)
+  function vidMp4(chunks, avcC, w, h, fps) {
+    var TS = fps * 1000, DT = 1000, n = chunks.length;
+    function u32(v) { return [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]; }
+    function u16(v) { return [(v >>> 8) & 255, v & 255]; }
+    function str(t) { return t.split('').map(function (c) { return c.charCodeAt(0); }); }
+    function cat(parts) { var len = 0; parts.forEach(function (p2) { len += p2.length; }); var o = new Uint8Array(len), at = 0; parts.forEach(function (p2) { o.set(p2, at); at += p2.length; }); return o; }
+    function box(type) { var parts = [].slice.call(arguments, 1).map(function (p2) { return p2 instanceof Uint8Array ? p2 : new Uint8Array(p2); }), body = cat(parts); return cat([new Uint8Array(u32(body.length + 8).concat(str(type))), body]); }
+    function full(type, vf) { return box.apply(null, [type, u32(vf)].concat([].slice.call(arguments, 2))); }
+    var MATRIX = [].concat(u32(0x10000), u32(0), u32(0), u32(0), u32(0x10000), u32(0), u32(0), u32(0), u32(0x40000000));
+    var durMs = Math.round(n * 1000 / fps), dur = n * DT;
+    // (composition offsets, in case the encoder reorders frames)
+    var pts = chunks.map(function (c) { return Math.round(c.ts * TS / 1e6); }), shift = 0;
+    pts.forEach(function (p2, i) { shift = Math.max(shift, i * DT - p2); });
+    var offs = pts.map(function (p2, i) { return p2 + shift - i * DT; }), needCtts = offs.some(function (x) { return x !== 0; });
+    var ftyp = box('ftyp', str('isom'), u32(512), str('isomiso2avc1mp41'));
+    function moov(mdatAt) {
+      var avc1 = box('avc1', [0, 0, 0, 0, 0, 0], u16(1), new Array(16).fill(0), u16(w), u16(h), u32(0x480000), u32(0x480000), u32(0), u16(1), new Array(32).fill(0), u16(0x18), u16(0xffff),
+        box('avcC', avcC), box('colr', str('nclx'), u16(1), u16(1), u16(1), [0]));
+      var stbl = box('stbl', full('stsd', 0, u32(1), avc1), full('stts', 0, u32(1), u32(n), u32(DT)),
+        needCtts ? full('ctts', 0, u32(n), [].concat.apply([], offs.map(function (x) { return u32(1).concat(u32(x)); }))) : new Uint8Array(0),
+        full('stss', 0, u32(chunks.filter(function (c) { return c.key; }).length), [].concat.apply([], chunks.map(function (c, i) { return c.key ? u32(i + 1) : []; }))),
+        full('stsc', 0, u32(1), u32(1), u32(n), u32(1)),
+        full('stsz', 0, u32(0), u32(n), [].concat.apply([], chunks.map(function (c) { return u32(c.d.length); }))),
+        full('stco', 0, u32(1), u32(mdatAt)));
+      var minf = box('minf', full('vmhd', 1, u16(0), [0, 0, 0, 0, 0, 0]), box('dinf', full('dref', 0, u32(1), full('url ', 1))), stbl);
+      var mdia = box('mdia', full('mdhd', 0, u32(0), u32(0), u32(TS), u32(dur + shift), u16(0x55c4), u16(0)), full('hdlr', 0, u32(0), str('vide'), new Array(12).fill(0), str('VideoHandler'), [0]), minf);
+      var tkhd = full('tkhd', 3, u32(0), u32(0), u32(1), u32(0), u32(durMs), new Array(8).fill(0), u16(0), u16(0), u16(0), u16(0), MATRIX, u32(w * 65536), u32(h * 65536));
+      return box('moov', full('mvhd', 0, u32(0), u32(0), u32(1000), u32(durMs), u32(0x10000), u16(0x100), new Array(10).fill(0), MATRIX, new Array(24).fill(0), u32(2)), box('trak', tkhd, mdia));
+    }
+    var m0 = moov(0), mdatAt = ftyp.length + m0.length + 8, mv = moov(mdatAt), data = cat(chunks.map(function (c) { return c.d; }));
+    return cat([ftyp, mv, new Uint8Array(u32(data.length + 8).concat(str('mdat'))), data]);
+  }
+
   /* ---------- buttons and keys ---------- */
   function deleteString() {
     if (guard()) return;
@@ -848,6 +1104,7 @@
     } });
     else if (a === 'texp') download((entry(curId).name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'trick') + '.json', JSON.stringify({ format: 'drqbellcurve-trick', name: entry(curId).name, trick: trick }));
     else if (a === 'timp') { impFile.value = ''; impFile.click(); }
+    else if (a === 'tvid') exportVideo(b);
     // frames
     else if (a === 'add') {
       if (guard()) return;
@@ -857,7 +1114,7 @@
       if (after) { noteOverride = 'Added after the end of path ' + e.path.id + '.'; syncUI(); }
     }
     else if (a === 'del') { var pk = picked(); if (pk) deleteFrames(pk.a, pk.b); else deleteFrames(cur, cur); }
-    else if (a.indexOf('t-') === 0) { tool = a.slice(2); newStr = null; redrawing = null; syncUI(); draw(); }
+    else if (a.indexOf('t-') === 0) { tool = a.slice(2); newStr = null; redrawing = null; placing = null; hoverP = null; syncUI(); draw(); }
     // strings
     else if (a === 'm-taut' || a === 'm-slack') { var m = a.slice(2); fromHere(function (s) { s.mode = m; }, (m === 'taut' ? 'Taut' : 'Slack') + ' string ' + selS); }
     else if (a === 'front') { var f0 = !findS(e.f, selS).front; fromHere(function (s) { s.front = f0; }, 'String ' + selS + (f0 ? ' in front of the yoyo' : ' behind the yoyo')); }
@@ -889,7 +1146,7 @@
     else if (a === 'sclear') { selS = null; selPt = null; change(function () { laterFrames(function (x) { x.f.strings = []; }); }, 'Clear strings'); noteOverride = 'Strings cleared from this frame on (Undo brings them back).'; syncUI(); }
     else if (a === 'ptdel') deletePoint(selPoint);
     // paths
-    else if (a === 'redraw') { if (guard()) return; tool = 'path'; redrawing = redrawing ? null : { block: e.path, id: e.path.id, start: e.start }; syncUI(); draw(); }
+    else if (a === 'redraw') { if (guard()) return; tool = 'path'; placing = null; redrawing = redrawing ? null : { block: e.path, id: e.path.id, start: e.start }; syncUI(); draw(); }
     else if (a === 'pdel') { var pb = e.path, pl = e.list; change(function () { var k4 = pl.indexOf(pb); if (k4 >= 0) pl.splice(k4, 1); if (!trick.blocks.length) trick = blank(); }, 'Delete path ' + pb.id); }
     else if (a === 'pspeed') { speedEdit = e.path; speedTmp = e.path.speed || 1; syncUI(); }
     else if (a === 'pcancel') { speedEdit = null; syncUI(); }
@@ -931,6 +1188,8 @@
     var key = ev.key, mod = ev.ctrlKey || ev.metaKey;
     if (mod && (key === 'z' || key === 'Z')) { ev.preventDefault(); if (ev.shiftKey) redoIt(); else undoIt(); return; }
     if (mod && (key === 'y' || key === 'Y')) { ev.preventDefault(); redoIt(); return; }
+    if (placing && key === 'Enter') { ev.preventDefault(); finishPath(); return; }
+    if (placing && (key === 'Backspace' || key === 'Delete')) { ev.preventDefault(); placing.pts.pop(); if (!placing.pts.length) placing = null; syncUI(); draw(); return; }
     if (key === 'Delete' || key === 'Backspace') { if (deleteSelected()) ev.preventDefault(); return; }
     // a letter for each button (none while Ctrl, Alt or Cmd is held)
     if (!mod && !ev.altKey && key.length === 1) {
@@ -941,7 +1200,7 @@
     if (key === 'ArrowLeft') { ev.preventDefault(); stop(); go(cur - 1); }
     else if (key === 'ArrowRight') { ev.preventDefault(); stop(); go(cur + 1); }
     else if (key === ' ') { ev.preventDefault(); if (playing) stop(); else play(); }
-    else if (key === 'Escape') { splitting = false; newStr = null; selS = null; selPt = null; selPoint = null; redrawing = null; range = null; rangeFrom = null; syncUI(); draw(); }
+    else if (key === 'Escape') { placing = null; hoverP = null; splitting = false; newStr = null; selS = null; selPt = null; selPoint = null; redrawing = null; range = null; rangeFrom = null; syncUI(); draw(); }
   });
   window.addEventListener('resize', draw);
   if (BASE.pic && !ready(BASE.pic)) BASE.pic.addEventListener('load', draw);
