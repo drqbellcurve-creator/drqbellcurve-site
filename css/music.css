@@ -57,7 +57,7 @@
 
 /* the volume: a slim, faint white line on the right beside the DJ, filling red from the bottom, a small speaker under
    it; brighter on hover */
-.mu-vol { position: absolute; right: 9px; top: 27px; width: 11px; height: 48px; cursor: pointer; }
+.mu-vol { position: absolute; right: 9px; top: 14px; width: 11px; height: 60px; cursor: pointer; }
 .mu-vol::before { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 3px; background: rgba(255, 255, 255, .45); }
 .mu-vol i { position: absolute; left: 4px; bottom: 0; width: 3px; height: 80%; background: var(--red); }
 .mu-vol:hover::before, .mu-vol:focus-visible::before { background: #fff; }
@@ -65,14 +65,12 @@
 .mu-vol-ic { position: absolute; right: 8px; top: 78px; width: 13px; height: 13px; color: #fff; opacity: .55; pointer-events: none; }
 .mu-vol-ic svg { width: 100%; height: 100%; display: block; }
 
-/* (the user, 2026-12-24) the song list: a CD just above the volume opens it; a panel that folds out from the side of
+/* (the user, 2026-12-24) the song list: clicking the song's title opens it; a panel that folds out from the side of
    the player, to the right (beside the side column), the column's width and half as tall again as the player, the list
    scrolling inside it. Minimal: the red frame, and inside only white and light blue; the names white, thin light blue
    lines between them, a light blue highlight under the pointer, a small arrow beside the song playing */
-html .mu-panel .mu-cd { position: absolute; right: 7px; top: 8px; width: 15px; height: 15px; padding: 0; margin: 0; display: grid; place-items: center;
-  color: #fff; background: transparent; border: 0; border-radius: 0; cursor: pointer; opacity: .8; }
-.mu-cd svg { width: 13px; height: 13px; display: block; }
-html .mu-panel .mu-cd:hover, html .mu-panel .mu-cd:focus-visible, html .mu-panel .mu-cd.on { color: var(--red); opacity: 1; outline: none; background: transparent; }
+.mu-name { cursor: pointer; }
+.mu-name:focus-visible { outline: 1px dotted #fff; outline-offset: 1px; }
 .mu-list {
   position: absolute; top: -2px; left: calc(100% + 10px); z-index: 31; width: 160px; height: 240px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
   background: var(--blue); border: 2px solid var(--red);

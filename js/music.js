@@ -26,7 +26,7 @@
 
 function player(songs) {
   // st.src: which song (by its file, so adding or removing songs never moves it to another); st.i its place in the list
-  var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, src: '', t: 0, back: [], rep: false, vol: 0.8, list: false };
+  var KEY = 'drqMusic', st = { open: false, playing: false, i: -1, src: '', t: 0, back: [], rep: false, vol: 0.8 };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) for (var k in st) if (k in saved) st[k] = saved[k]; } catch (e) {}
   if (st.src) { st.i = -1; for (var si = 0; si < songs.length; si++) if (songs[si].src === st.src) st.i = si; }
   if (!(st.i >= 0 && st.i < songs.length)) { st.i = songs.length - 1; st.t = 0; }   // (a first visit starts on the bottom song of the list)
@@ -43,7 +43,6 @@ function player(songs) {
 
   var I_REP = svg('M3 7V6a2 2 0 0 1 2-2h6V2l3 3-3 3V6H5v1zM13 9v1a2 2 0 0 1-2 2H5v2l-3-3 3-3v2h6V9z');
   // (2026-12-24) a CD: the song list's button
-  var I_CD = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="1.7" fill="currentColor"/><path d="M8 3.6A4.4 4.4 0 0 1 12.4 8" fill="none" stroke="currentColor" stroke-width="1"/></svg>';
   var I_VOL = svg('M2 6h3l4-3v10l-4-3H2zM11 5.5a3.5 3.5 0 0 1 0 5v-1.6a2 2 0 0 0 0-1.8z');
 
   // the strip along the line: in the index header itself, or in the space above the entrance GIF (looked for again
@@ -65,7 +64,7 @@ function player(songs) {
   p.id = 'mu-panel'; p.className = 'mu-panel'; p.setAttribute('aria-label', 'Music player');
   p.innerHTML =
     '<div class="mu-dj"><img alt="" width="209" height="244"><canvas width="209" height="244" aria-hidden="true"></canvas></div>' +
-    '<div class="mu-name"><span></span></div>' +
+    '<div class="mu-name" role="button" tabindex="0" title="Song list" aria-expanded="false" aria-controls="mu-list"><span></span></div>' +
     '<div class="mu-seek" role="slider" tabindex="0" aria-label="Position in the song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>' +
     '<div class="mu-ctl"><button type="button" class="mu-prev" title="Previous" aria-label="Previous song">' + I_PREV + '</button>' +
       '<button type="button" class="mu-play" title="Play" aria-label="Play">' + I_PLAY + '</button>' +
@@ -73,7 +72,6 @@ function player(songs) {
       '<button type="button" class="mu-rep" title="Repeat this song" aria-pressed="false">' + I_REP + '</button></div>' +
     '<div class="mu-vol" role="slider" tabindex="0" title="Volume" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"><i></i></div>' +
     '<span class="mu-vol-ic" aria-hidden="true">' + I_VOL + '</span>' +
-    '<button type="button" class="mu-cd" title="Song list" aria-label="Song list" aria-expanded="false" aria-controls="mu-list">' + I_CD + '</button>' +
     '<div class="mu-list" id="mu-list" aria-label="Song list"></div>';
   bar.appendChild(p);
   // a window too narrow for it beside the column gets it just inside the column instead, under the line's right end
@@ -97,7 +95,7 @@ function player(songs) {
 
   var $ = function (s) { return p.querySelector(s); };
   var img = $('.mu-dj img'), still = $('.mu-dj canvas'), name = $('.mu-name span'), seek = $('.mu-seek'), fill = $('.mu-seek i');
-  var playB = $('.mu-play'), cdB = $('.mu-cd'), lst = $('.mu-list');
+  var playB = $('.mu-play'), nameB = $('.mu-name'), lst = $('.mu-list'), listOn = false;
   var audio = new Audio(); audio.preload = 'metadata';
 
   // the DJ moves while the music plays; while paused, the gif is hidden behind a still of its current frame
@@ -215,8 +213,8 @@ function player(songs) {
     navigator.mediaSession.setActionHandler('previoustrack', prev);
   } catch (e) {}
 
-  // (the user, 2026-12-24) the song list: folds out from the side when the CD is clicked, and stays open (song after
-  // song, and from page to page) until the CD is clicked again. Each song's name, a thin light blue line between them;
+  // (the user, 2026-12-24) the song list: folds out from the side when the song's title is clicked, and folds away when
+  // it's clicked again, when a song is picked, or when the player is closed (it always starts closed). Each song's name, a thin light blue line between them;
   // the one playing has a small arrow beside it; a click plays that song
   function drawList() {
     lst.innerHTML = '';
@@ -225,7 +223,7 @@ function player(songs) {
       var a = document.createElement('i'); a.className = 'mu-arr'; a.setAttribute('aria-hidden', 'true');
       var t = document.createElement('span'); t.className = 'mu-t'; t.textContent = s.title;
       b.appendChild(a); b.appendChild(t);
-      b.addEventListener('click', function () { load(i, 0); play(); });
+      b.addEventListener('click', function () { load(i, 0); play(); setList(false); });
       lst.appendChild(b);
     });
     markList();
@@ -235,13 +233,14 @@ function player(songs) {
     [].forEach.call(lst.children, function (b, i) { var on = i === st.i; b.classList.toggle('cur', on); b.firstChild.textContent = on ? '\u25B8' : ''; if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   }
   function setList(on, quick) {
-    st.list = on; save();
+    listOn = on;
     if (quick) { lst.classList.add('mu-quick'); requestAnimationFrame(function () { requestAnimationFrame(function () { lst.classList.remove('mu-quick'); }); }); }
     if (on) placeList();
-    lst.classList.toggle('open', on); cdB.classList.toggle('on', on); cdB.setAttribute('aria-expanded', on);
+    lst.classList.toggle('open', on); nameB.classList.toggle('on', on); nameB.setAttribute('aria-expanded', on);
     var cur = lst.querySelector('.cur'); if (on && cur) lst.scrollTop = Math.max(0, cur.offsetTop - lst.clientHeight / 2 + cur.offsetHeight / 2);
   }
-  cdB.addEventListener('click', function () { setList(!st.list); });
+  nameB.addEventListener('click', function () { setList(!listOn); });
+  nameB.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setList(!listOn); } });
   drawList();
 
   // open and close (the note button)
@@ -249,7 +248,7 @@ function player(songs) {
     st.open = on; save();
     if (quick) { p.classList.add('mu-quick'); requestAnimationFrame(function () { requestAnimationFrame(function () { p.classList.remove('mu-quick'); }); }); }
     p.classList.toggle('open', on); btn.classList.toggle('on', on); btn.setAttribute('aria-expanded', on);
-    if (on) { dj(!audio.paused); showName(); placeList(); }
+    if (on) { dj(!audio.paused); showName(); placeList(); } else if (listOn) setList(false, true);
   }
   btn.addEventListener('click', function () { setOpen(!st.open); });
   img.addEventListener('load', function () { if (audio.paused) dj(false); });
@@ -259,7 +258,6 @@ function player(songs) {
   if (songs.length) { var wasPlaying = st.playing; load(st.i, st.t); if (wasPlaying) play(); }
   else showName();
   setOpen(st.open, true);
-  setList(!!st.list, true);
   window.addEventListener('pagehide', function () { if (audio.src) st.t = audio.currentTime; save(); });
 }
 })();
