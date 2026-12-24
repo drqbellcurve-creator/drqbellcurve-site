@@ -124,23 +124,37 @@
     document.title = p.name + ' · Store';
     var box = el('article', 'entry st-prod');
     if (p.status && p.status !== 'live') box.appendChild(el('p', 'st-draftnote', 'DRAFT: only you can see this (a preview).'));
-    // the photos: a square frame; the thumbnails in a strip down its left (the two together no wider than the column),
-    // the strip scrolling with a fade at its foot when there are more than fit; a thumbnail picks a photo, a click on
-    // the big one moves to the next, round to the first again
-    var gallery = el('div', 'st-gallery'), strip = el('div', 'st-strip'), viewer = el('div', 'st-view'), big = el('img', 'st-big'), at = 0;
+    // the photos: a square frame; the thumbnails in a strip down its side (the two together no wider than the column),
+    // the strip scrolling with a fade at its foot when there are more than fit; a thumbnail picks a photo. A click on
+    // the big one opens it full screen (the user, 2026-12-23: as ZIP's full screen, the photo alone on the blue; a
+    // click or Escape closes it). With colours, the photos shown are the chosen colour's, then those for every colour
+    var gallery = el('div', 'st-gallery'), strip = el('div', 'st-strip'), viewer = el('div', 'st-view'), big = el('img', 'st-big'), at = 0, pics = p.photos.slice();
     big.alt = p.name; viewer.appendChild(big);
     function show(i) {
-      if (!p.photos.length) return;
-      at = (i + p.photos.length) % p.photos.length; big.src = p.photos[at].full;
+      if (!pics.length) return;
+      at = (i + pics.length) % pics.length; big.src = pics[at].full;
       [].forEach.call(strip.children, function (t, j) { t.classList.toggle('on', j === at); });
     }
-    if (p.photos.length > 1) {
-      big.classList.add('st-more'); big.title = 'Next photo'; big.onclick = function () { show(at + 1); };
-      p.photos.forEach(function (ph, i) { var t = el('button', 'st-thumb'); t.type = 'button'; var im = el('img'); im.src = ph.thumb; im.alt = 'Photo ' + (i + 1); t.appendChild(im); t.onclick = function () { show(i); }; strip.appendChild(t); });
-      var wrap = el('div', 'st-stripwrap'); wrap.appendChild(strip); gallery.appendChild(wrap);   // (the strip as tall as the photo, whatever it holds)
-      var fade = function () { wrap.classList.toggle('st-more-below', strip.scrollHeight - strip.clientHeight - strip.scrollTop > 2); };
-      strip.addEventListener('scroll', fade); window.addEventListener('resize', fade); setTimeout(fade, 0); setTimeout(fade, 400);
+    var wrap = el('div', 'st-stripwrap'); wrap.appendChild(strip); gallery.appendChild(wrap);   // (the strip as tall as the photo, whatever it holds)
+    var fade = function () { wrap.classList.toggle('st-more-below', strip.scrollHeight - strip.clientHeight - strip.scrollTop > 2); };
+    strip.addEventListener('scroll', fade); window.addEventListener('resize', fade);
+    function buildStrip() {
+      strip.innerHTML = '';
+      pics.forEach(function (ph, i) { var t = el('button', 'st-thumb'); t.type = 'button'; var im = el('img'); im.src = ph.thumb; im.alt = 'Photo ' + (i + 1); t.appendChild(im); t.onclick = function () { show(i); }; strip.appendChild(t); });
+      wrap.hidden = pics.length < 2; strip.scrollTop = 0; setTimeout(fade, 0); setTimeout(fade, 400);
     }
+    buildStrip();
+    big.classList.add('st-zoom'); big.title = 'Full screen';
+    var full = null;
+    function fullOpen(on) {
+      if (on && !full) {
+        full = el('div', 'st-full'); var fi = el('img'); fi.src = pics[at] ? pics[at].full : big.src; fi.alt = p.name; full.appendChild(fi);
+        full.onclick = function () { fullOpen(false); };
+        document.body.appendChild(full); document.documentElement.classList.add('st-full-open');
+      } else if (!on && full) { full.parentNode.removeChild(full); full = null; document.documentElement.classList.remove('st-full-open'); }
+    }
+    big.onclick = function () { if (pics.length) fullOpen(true); };
+    document.addEventListener('keydown', function (e) { if (full && e.key === 'Escape') { fullOpen(false); e.preventDefault(); } });
     gallery.appendChild(viewer);
     if (p.photos.length) box.appendChild(gallery);
     box.appendChild(el('h3', 'st-title', p.name)); fitAll();
@@ -167,9 +181,44 @@
     // the option picker (a few short choices: a row of small buttons, sold-out ones greyed and not clickable; many:
     // a dropdown), the quantity (− n +, from 1 up to what's left), Add to cart
     var form = el('div', 'st-buy'), sel = null, chosen = null, n = 1;
+    // (2026-12-23) colours, each with its own sizes: a colour row and a size row; a size the colour doesn't come in (or
+    // that's sold out in it) greyed. The colour starts on the first one not sold out; the size is left for the buyer
+    var two = !!(p.colours && p.colours.length), colour = null, size = null, label2 = p.option2Label || 'Size';
+    function ofColour(c) { return p.options.filter(function (op) { return op.colour === c; }); }
+    function colourOut(c) { return ofColour(c).every(function (op) { return op.soldOut; }); }
+    function sizeOk(c, s) { return ofColour(c).some(function (op) { return op.size === s && !op.soldOut; }); }
+    function colourPics(c) { var own = p.photos.filter(function (ph) { return ph.colour === c; }), all = p.photos.filter(function (ph) { return !ph.colour; }); return own.length || all.length ? own.concat(all) : p.photos.slice(); }
+    // a row of small buttons (few short ones) or a dropdown
+    function chooser(label, items, pick) {
+      var lab = el('div', 'st-field st-optrow'); lab.appendChild(el('span', '', label + ': '));
+      var chips = items.length <= 8 && items.every(function (it) { return it.text.length <= 16; }), box, api = {};
+      if (chips) {
+        box = el('div', 'st-chips');
+        items.forEach(function (it) { var b = el('button', 'st-chip', it.text); b.type = 'button'; b.onclick = function () { pick(it.key); }; it.b = b; box.appendChild(b); });
+        api.set = function (key, ok) { items.forEach(function (it) { it.b.classList.toggle('on', it.key === key); it.b.disabled = !ok(it.key); it.b.title = ok(it.key) ? '' : 'Sold out'; }); };
+      } else {
+        box = el('select', 'st-in'); var none = el('option', '', '(choose)'); none.value = ''; none.disabled = true; box.appendChild(none);
+        items.forEach(function (it, i) { var oe = el('option', '', it.text); oe.value = String(i); it.o = oe; box.appendChild(oe); });
+        box.onchange = function () { var it = items[+box.value]; if (it) pick(it.key); };
+        api.set = function (key, ok) { box.value = ''; items.forEach(function (it, i) { it.o.disabled = !ok(it.key); it.o.textContent = it.text + (ok(it.key) ? '' : ' (sold out)'); if (it.key === key) box.value = String(i); }); };
+      }
+      lab.appendChild(box); api.el = lab; return api;
+    }
+    var cPick = null, sPick = null;
     var few = p.options.length && p.options.length <= 6 && p.options.every(function (op) { return op.name.length <= 14; });
     var firstFree = p.options.filter(function (op) { return !op.soldOut; })[0] || p.options[0] || null;
-    if (p.options.length) {
+    if (two) {
+      var sizes = []; p.options.forEach(function (op) { if (sizes.indexOf(op.size) < 0) sizes.push(op.size); });
+      cPick = chooser(p.optionLabel || 'Colour', p.colours.map(function (c) { return { key: c.id, text: c.name }; }), function (k) {
+        colour = k; if (size != null && !sizeOk(colour, size)) size = null; n = 1;
+        pics = colourPics(colour); buildStrip(); show(0); update();
+      });
+      sPick = chooser(label2, sizes.map(function (z) { return { key: z, text: z }; }), function (k) { size = k; n = 1; update(); });
+      form.appendChild(cPick.el); form.appendChild(sPick.el);
+      var c0 = p.colours.filter(function (c) { return !c.soldOut; })[0] || p.colours[0];
+      colour = c0.id; pics = colourPics(colour); buildStrip();
+      if (sizes.length === 1 && sizeOk(colour, sizes[0])) size = sizes[0];   // (one size only: nothing to choose)
+    } else if (p.options.length) {
       var lab = el('div', 'st-field st-optrow'); lab.appendChild(el('span', '', (p.optionLabel || 'Option') + ': '));
       if (few) {
         var row = el('div', 'st-chips');
@@ -203,9 +252,11 @@
       var left = chosen ? chosen.left : p.left; return Math.max(0, Math.min(99, left == null ? 99 : left) - inCart());
     }
     function update() {
-      var out = chosen ? chosen.soldOut : p.soldOut, max = most();
+      if (two) chosen = size == null ? null : ofColour(colour).filter(function (op) { return op.size === size; })[0] || null;
+      var need = two && !chosen, out = two ? colourOut(colour) || (chosen && chosen.soldOut) : chosen ? chosen.soldOut : p.soldOut, max = need ? 0 : most();
       n = Math.max(1, Math.min(n, Math.max(1, max)));
-      price.textContent = money(chosen ? chosen.price : p.price);
+      if (need) { var cps = ofColour(colour).map(function (op) { return op.price; }), lo = Math.min.apply(null, cps), hi = Math.max.apply(null, cps); price.textContent = (lo !== hi ? 'from ' : '') + money(lo); }
+      else price.textContent = money(chosen ? chosen.price : p.price);
       if (out) price.appendChild(el('span', 'st-psold', 'Sold out'));
       [].forEach.call(form.querySelectorAll('.st-chip'), function (b) { b.classList.toggle('on', !!chosen && b.getAttribute('data-id') === String(chosen.id)); });
       qn.textContent = String(n); minus.disabled = n <= 1 || out; plus.disabled = n >= max || out;
@@ -215,6 +266,12 @@
         minus.disabled = minus.disabled || shut; plus.disabled = plus.disabled || shut;
         add.disabled = shut || max < 1;
         add.textContent = gb.state === 'full' ? 'Full' : gb.state === 'ended' ? 'Ended' : max < 1 ? gb.perJoin + ' in your cart (the most)' : 'Add to group buy';
+      }
+      if (two) {
+        cPick.set(colour, function (c) { return !colourOut(c); });
+        sPick.set(size, function (z) { return sizeOk(colour, z); });
+        if (need && !out) { add.disabled = true; add.textContent = 'Choose a ' + label2.toLowerCase(); minus.disabled = plus.disabled = true; }
+        return;
       }
       if (chosen && chosen.photo) { var i = p.photos.map(function (x) { return x.id; }).indexOf(chosen.photo.id); if (i >= 0) show(i); }
     }
