@@ -262,7 +262,8 @@
     // how many more can go in the cart: what's left (counted stock) less what's in the cart already; 99 at most
     function most() {
       if (gb) return Math.max(0, gb.perJoin - cart().filter(function (x) { return x.slug === p.slug; }).reduce(function (t, x) { return t + x.qty; }, 0));
-      var left = chosen ? chosen.left : p.left; return Math.max(0, Math.min(99, left == null ? 99 : left) - inCart());
+      // (the user, 2026-12-23) all but yo-yos: at most p.perCart (15) of each option in the cart; yo-yos only their stock
+      var left = chosen ? chosen.left : p.left; return Math.max(0, Math.min(99, left == null ? 99 : left, p.perCart || 99) - inCart());
     }
     function update() {
       if (two) chosen = size == null ? null : ofColour(colour).filter(function (op) { return op.size === size; })[0] || null;
@@ -273,7 +274,7 @@
       if (out) price.appendChild(el('span', 'st-psold', 'Sold out'));
       [].forEach.call(form.querySelectorAll('.st-chip'), function (b) { b.classList.toggle('on', !!chosen && b.getAttribute('data-id') === String(chosen.id)); });
       qn.textContent = String(n); minus.disabled = n <= 1 || out; plus.disabled = n >= max || out;
-      add.disabled = !!out || max < 1; add.textContent = out ? 'Sold out' : max < 1 ? 'All in your cart' : 'Add to cart';
+      add.disabled = !!out || max < 1; add.textContent = out ? 'Sold out' : max < 1 ? (p.perCart && inCart() >= p.perCart ? p.perCart + ' in your cart (the most)' : 'All in your cart') : 'Add to cart';
       if (gb) {
         var shut = gb.state !== 'open';
         minus.disabled = minus.disabled || shut; plus.disabled = plus.disabled || shut;

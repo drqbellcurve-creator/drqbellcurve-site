@@ -689,6 +689,7 @@
       var left = gone ? null : o ? o.left : p.left;   // (counted stock: + stops there)
       var g = !gone && p.groupBuy, shut = g && g.state !== 'open';
       if (g) { left = g.perJoin - gbN + it.qty; out = shut; }
+      else if (!gone && p.perCart) left = left == null ? p.perCart : Math.min(left, p.perCart);   // (2026-12-23: all but yo-yos, at most 15 of each)
       var row = el('div', 'arc-crow'), ph = el('div', 'arc-cph'), pic = p && ((o && o.photo) || p.photos[0]);
       row.setAttribute('data-k', it.slug + '|' + (it.opt || 0));
       if (pic) { var im = el('img'); im.src = pic.thumb; im.alt = ''; ph.appendChild(im); }
