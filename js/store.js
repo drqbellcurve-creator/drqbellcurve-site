@@ -88,8 +88,19 @@
         line.appendChild(tags); a.appendChild(line);
         grid.appendChild(a);
       });
+      fitAll();
     }).catch(function () { grid.appendChild(el('p', 'st-note', 'The store couldn’t be reached. Please try again.')); });
   }
+  // (the user, 2026-12-23) titles stay on one line: one too long for its card (or the product page) is shrunk just enough
+  // to fit; shorter ones keep the normal size. Again once the fonts load and when the window changes size.
+  function fitText(t) {
+    t.style.fontSize = '';
+    var size = parseFloat(getComputedStyle(t).fontSize), room = t.clientWidth;
+    for (var i = 0; i < 40 && room && t.scrollWidth > room; i++) { size = Math.min(size - 0.25, Math.floor(size * room / t.scrollWidth * 4) / 4); t.style.fontSize = size + 'px'; }
+  }
+  function fitAll() { [].forEach.call(document.querySelectorAll('.st-name, .st-title'), fitText); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+  addEventListener('resize', fitAll);
   // a group buy's end date as "March 1"
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function gbDay(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) : ''; }
@@ -132,7 +143,7 @@
     }
     gallery.appendChild(viewer);
     if (p.photos.length) box.appendChild(gallery);
-    box.appendChild(el('h3', 'st-title', p.name));
+    box.appendChild(el('h3', 'st-title', p.name)); fitAll();
     var price = el('p', 'st-pprice'); box.appendChild(price);
     var gb = p.groupBuy;
     if (gb) {
