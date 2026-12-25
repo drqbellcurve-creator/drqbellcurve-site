@@ -15,7 +15,9 @@
   // a phone held sideways is wider than 820px, so also catch small touch screens
   var phone = window.screen && Math.min(screen.width, screen.height) <= 600 &&
     window.matchMedia && matchMedia('(pointer: coarse)').matches;
-  if (!(force ? force[1] === '1' : (vw <= 820 || phone))) return;
+  // (the user, 2026-12-25) never on a computer, however narrow its window or far it's zoomed in
+  var desk = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (!(force ? force[1] === '1' : !desk && (vw <= 820 || phone))) return;
   de.classList.add('m');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
 

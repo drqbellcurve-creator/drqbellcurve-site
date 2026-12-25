@@ -5,7 +5,7 @@
    and the player picks up from where it was, as before. */
 (function () {
   'use strict';
-  var desk = window.matchMedia && matchMedia('(min-width: 821px) and (hover: hover) and (pointer: fine)').matches;
+  var desk = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (!desk || !window.fetch || !window.DOMParser || !history.pushState || window.DRQgo) return;
   // the games page swaps too (the user, 2026-12-25): js/life.js, loaded with it, stops everything its games started on leaving.
   // The article form too (js/submit.js keeps its draft). Pages that always load normally: the phone welcome page
@@ -28,8 +28,7 @@
 
   function go(href, push, y) {
     var u = new URL(href, location.href), n = ++busy;
-    // (a window narrowed since: the games page has a phone layout of its own, chosen as it loads)
-    if (!ours(u) || (file(u) === 'zip.html' && innerWidth <= 820)) { location.href = u.href; return; }
+    if (!ours(u)) { location.href = u.href; return; }
     if (push) keepScroll();
     document.documentElement.classList.add('drq-going');
     fetch(u.href, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
@@ -55,6 +54,7 @@
       // the games' scripts are all in: what they left for the page's load, then the side column's word to them
       if (window.DRQlife) window.DRQlife.begin();
       if (window.DRQside && window.DRQside.arrived) window.DRQside.arrived();
+      if (window.DRQlobby) window.DRQlobby.mark();   // (the games' tabs are there now)
     }).catch(function (err) { window.DRQnavErr = String(err && (err.stack || err.message) || err); if (n === busy) location.href = u.href; });
   }
 

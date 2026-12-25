@@ -44,7 +44,7 @@ img, video, canvas { max-width: 100%; }
 .side { text-align: right; }
 /* (the user, 2026-12-21) the left column 7px to the right (halfway back from 14px): the middle stays where it is, the gap
    on its left 46 -> 39px (the side panels stay 12px from the middle: js/side.js, css/music.css) */
-@media (min-width: 761px) { .side { position: relative; left: 7px; } }
+@media (min-width: 761px), (hover: hover) and (pointer: fine) { .side { position: relative; left: 7px; } }
 .side .logo { display: block; line-height: 0; }
 .side .logo:hover { background: transparent; }
 .side .logo img { width: 100%; height: auto; }
@@ -124,7 +124,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 .entry #guestbook { padding: 0; }
 
 /* ---------- phones: everything in one column ---------- */
-@media (max-width: 760px) {
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) {
   body { font-size: 16px; }
   .home-top { padding-top: 28px; }
   .home-pair { flex-direction: column; align-items: center; gap: 16px; padding-top: 18px; }
@@ -141,7 +141,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 }
 
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) {
   .splash-in { grid-template-columns: auto; grid-template-areas: "title" "gif" "nav"; row-gap: 14px; }
   .splash nav { text-align: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; font-size: 19px; }
   .splash .gif img { max-width: calc(100vw - 38px); }
@@ -186,7 +186,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 .splash-title h1 { margin: 0; font: bold 26px/1.25 Georgia, serif; color: var(--yellow); text-decoration: underline; text-underline-offset: 4px; }
 .splash-title p { margin: 4px 0 0; font: italic 16px Georgia, serif; color: var(--yellow); }
 .splash.green .splash-title h1, .splash.green .splash-title p { color: var(--white); }
-@media (max-width: 760px) { .splash-title h1 { font-size: 21px; } .splash nav { font-size: 16px; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .splash-title h1 { font-size: 21px; } .splash nav { font-size: 16px; } }
 
 /* home boxes: the site's usual type, About tightened up (each heading straight above its text, all down the left) */
 .about .lab { font: bold 17px/1.3 Georgia, serif; margin: 9px 0 1px; }
@@ -228,7 +228,7 @@ footer { text-align: center; color: #000; font: 13.5px/1.4 "Times New Roman", Ti
 .boards .who { min-width: 9.5em; }
 .boards li.mine { color: var(--red); font-weight: bold; }
 html.m .entry.lbbox { display: none; }
-@media (max-width: 760px) { .boards { grid-template-columns: 1fr; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .boards { grid-template-columns: 1fr; } }
 
 /* the green entrance: the pink highlight turns the text green */
 .splash.green nav a:hover, .splash.green nav a:focus-visible { color: rgb(21, 194, 0); }
@@ -290,7 +290,7 @@ html.m .entry.lbbox { display: none; }
 
 /* the Image Gallery: one picture per row, each 25% smaller than the full column (phones keep the full width) */
 .gal .entry { width: 75%; margin-left: 0; margin-right: auto; }
-@media (max-width: 760px) { .gal .entry { width: auto; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .gal .entry { width: auto; } }
 
 /* the Archive box: 20px all round; ragged right, no hyphenation */
 .entry.archivebox { padding: 20px; }
@@ -305,7 +305,7 @@ html.zip-big-open { overflow: hidden; }
 /* YQ-YQs specs: three to a line, each kept whole, the lines spread edge to edge */
 .entry .slashes .ln { display: flex; justify-content: space-between; gap: 8px; }
 .entry .slashes .ln span { white-space: nowrap; }
-@media (max-width: 760px) { .entry .slashes { font-size: 13px; } .entry .slashes .ln { flex-wrap: wrap; gap: 0 8px; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .entry .slashes { font-size: 13px; } .entry .slashes .ln { flex-wrap: wrap; gap: 0 8px; } }
 
 /* a picture frame with no caption keeps its 3px red edge along the bottom too */
 .entry.fill.nocap { padding-bottom: 3px; }
@@ -330,7 +330,7 @@ html.zip-big-open { overflow: hidden; }
 
 /* the blue entrance: the GIF sits dead centre, exactly where the green page's GIF is, so switching between them
    doesn't move it; the title hangs above it and the directory beside it (phones keep the stacked layout) */
-@media (min-width: 761px) {
+@media (min-width: 761px), (hover: hover) and (pointer: fine) {
   .splash.blue .splash-in { display: block; position: relative; }
   .splash.blue .splash-title { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 18px; white-space: nowrap; }
   .splash.blue nav { position: absolute; right: 100%; top: 0; margin-right: 26px; white-space: nowrap; }
@@ -342,12 +342,12 @@ html.zip-big-open { overflow: hidden; }
 .splash .gif { border-width: 4.5px; }
 .splash .gif img { width: 715px; max-width: calc(100vw - 230px); }
 .splash-in { grid-template-areas: "nav gif"; }
-@media (max-width: 760px) { .splash .gif img { max-width: calc(100vw - 40px); } .splash-in { grid-template-areas: "gif" "nav"; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .splash .gif img { max-width: calc(100vw - 40px); } .splash-in { grid-template-areas: "gif" "nav"; } }
 
 
 /* the entrances, shown as if the page were zoomed out to 80%: the directory, the GIF, its frame and the gap
    between them all shrink together (computers only; phones already fit their layout to the screen) */
-@media (min-width: 761px) { .splash-in { zoom: 0.8; } }
+@media (min-width: 761px), (hover: hover) and (pointer: fine) { .splash-in { zoom: 0.8; } }
 
 /* a sign-off under a quote: on its own line, set to the right */
 .entry .text .sign { text-align: right; text-align-last: right; margin-top: .6em; }
@@ -373,10 +373,10 @@ html.zip-big-open { overflow: hidden; }
 /* YQ-YQs specs: packed to the left with ordinary spaces (two lines of similar length), 25% smaller */
 .entry .slashes { font-size: 11.25px; text-align: left; text-align-last: left; }
 .entry .slashes .ln { justify-content: flex-start; gap: 0 .45em; }
-@media (max-width: 760px) { .entry .slashes { font-size: 11.25px; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .entry .slashes { font-size: 11.25px; } }
 
 /* ---------- phones ---------- */
-@media (max-width: 760px) {
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) {
   /* the copyright: two readable lines */
   footer { white-space: normal !important; line-height: 1.3; }
   footer .fl { display: block; white-space: nowrap; width: max-content; min-width: 100%; text-align: justify; text-align-last: justify; }
@@ -419,11 +419,16 @@ html.zip-big-open { overflow: hidden; }
 .entrance.green .gif { border-color: rgb(21, 194, 0); }
 .entrance.green .gif:hover, .entrance.green .gif:focus-visible { border-color: rgb(255, 92, 205); }
 
+/* (the user, 2026-12-25) the phone layout is for phones and tablets only, never a computer, however narrow its window or far
+   it's zoomed in: every phone rule here asks for a touch screen too. A computer's page keeps its full width instead (the
+   directory, the gap, the content column and the edges) and scrolls sideways to what doesn't fit */
+@media (hover: hover) and (pointer: fine) { .page { box-sizing: border-box; min-width: 848px; } }
+
 /* always keep the scrollbar space, so short pages (the entrances) line up exactly with long ones */
 html { overflow-y: scroll; }
 
 /* the entrance GIF frame starts on the line where the other pages have the red rule under their "Index:" header */
-@media (min-width: 761px) { .entrance .gif { margin-top: 68px; } }
+@media (min-width: 761px), (hover: hover) and (pointer: fine) { .entrance .gif { margin-top: 68px; } }
 
 /* YQ-YQs: a square box with the spinning yoyos (the whole GIF, so they are never cut off) and, to its right, a
    tall box of specs, one per line, starting level with the title; together they span the content column */
@@ -435,7 +440,7 @@ html { overflow-y: scroll; }
 .entry.yqspec { flex: 1; min-width: 0; }
 .entry.yqspec .spec { margin: 0 0 .35em; font: bold 17px/1.3 Georgia, serif; color: var(--red); }
 .entry.yqspec .spec:first-child { margin-top: 1px; }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) {
   .yqrow { flex-direction: column; }
   .entry.yqsq { width: auto; }
 }
@@ -471,9 +476,9 @@ html { overflow-y: scroll; }
 .entry.yqsq .ballsq img { position: absolute; width: 484px; height: 363px; max-width: none; object-fit: fill; transform: none;
   left: calc(50% - 220px); top: calc(50% - 168.6px); }
 .entry.yqspec .spec { font-size: 15px; }
-@media (max-width: 760px) { .entry.yqsq { width: auto; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .entry.yqsq { width: auto; } }
 /* phones: the yoyo box full width and the whole GIF shown, so the yoyos are never cut off */
-@media (max-width: 760px) {
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) {
   .yqrow { align-items: stretch; }
   .entry.yqsq .ballsq img { position: static; width: 100%; height: 100%; object-fit: contain; }
 }
@@ -482,7 +487,7 @@ html { overflow-y: scroll; }
 .yqright { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; gap: 14px; }
 .yqright .entry.yqspec { flex: none; }
 .yqemblem { flex: 1; min-height: 0; width: 100%; object-fit: contain; object-position: center; display: block; }
-@media (max-width: 760px) { .yqright { align-self: auto; } .yqemblem { flex: none; height: auto; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .yqright { align-self: auto; } .yqemblem { flex: none; height: auto; } }
 /* YQ-YQs: the yoyo box 15px wider (still square); the specs in the title's type and size, with the same margins */
 .entry.yqsq { width: calc(54.7% + 15px); }
 .entry.yqspec { padding: 10px 12px 12px; }
@@ -495,10 +500,10 @@ html { overflow-y: scroll; }
 .entry.yqsq .ballsq { flex: none; aspect-ratio: 556 / 434; }
 .entry.yqsq .ballsq img { width: 902px; height: 677px; left: calc(50% - 410.3px); top: calc(50% - 314.4px); }
 .yqright { align-self: auto; }
-@media (max-width: 760px) { .entry.yqsq .ballsq img { width: 100%; height: 100%; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .entry.yqsq .ballsq img { width: 100%; height: 100%; } }
 /* YQ-YQs: the yoyos 20% smaller (1.128x the GIF), still centred on where they spin */
 .entry.yqsq .ballsq img { width: 722px; height: 541.5px; left: calc(50% - 328.2px); top: calc(50% - 251.5px); }
-@media (max-width: 760px) { .entry.yqsq .ballsq img { width: 100%; height: 100%; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .entry.yqsq .ballsq img { width: 100%; height: 100%; } }
 
 /* YQ-YQs: the yoyo box and the specs joined into one double box, a single red line between them; the specs three
    to a line, sized (js/v3.js) so the lines run edge to edge with ordinary spacing */
@@ -513,7 +518,7 @@ html { overflow-y: scroll; }
 .entry.fill.yqvid { background: transparent; border: 2px solid var(--red); padding: 0; }
 .entry.fill.yqvid video.full { display: block; background: var(--blue, rgb(0,10,168)); }
 .entry.fill.yqvid .cap { color: var(--red); font: bold 18.5px/1.3 Georgia, serif; padding: 10px 12px 12px; border-top: 2px solid var(--red); }
-@media (max-width: 760px) { .entry.fill.yqvid { border-width: 3px; padding: 0; } .entry.fill.yqvid .cap { border-top-width: 3px; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .entry.fill.yqvid { border-width: 3px; padding: 0; } .entry.fill.yqvid .cap { border-top-width: 3px; } }
 
 /* Home: Announcements and About as double boxes - the title framed in a thin red rectangle joined to the box below
    by a single red line, white writing on the page's blue, the title 10% smaller and lined up with the text */
@@ -528,7 +533,7 @@ html { overflow-y: scroll; }
 .zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--red); }
 .b1v1ann .zipimg:hover .zr, .b1v1ann .zipimg:focus-visible .zr { display: none; }
 .b1v1ann .zipimg:hover .zy, .b1v1ann .zipimg:focus-visible .zy { display: block; }
-@media (max-width: 760px) { .outside.hometitle { border-width: 3px; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .outside.hometitle { border-width: 3px; } }
 /* Home ZIP logo: plain (no highlight); on hover the red logo on a yellow highlight */
 .zipann .zipimg { background: transparent; }
 .zipann .zipimg:hover, .zipann .zipimg:focus-visible { background: var(--sticker); }
@@ -549,19 +554,19 @@ html { overflow-y: scroll; }
 
 /* the menu's third level (Submit, below Articles): set in from the Vault list, with its own red line beside it */
 .side nav .sub.sub2 { margin: 0 0 2px; padding-right: 10px; border-right: 2px solid var(--red); font-size: 15px; }
-@media (max-width: 760px) {
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) {
   .side nav .sub.sub2 { order: 0; flex-basis: 100%; border-right: 0; border-top: 3px solid var(--red); margin: 3px 0 2px; padding-top: 3px; font-size: 17.8px; }
 }
-@media (max-width: 760px) { .side nav .sub.sub2 { order: 100; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .side nav .sub.sub2 { order: 100; } }
 
 /* the copyleft line is a link to the Viral Public License: it looks the same as before, highlighted on hover */
 footer a.copyleft { color: inherit; text-decoration: none; }
 footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sticker); color: var(--red); }
-@media (max-width: 760px) { footer a.copyleft { display: block; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { footer a.copyleft { display: block; } }
 /* Doctor Q's sign-off on phones: two lines, broken after the comma, both against the right side of the box */
-@media (max-width: 760px) { .entry.crewbox .text .sign .sign2 { display: block; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .entry.crewbox .text .sign .sign2 { display: block; } }
 /* the Archive on phones: the same margins inside its box as the Crew pages (Tiberius) */
-@media (max-width: 760px) { .entry.archivebox { padding: 14px 16px 16px; } .entry .text.archive { font-size: 17px; line-height: 1.36; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .entry.archivebox { padding: 14px 16px 16px; } .entry .text.archive { font-size: 17px; line-height: 1.36; } }
 /* Home's announcement of Buddha 1v1: its yellow logo (a fifth bigger than ZIP's, as in the menu) with the BETA
    sticker on its corner; js/lobby.js puts the red "!" on it while someone waits in the lobby */
 .zipann .zipimg img.b1v1ann-logo { width: 207px; }

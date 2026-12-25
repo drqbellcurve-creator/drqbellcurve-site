@@ -59,7 +59,7 @@
 .entry.art .art-video { width: 75%; aspect-ratio: 16 / 9; margin: 12px 0; }
 .entry.art .art-video iframe { display: block; width: 100%; height: 100%; border: 0; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) {
   #submit-article { font-size: 16px; }
   .sa-row .sa-yt { display: block; width: 100%; margin-top: 4px; }
 }
@@ -81,6 +81,6 @@
 /* the email line sits under the article, like the YouTube line */
 .sa-row .sa-em { display: inline-block; width: calc(100% - 60px); vertical-align: middle; }
 #submit-article .sa-ehint { padding: 0; margin: 2px 0 0; }
-@media (max-width: 760px) { .sa-row .sa-em { display: block; width: 100%; margin-top: 4px; } }
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) { .sa-row .sa-em { display: block; width: 100%; margin-top: 4px; } }
 /* the email line now sits above the closing note */
 #submit-article .sa-row + .sa-note { margin-top: 8px; }

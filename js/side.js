@@ -132,7 +132,7 @@
     '.arc-me:hover,.arc-me:focus-visible{color:#fff;outline:none}' +
     '.arc-log b.mine{cursor:pointer}.arc-log b.mine:hover{text-decoration:underline}' +
     // the red "!" (a live player waiting), as on the menu's ZIP logo
-    '.arc-bang{display:inline-block;width:13px;height:13px;margin:0 4px 0 0;border-radius:50%;background:var(--red);color:#fff;font:bold 10px/13px Georgia,serif;text-align:center;vertical-align:1px}' +
+    '.arc-bang,.index-head .arc-col .arc-bang{display:inline-block;width:13px;height:13px;margin:0 4px 0 0;border-radius:50%;background:var(--red);color:#fff;font:bold 10px/13px Georgia,serif;text-align:center;vertical-align:1px}' +
     // an offer away from the arcade: a banner at the top of the window
     '.arc-offer{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2000;background:var(--blue);border:3px solid var(--yellow);box-shadow:0 0 0 4px var(--red);padding:10px 18px 12px;text-align:center;font:15px "Times New Roman",Times,serif;color:#fff}' +
     '.arc-offer b{display:block;font:bold 20px Georgia,serif;color:var(--yellow);margin:0 0 6px}' +
@@ -456,6 +456,7 @@
   }
   function joinBtn(qid) { var b = el('button', 'arc-link', 'join'); b.type = 'button'; b.addEventListener('click', function () { join(qid); }); return b; }
   function drawLobby() {
+    if (window.DRQlobby) window.DRQlobby.mark();   // (the "!" on Games and on the Buddha tab)
     lob.textContent = '';
     if (!connected) { lob.appendChild(el('p', '', 'Connecting to the lobby…')); return; }
     var others = queue.filter(function (e) { return e.qid !== myQid; });
@@ -624,6 +625,7 @@
   function offerClose() { if (!offerEl) return; clearInterval(offerEl.tick); offerEl.remove(); offerEl = null; }
   S.offer = offerShow;   // (js/arcade.js: an offer still open as the games are left)
   S.send = send; S.queueUp = queueUp; S.unqueue = unqueue; S.say = say;
+  S.online = function () { return connected; };
   S.queueList = function () { return queue.map(function (e) { return { qid: e.qid, name: e.name, game: e.game, busy: e.busy, mine: e.qid === myQid }; }); };
 
   /* ---------- the cart (the store's; kept in this browser as js/store.js keeps it) ---------- */

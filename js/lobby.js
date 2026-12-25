@@ -5,23 +5,25 @@
    Owner-only for now, like the arcade itself (CLOSED: keep it in step with js/arcade.js and js/zip-game.js). */
 (function () {
   'use strict';
-  var desk = window.matchMedia && matchMedia('(min-width: 821px) and (hover: hover) and (pointer: fine)').matches;
+  var desk = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (!desk || !window.fetch || window.DRQlobby) return;
   var CLOSED = true;
   var OPEN = !CLOSED || location.protocol === 'file:' || (function () { try { return localStorage.getItem('zipDev') === '1'; } catch (e) { return false; } })();
   if (!OPEN) { window.DRQlobby = { mark: function () {} }; return; }
-  var URL_ = (window.B1V1_SERVER || 'wss://buddha-1v1.tyler-vno.workers.dev/ws').replace(/^ws/, 'http').replace(/\/ws$/, '/status'), POLL = 30, list = [];
+  var URL_ = (window.B1V1_SERVER || 'wss://buddha-1v1.tyler-vno.workers.dev/ws').replace(/^ws/, 'http').replace(/\/ws$/, '/status'), POLL = 30, polled = [];
   var NAMES = { buddha: 'Buddha 1v1' };
   var st = document.createElement('style');
-  st.textContent = '.side nav a.arc-link-n{position:relative}' +
+  st.textContent = '.side nav a.arc-link-n,.arc-tab.arc-link-n{position:relative}.arc-tab .arc-n{top:-10px;right:-9px;z-index:3}' +
     '.arc-n{position:absolute;top:-7px;right:-12px;min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:rgb(242,32,15);color:#fff;' +
     'font:bold 13px/17px Georgia,serif;text-align:center;box-shadow:0 0 0 2px var(--blue,rgb(0,10,168));pointer-events:none;animation:arc-n 1s ease-in-out infinite alternate}' +
     '@keyframes arc-n{from{transform:scale(1)}to{transform:scale(1.18)}}';
   document.head.appendChild(st);
-  // put the count on (or take it off) the menu's Games link (it was the ZIP logo), on the page as it is now
+  // put the "!" on (or take it off) the menu's Games link and, on the games page, the BUDDHA 1v1 tab too (the user,
+  // 2026-12-25). The side column's own connection knows at once, and which one is you (never marked); else the list asked for here
   function mark() {
+    var S = window.DRQside, list = S && S.online && S.online() ? S.queueList().filter(function (e) { return !e.mine; }) : polled;
     var n = list.filter(function (e) { return !e.busy; }).length;
-    [].forEach.call(document.querySelectorAll('.side nav a[href="zip.html"]'), function (a) {
+    [].forEach.call(document.querySelectorAll('.side nav a[href="zip.html"], .arc-tab[data-g="buddha"]'), function (a) {
       var b = a.querySelector('.arc-n');
       a.classList.add('arc-link-n');
       if (n && !b) { b = document.createElement('span'); b.className = 'arc-n'; a.appendChild(b); }
@@ -35,7 +37,7 @@
   function ask() {
     if (document.hidden) return;
     fetch(URL_, { cache: 'no-store' }).then(function (r) { return r.json(); })
-      .then(function (j) { list = (j && j.queue) || []; mark(); }).catch(function () {});
+      .then(function (j) { polled = (j && j.queue) || []; mark(); }).catch(function () {});
   }
   ask();
   setInterval(ask, POLL * 1000);

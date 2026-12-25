@@ -11,8 +11,8 @@
   'use strict';
   // the line it sits on: the index header's, or on the entrance pages the top of the welcome GIF's frame
   var head = document.querySelector('main .index-head'), gif = !head && document.querySelector('.entrance main .gif');
-  // desktops only: a wide window and a mouse
-  var desk = window.matchMedia && matchMedia('(min-width: 821px) and (hover: hover) and (pointer: fine)').matches;
+  // desktops only: a mouse (however narrow or zoomed in the window: the user, 2026-12-25)
+  var desk = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
   if ((!head && !gif) || !desk) return;
   // the songs: the music folder's (js/playlist.js), then the ones uploaded on the private Music page (the leaderboard's
   // Worker lists them). It starts once that list is in, or without it if it's slow.

@@ -9,9 +9,9 @@
 <link rel="icon" href="img/favicon-32.png?v=7" type="image/png" sizes="32x32">
 <link rel="icon" href="img/favicon-16.png?v=7" type="image/png" sizes="16x16">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=7">
-<script>/* phones get ZIP's leaderboard panel instead of the game (js/zip-game.js looks for html.m) */(function(){var w=Math.min(document.documentElement.clientWidth||9999,innerWidth||9999),p=screen&&Math.min(screen.width,screen.height)<=600&&matchMedia&&matchMedia('(pointer: coarse)').matches;if(w<=820||p)document.documentElement.classList.add('m');})();</script>
+<script>/* phones get ZIP's leaderboard panel instead of the game (js/zip-game.js looks for html.m) */(function(){var w=Math.min(document.documentElement.clientWidth||9999,innerWidth||9999),p=screen&&Math.min(screen.width,screen.height)<=600&&matchMedia&&matchMedia('(pointer: coarse)').matches;if(!(window.matchMedia&&matchMedia('(hover: hover) and (pointer: fine)').matches)&&(w<=820||p))document.documentElement.classList.add('m');})();</script>
 <link rel="stylesheet" href="css/mobile.css?v=24">
-<style data-page>.screen.b1v1-big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1045px,96vw,calc(96vh * 1.95));z-index:1001;margin:0;border:3px solid var(--red);background:var(--blue)}body.b1v1-on::before{content:"";position:fixed;inset:0;background:rgba(0,10,168,.92);z-index:1000}@media (color-gamut:p3){body.b1v1-on::before{background:rgba(20,36,186,.92)}}.b1v1-m{display:none;line-height:1.4;padding:12px}@media (max-width:820px),(pointer:coarse){.b1v1-m{display:block}#b1v1{display:none!important}}html:not(.arc-ready) .arc-scr:not([data-g="zip"]),html:not(.arc-ready) .arc-lb:not([data-g="zip"]){display:none}</style><link rel="stylesheet" href="css/v3.css?v=133">
+<style data-page>.screen.b1v1-big{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1045px,96vw,calc(96vh * 1.95));z-index:1001;margin:0;border:3px solid var(--red);background:var(--blue)}body.b1v1-on::before{content:"";position:fixed;inset:0;background:rgba(0,10,168,.92);z-index:1000}@media (color-gamut:p3){body.b1v1-on::before{background:rgba(20,36,186,.92)}}.b1v1-m{display:none;line-height:1.4;padding:12px}@media (max-width:820px) and (hover:none),(pointer:coarse){.b1v1-m{display:block}#b1v1{display:none!important}}html:not(.arc-ready) .arc-scr:not([data-g="zip"]),html:not(.arc-ready) .arc-lb:not([data-g="zip"]){display:none}</style><link rel="stylesheet" href="css/v3.css?v=134">
 <link rel="stylesheet" href="css/music.css?v=26">
 </head>
 <body><div class="page">
@@ -36,7 +36,7 @@
 <footer><a class="copyleft" href="https://viralpubliclicense.org" target="_blank" rel="noopener" title="Viral Public License: All Rights Reversed">(&#596;) Dr. Q Bellcurve Corporation: YQ-YQ R&amp;D Laboratory, Mountain-Top Temple</a></footer>
   </main>
 </div>
-<script src="js/v3.js?v=13"></script>
+<script src="js/v3.js?v=14"></script>
 <script src="js/life.js?v=1"></script>
 <script src="js/arcade.js?v=19"></script>
 <script src="js/zip-trick.js?v=3"></script>
@@ -49,9 +49,9 @@
 <script src="js/buddha1v1-phone.js?v=2"></script>
 <script src="js/buddha1v1.js?v=60"></script>
 <script src="js/playlist.js?v=57150"></script>
-<script src="js/music.js?v=28"></script>
-<script src="js/lobby.js?v=12"></script>
-<script src="js/side.js?v=33"></script>
-<script src="js/nav.js?v=9"></script>
+<script src="js/music.js?v=29"></script>
+<script src="js/lobby.js?v=13"></script>
+<script src="js/side.js?v=34"></script>
+<script src="js/nav.js?v=10"></script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "24a915acbb05410a8e74052c7e47914c"}'></script><!-- End Cloudflare Web Analytics --></body>
 </html>

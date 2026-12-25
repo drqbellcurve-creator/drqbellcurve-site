@@ -82,7 +82,7 @@
   background: rgba(255, 255, 255, .12); border-color: transparent; border-style: solid; text-decoration: none; }
 .st-btn.st-small { padding: 0 9px; font-size: 15px; }
 
-@media (max-width: 480px) { .st-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) and (pointer: coarse), (max-width: 480px) and (hover: none) { .st-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* group buys (2026-12-22): the tag on a card; under the price, the bar, "32 of 50 joined · ends March 1", and a note */
 .st-gbtag { font: bold 12px Georgia, serif; color: var(--yellow); white-space: nowrap; }

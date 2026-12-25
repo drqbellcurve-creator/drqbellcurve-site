@@ -4,9 +4,11 @@
   'use strict';
   // run again after a page swap (js/nav.js): just fit the new page's lines (the listeners are already in place)
   if (window.DRQv3) { window.DRQv3(); return; }
+  // a phone: a narrow touch screen (a computer's narrow or zoomed window keeps the desktop layout; as in css/v3.css)
+  function phone() { return window.innerWidth <= 760 && !(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches); }
   function fit() {
     // on phones the copyright line wraps to two readable lines instead (css), so only the other lines are fitted
-    var els = document.querySelectorAll(window.innerWidth <= 760 ? '.fitline' : 'footer, .fitline');
+    var els = document.querySelectorAll(phone() ? '.fitline' : 'footer, .fitline');
     for (var i = 0; i < els.length; i++) {
       var el = els[i], w = el.clientWidth;
       if (!w) continue;
@@ -26,7 +28,7 @@
     if (!f) return;
     var holder = f.querySelector('a') || f;   // the line is a link (the copyleft notice): split inside it, keeping the link
     if (!f.dataset.full) f.dataset.full = holder.innerHTML;
-    if (window.innerWidth > 760) { if (f.dataset.split) { holder.innerHTML = f.dataset.full; delete f.dataset.split; } return; }
+    if (!phone()) { if (f.dataset.split) { holder.innerHTML = f.dataset.full; delete f.dataset.split; } return; }
     if (!f.dataset.split) {
       var t = holder.textContent.replace(/\s+/g, ' ').trim(), words = t.split(' '), best = 1, diff = 1e9;
       for (var i = 1; i < words.length; i++) { var d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length); if (d < diff) { diff = d; best = i; } }
