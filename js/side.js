@@ -452,6 +452,8 @@
   }
   function wait() {
     if (!myName()) { chatOpen(true); say('Type a username in the chat box first'); if (sayBox) sayBox.firstChild.focus(); return; }
+    // someone's waiting already: the server asks them at once, and the match plays on the games page, so be there for it
+    if (!arcade() && queue.some(function (e) { return e.qid !== myQid && !e.busy; })) { goTo('zip.html?game=buddha&wait=1'); return; }
     queueUp('buddha', myName(), yoyo());   // (from any page: keep browsing; when someone wants to play, a banner)
   }
   function joinBtn(qid) { var b = el('button', 'arc-link', 'join'); b.type = 'button'; b.addEventListener('click', function () { join(qid); }); return b; }
@@ -461,9 +463,9 @@
     if (!connected) { lob.appendChild(el('p', '', 'Connecting to the lobby…')); return; }
     var others = queue.filter(function (e) { return e.qid !== myQid; });
     queue.forEach(function (e) {
-      var p = el('p', e.qid === myQid ? 'me' : ''); if (e.qid !== myQid && !e.busy) p.appendChild(el('span', 'arc-bang', '!')); p.appendChild(el('b', '', e.qid === myQid ? 'You' : e.name)); p.appendChild(document.createTextNode((e.qid === myQid ? ': waiting for ' : ' · ') + (GAME_NAMES[e.game] || e.game)));
+      var p = el('p', e.qid === myQid ? 'me' : ''); if (e.qid !== myQid && !e.busy) p.appendChild(el('span', 'arc-bang', '!')); p.appendChild(el('b', '', e.qid === myQid ? 'You' : e.name)); p.appendChild(document.createTextNode(e.qid === myQid ? ': waiting for ' + (GAME_NAMES[e.game] || e.game) : ' is waiting' + (e.busy && !phone ? ' (asked)' : '')));
       if (e.qid === myQid) { var lv = el('button', 'arc-link', 'leave'); lv.type = 'button'; lv.addEventListener('click', function () { unqueue(); }); p.appendChild(lv); }
-      else if (!phone) { if (e.busy) p.appendChild(document.createTextNode(' (asked)')); else p.appendChild(joinBtn(e.qid)); }
+      // (the user, 2026-12-25: no join link here: the button below does it, and the chat's line has one)
       lob.appendChild(p);
     });
     if (asking) lob.appendChild(el('p', '', 'Asking ' + asking + ' to play…'));

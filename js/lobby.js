@@ -18,13 +18,13 @@
     'font:bold 13px/17px Georgia,serif;text-align:center;box-shadow:0 0 0 2px var(--blue,rgb(0,10,168));pointer-events:none;animation:arc-n 1s ease-in-out infinite alternate}' +
     '@keyframes arc-n{from{transform:scale(1)}to{transform:scale(1.18)}}';
   document.head.appendChild(st);
-  // put the "!" on (or take it off) the menu's Games link and, on the games page, the BUDDHA 1v1 tab too (the user,
+  // put the "!" on (or take it off) the menu's Games link or, on the games page, the BUDDHA 1v1 tab instead (the user,
   // 2026-12-25). The side column's own connection knows at once, and which one is you (never marked); else the list asked for here
   function mark() {
     var S = window.DRQside, list = S && S.online && S.online() ? S.queueList().filter(function (e) { return !e.mine; }) : polled;
-    var n = list.filter(function (e) { return !e.busy; }).length;
+    var tabs = !!document.querySelector('.arc-tab[data-g="buddha"]'), waiting = list.filter(function (e) { return !e.busy; }).length;
     [].forEach.call(document.querySelectorAll('.side nav a[href="zip.html"], .arc-tab[data-g="buddha"]'), function (a) {
-      var b = a.querySelector('.arc-n');
+      var b = a.querySelector('.arc-n'), n = a.tagName === 'A' && tabs ? 0 : waiting;
       a.classList.add('arc-link-n');
       if (n && !b) { b = document.createElement('span'); b.className = 'arc-n'; a.appendChild(b); }
       if (!n && b) b.remove();
