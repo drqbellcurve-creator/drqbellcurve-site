@@ -9,6 +9,7 @@
    Needs: <canvas id="b1v1"> and js/zip-trick.js loaded first. */
 (function () {
   'use strict';
+  var LIFE = window.DRQlife;   // (js/life.js: whatever this starts through it stops when the page is left)
   // phones get the score card instead (js/buddha1v1-phone.js)
   if (document.documentElement.classList.contains('m')) return;
   var TK = window.ZIP_TRICK, cv = document.getElementById('b1v1');
@@ -183,7 +184,8 @@
     var a = null, master = null, muted = false, noiseBuf = null;
     try { muted = window.localStorage.getItem('zipMuted') === '1'; } catch (e) {}
     function ctx() {
-      if (!a) { var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; a = new A(); master = a.createGain(); master.gain.value = 0.22; master.connect(a.destination); }
+      if (LIFE.over()) return null;
+      if (!a) { var A = window.AudioContext || window.webkitAudioContext; if (!A) return null; a = LIFE.sound(new A()); master = a.createGain(); master.gain.value = 0.22; master.connect(a.destination); }
       if (a.state === 'suspended') a.resume();
       return a;
     }
@@ -367,7 +369,7 @@
     get('/challenges').then(function (j) { lobby.list = (j && j.open) || []; lobby.chals = lobby.list.length; }).catch(function () {});
     get('/mine?cid=' + encodeURIComponent(clientId())).then(function (j) { lobby.mine = j && j.mine; }).catch(function () {});
   }
-  setTimeout(askLobby, 300); setInterval(askLobby, 5000);
+  LIFE.after(askLobby, 300); LIFE.every(askLobby, 5000);
   // a waiting Best of 3's poster, by its id (for "Beat Tyler's Best of 3")
   function chalName(id) { var L = lobby.list || []; for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i].name; return ''; }
   // the results of your Best of 3s already shown here (their ids, kept in this browser): each is shown once
@@ -429,7 +431,7 @@
     var mine = ws;
     // (cid: this browser's own id, so joining again from it replaces its old lobby place; a ping every 5 seconds,
     // as the server takes out anyone silent for 20)
-    ws.onopen = function () { send({ t: how === 'live' ? 'join' : how, id: id, name: myName, yoyo: mineHitman ? 'hitman' : 'red', cid: clientId() }); pingT = setInterval(function () { send({ t: 'ping' }); }, 5000); };
+    ws.onopen = function () { send({ t: how === 'live' ? 'join' : how, id: id, name: myName, yoyo: mineHitman ? 'hitman' : 'red', cid: clientId() }); pingT = LIFE.every(function () { send({ t: 'ping' }); }, 5000); };
     ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (ws === mine) onNet(m); };
     ws.onclose = function () { if (ws === mine) gone(M.mode === 'connecting' ? "Couldn't reach the game server" : 'The connection was lost'); };
   }
@@ -439,14 +441,17 @@
     catch (e) { return ''; }
   }
   // leaving the page: out of the lobby or the match straight away (so no one is left waiting for this page)
-  window.addEventListener('pagehide', function () { if (ws) leave(); });
+  LIFE.on(window, 'pagehide', function () { if (ws) leave(); });
+  // (and when js/nav.js takes the games away: a Best of 3's own connection closes, a live match is left, as on closing the page;
+  // only waiting in the lobby: the place is kept, as the side column's connection goes on)
+  LIFE.onEnd(function () { if (ws) leave(); else if (M.viaArc && M.online && ['title', 'lobby', 'connecting', 'gone', 'name'].indexOf(M.mode) < 0) leave(); });
   // out of the lobby or the match (telling the server), back to the title or a message
   function leave() {
     if (M.viaArc) { M.viaArc = false; if (arc()) { arc().send({ t: 'unqueue' }); arc().send({ t: 'leave' }); } return; }
     clearInterval(pingT);
     if (ws) { var w = ws; ws = null; try { w.send(JSON.stringify({ t: 'leave' })); } catch (e) {} try { w.close(); } catch (e) {} }
   }
-  function gone(note) { leave(); M.online = false; M.solo = null; M.mode = note ? 'gone' : 'title'; M.note = note || ''; M.t = 0; setTimeout(askLobby, 50); }
+  function gone(note) { leave(); M.online = false; M.solo = null; M.mode = note ? 'gone' : 'title'; M.note = note || ''; M.t = 0; LIFE.after(askLobby, 50); }
   function onNet(m) {
     // -- challenges (played on your own; see CHALLENGES in the server) --
     if (m.t === 'cerr') { gone(m.why || 'That didn’t work'); return; }
@@ -997,13 +1002,13 @@
     var endDrag = function () { drag = null; };
     LB.el.addEventListener('pointerup', endDrag); LB.el.addEventListener('pointercancel', endDrag);
     LB.el.style.touchAction = 'pan-x';
-    loadScores(); setInterval(function () { if (!document.hidden) loadScores(); }, 30000);
+    loadScores(); LIFE.every(function () { if (!document.hidden) loadScores(); }, 30000);
     (function lbLoop() {
       // the glide: a fifth of the way to where it's heading each frame
       if (Math.abs(LB.target - LB.scroll) > 0.3) LB.scroll += (LB.target - LB.scroll) * 0.2; else LB.scroll = LB.target;
       var key = Math.floor(Date.now() / 450) % 2 + ':' + LB.el.clientWidth + ':' + (window.devicePixelRatio || 1) + ':' + JSON.stringify(scores.data) + ':' + scores.err + ':' + JSON.stringify(LB.mine) + ':' + LB.scroll.toFixed(1);
       if (key !== LB.key) { LB.key = key; lbBox(); }
-      requestAnimationFrame(lbLoop);
+      LIFE.frame(lbLoop);
     })();
   }
   // a list of scores in a column centred on cx, as ZIP's boards: place, name, points; the new one on a red bar
@@ -1092,7 +1097,7 @@
     }
   });   // (works on every screen, menus included)
   // a click on the see-through blue around the full-window game (anywhere off the game box) turns it off, as Esc does
-  document.addEventListener('click', function (e) { if (bigNow && !wrap.contains(e.target)) { e.preventDefault(); setBigPref(false); bigNow = null; } }, true);
+  LIFE.on(document, 'click', function (e) { if (bigNow && !wrap.contains(e.target)) { e.preventDefault(); setBigPref(false); bigNow = null; } }, true);
   cv.addEventListener('mousemove', function (e) {
     var over = overSizeBtn(e);
     cv.style.cursor = over ? 'pointer' : '';
@@ -1138,7 +1143,7 @@
     else return false;
     return true;
   }
-  window.addEventListener('keydown', function (e) {
+  LIFE.on(window, 'keydown', function (e) {
     if (window.ARCADE && window.ARCADE.tab !== 'buddha') return;   // (another arcade tab has the keys)
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // (typing in the arcade's chat)
     if (M.mode === 'name') { if (nameKey(e)) e.preventDefault(); return; }
@@ -1181,10 +1186,10 @@
     acc += dt;
     while (acc >= STEP) { update(STEP); acc -= STEP; }
     render();
-    requestAnimationFrame(frame);
+    LIFE.frame(frame);
   }
   me.reset(1); them.reset(1);
-  requestAnimationFrame(frame);
+  LIFE.frame(frame);
   // for testing
   window.B1V1 = { M: M, me: me, them: them, update: update, newMatch: newMatch, goOnline: goOnline, net: arcNet, busy: busy, leaveRule: leaveRule, leftTab: leftTab, leave: function () { if (M.viaArc) gone(''); } };
 })();

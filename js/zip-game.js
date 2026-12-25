@@ -5,6 +5,7 @@
    slightly pixelated look. */
 (function () {
 'use strict';
+var LIFE = window.DRQlife;   // (js/life.js: whatever this starts through it stops when the page is left)
 
 /* ---------- layout and tuning ---------- */
 var W = 1045, H = 640;          // the blue panel's inside, below the menu bars
@@ -171,7 +172,7 @@ function phoneBoards() {
   }
   fill(null);
   load();
-  setInterval(load, 60000);   // keep it live while the page is open
+  LIFE.every(load, 60000);   // keep it live while the page is open
 }
 // Slightly pixelated CRT text, drawn the way the game draws: every word (and the ZIP logo) is painted at its
 // place into a low-resolution buffer, with the phosphor glow and colour fringe, then blown up onto the panel
@@ -229,9 +230,9 @@ function phoneCrt(panel) {
       area.classList.remove('zipm-drawn');                 // fall back to the plain text
     }
   }
-  function later() { if (!pending) { pending = true; window.requestAnimationFrame(draw); } }
-  window.addEventListener('resize', later);
-  window.addEventListener('load', later);
+  function later() { if (!pending) { pending = true; LIFE.frame(draw); } }
+  LIFE.on(window, 'resize', later);
+  LIFE.on(window, 'load', later);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
   [].forEach.call(area.querySelectorAll('img'), function (im) { im.addEventListener('load', later); });
   later();
@@ -299,14 +300,14 @@ function phoneYoyo(panel) {
   function tick(now) {
     if (!still && !shot && now >= nextAt && !document.hidden) { measure(); shot = { t0: now }; nextAt = now + 1100 + 4000 + Math.random() * 3500; }
     draw(now);
-    window.requestAnimationFrame(tick);
+    LIFE.frame(tick);
   }
   function redo() { measure(); draw(performance.now()); }
-  window.addEventListener('resize', redo);
-  window.addEventListener('load', redo);
+  LIFE.on(window, 'resize', redo);
+  LIFE.on(window, 'load', redo);
   who.addEventListener('load', redo); yoyo.onload = redo;
-  setTimeout(redo, 0);
-  window.requestAnimationFrame(tick);
+  LIFE.after(redo, 0);
+  LIFE.frame(tick);
 }
 
 /* ---------- the Jens combo ---------- */
@@ -357,10 +358,11 @@ var SFX = (function () {
   var a = null, master = null, muted = false, noiseBuf = null;
   try { muted = window.localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
   function ctx() {
+    if (LIFE.over()) return null;
     if (!a) {
       var A = window.AudioContext || window.webkitAudioContext;
       if (!A) return null;
-      a = new A(); master = a.createGain(); master.gain.value = 0.22; master.connect(a.destination);
+      a = LIFE.sound(new A()); master = a.createGain(); master.gain.value = 0.22; master.connect(a.destination);
     }
     if (a.state === 'suspended') a.resume();
     return a;
@@ -453,7 +455,7 @@ function saveBest(v) { try { window.localStorage.setItem(BEST_KEY, String(v)); }
 var boards = null;
 function lbRequest(method, body, done) {
   if (!LB_URL || !window.fetch) { done('offline'); return; }
-  var finished = false, timer = setTimeout(function () { if (!finished) { finished = true; done('offline'); } }, 8000);
+  var finished = false, timer = LIFE.after(function () { if (!finished) { finished = true; done('offline'); } }, 8000);
   var opt = { method: method, cache: 'no-store' };
   if (body) { opt.headers = { 'Content-Type': 'application/json' }; opt.body = JSON.stringify(body); }
   fetch(LB_URL, opt).then(function (r) {
@@ -514,7 +516,7 @@ function boardsBox(mine) {
   if (cv) {
     var key = Math.floor(Date.now() / 450) % 2 + ':' + cv.clientWidth + ':' + (window.devicePixelRatio || 1) + ':' + (boards ? JSON.stringify(boards) : '') + ':' + (lbMine ? lbMine.name + lbMine.score : '');
     if (key !== lbLoop.key) { lbLoop.key = key; boardsBox(); }
-    window.requestAnimationFrame(lbLoop);
+    LIFE.frame(lbLoop);
   }
 })();
 // (the user) one username for ZIP, Buddha 1v1 and the chat: kept under both keys, read from Buddha's (the chat's) first
@@ -2412,7 +2414,7 @@ function setBig(on) {
   if (on && !backdrop) {
     backdrop = document.createElement('div'); backdrop.className = 'zip-backdrop';
     backdrop.addEventListener('click', function () { setBig(false); });
-    document.body.appendChild(backdrop);
+    document.body.appendChild(LIFE.mine(backdrop));
   }
   if (!on) scr.style.width = '';
   scr.classList.toggle('zip-big', on);
@@ -2479,7 +2481,7 @@ function collBuild() {
       // while the collection is out, the music player unrolls downward from its top edge and rolls back up (instead
       // of from the side), and the box slides down and up with it
       'html.zip-coll-out .mu-panel{clip-path:inset(0 0 100% 0)}html.zip-coll-out .mu-panel.open{clip-path:inset(0 0 0 0)}';
-    document.head.appendChild(css);
+    document.head.appendChild(LIFE.mine(css));
   }
   if (getComputedStyle(art).position === 'static') art.style.position = 'relative';
   var p = document.createElement('div'); p.className = 'zip-coll'; p.setAttribute('aria-label', 'YQYQ collection');
@@ -2515,7 +2517,7 @@ function collBuild() {
     var wait = new MutationObserver(function () { if (follow()) wait.disconnect(); });
     wait.observe(document.documentElement, { childList: true, subtree: true });
   }
-  window.addEventListener('resize', function () { collPlace(); collRefresh(); });
+  LIFE.on(window, 'resize', function () { collPlace(); collRefresh(); });
   return coll;
 }
 // in line with the music player: its left edge, and just under it while it's out
@@ -2601,7 +2603,7 @@ function collOpen(on) {
   document.documentElement.classList.toggle('zip-coll-out', on);
   collRefresh();
 }
-window.addEventListener('resize', function () { if (big) bigLayout(); });
+LIFE.on(window, 'resize', function () { if (big) bigLayout(); });
 cv.addEventListener('click', function (e) {
   if (overSoundBtn(e)) { SFX.toggle(); SFX.wake(); SFX.press(); }
   else if (overSizeBtn(e)) { setBig(!big); SFX.wake(); SFX.press(); }
@@ -2613,12 +2615,12 @@ cv.addEventListener('click', function (e) {
 });
 // the collection starts open, and a refresh keeps it as it was left (open or closed); it's there already, without unrolling
 // (a page with the site's side column, js/side.js, which loads after this: its collection is the one; ZIP's own isn't made)
-if (OPEN) document.addEventListener('DOMContentLoaded', function () {
+if (OPEN) LIFE.on(document, 'DOMContentLoaded', function () {
   if (window.DRQside) return;
   var keep; try { keep = localStorage.getItem('zipCollOpen'); } catch (e) {}
   if (keep === '0' || !collBuild()) return;
   coll.el.classList.add('zq'); collOpen(true);
-  setTimeout(function () { coll.el.classList.remove('zq'); }, 600);
+  LIFE.after(function () { coll.el.classList.remove('zq'); }, 600);
 });
 // (the arcade's other games: the yoyo picked, and any yoyo's picture by name)
 window.ZIP_YOYO = { now: function () { return yoyoNow(); }, img: function (n) { return n && n !== 'red' ? yoyoImgOf(n) : yoyoImg; }, ready: ready, onPick: [],
@@ -2648,9 +2650,9 @@ function spaceKey(e) {
   e.preventDefault(); e.stopImmediatePropagation();
   if (e.type === 'keydown' && !e.repeat && s.mode === 'play' && pauseBtnOn()) pauseToggle();
 }
-window.addEventListener('keydown', spaceKey, true);
-window.addEventListener('keyup', spaceKey, true);
-window.addEventListener('keydown', function (e) {
+LIFE.on(window, 'keydown', spaceKey, true);
+LIFE.on(window, 'keyup', spaceKey, true);
+LIFE.on(window, 'keydown', function (e) {
   if (!OPEN) return;
   if (window.ARCADE && window.ARCADE.tab !== 'zip') return;   // (another arcade tab has the keys)
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // (typing in the arcade's chat)
@@ -2682,7 +2684,7 @@ window.addEventListener('keydown', function (e) {
   }
   keys[k] = true;
 });
-window.addEventListener('keyup', function (e) {
+LIFE.on(window, 'keyup', function (e) {
   var k = MAP[e.key];
   if (!k) return;
   e.preventDefault();
@@ -2690,10 +2692,10 @@ window.addEventListener('keyup', function (e) {
   if (s.trick) trickKey(k, false);
   if (k === 'up') s.needRelease = false;
 });
-window.addEventListener('blur', function () { keys.left = keys.right = keys.up = keys.down = false; s.needRelease = false; });
+LIFE.on(window, 'blur', function () { keys.left = keys.right = keys.up = keys.down = false; s.needRelease = false; });
 // leaving for another tab or window: the game waits (the browser stops its frames), but coming back costs a second
 var AWAY_COST = 1;
-document.addEventListener('visibilitychange', function () {
+LIFE.on(document, 'visibilitychange', function () {
   if (document.hidden) { s.away = s.mode === 'play' && !PRACTICE; if (s.away) setPause('away', true); return; }
   setPause('away', false);
   if (!s.away) return;
@@ -2714,7 +2716,7 @@ function frame(ts) {
   else if (s.trail.length) s.trail.shift();
   resize();
   render();
-  window.requestAnimationFrame(frame);
+  LIFE.frame(frame);
 }
 newState('title');
 if (PRACTICE) { newState('play'); s.practiceWait = true; }
@@ -2722,6 +2724,6 @@ if (PRACTICE) { newState('play'); s.practiceWait = true; }
 if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, specialKinds: specialKinds, unlocked: unlocked, addTime: addTime, fire: fire, endRound: endRound, startTrick: startTrick, pickTrickGame: pickTrickGame, labGames: function () { return LAB_GAMES; } };
 boardsBox();
 lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
-setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
-window.requestAnimationFrame(frame);
+LIFE.every(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live
+LIFE.frame(frame);
 })();

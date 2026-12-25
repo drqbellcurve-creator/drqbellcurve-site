@@ -9,6 +9,7 @@
    Drawn as ZIP is: small (a game pixel is PIX across) and blown up without smoothing. Needs <canvas class="arc-show">. */
 (function () {
   'use strict';
+  var LIFE = window.DRQlife;   // (js/life.js: whatever this starts through it stops when the page is left)
   var cvs = [].slice.call(document.querySelectorAll('canvas.arc-show'));
   if (!cvs.length || document.documentElement.classList.contains('m')) return;
   var RK = window.ZIP_RANCID, YK = window.ZIP_YUUKI, TK = window.ZIP_TRICK;
@@ -321,20 +322,31 @@
     // blown up, chunky
     sh.ctx.imageSmoothingEnabled = false; sh.ctx.drawImage(sh.buf, 0, 0, sh.cv.width, sh.cv.height);
   }
-  window.addEventListener('keydown', function (e) {
+  LIFE.on(window, 'keydown', function (e) {
     if (!(e.key === 'ArrowUp' || e.key === 'Up')) return;
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     if (!window.ARCADE || window.ARCADE.tab !== TAB) return;
     shows.forEach(function (sh) { e.preventDefault(); if (!e.repeat && have(sh.kind)) throwIt(sh); });
   });
+  // (the user, 2026-12-25) the space bar throws too, and does nothing else on this tab: caught before anything on the page
+  // hears it, so it can't press a button clicked earlier (the music player's) or scroll the page. Typing keeps its spaces
+  function spaceKey(e) {
+    if ((e.key !== ' ' && e.key !== 'Spacebar') || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!window.ARCADE || window.ARCADE.tab !== TAB) return;
+    if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.type === 'keydown' && !e.repeat) shows.forEach(function (sh) { if (have(sh.kind)) throwIt(sh); });
+  }
+  LIFE.on(window, 'keydown', spaceKey, true);
+  LIFE.on(window, 'keyup', spaceKey, true);
   var last = 0;
   function frame(ts) {
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; last = ts;
     var tab = window.ARCADE && window.ARCADE.tab;
     shows.forEach(function (sh) { if (tab === TAB) { step(sh, dt); draw(sh); } else { if (sh.run) sh.run = null; if (big) setBig(sh, false); } });
-    requestAnimationFrame(frame);
+    LIFE.frame(frame);
   }
-  requestAnimationFrame(frame);
+  LIFE.frame(frame);
   function setBig(sh, on) {
     var scr = sh.cv.parentNode;
     if (on === big || !scr) return;
@@ -342,7 +354,7 @@
     if (scr.parentNode) scr.parentNode.style.minHeight = on ? scr.parentNode.offsetHeight + 'px' : '';   // (nothing below jumps up)
     if (on) {
       var w = Math.min(2 * sh.cv.clientWidth, window.innerWidth - 32, (window.innerHeight - 32) * W / H);
-      if (!back) { back = document.createElement('div'); back.className = 'zip-backdrop'; back.addEventListener('click', function () { shows.forEach(function (x) { setBig(x, false); }); }); document.body.appendChild(back); }
+      if (!back) { back = document.createElement('div'); back.className = 'zip-backdrop'; back.addEventListener('click', function () { shows.forEach(function (x) { setBig(x, false); }); }); document.body.appendChild(LIFE.mine(back)); }
       scr.style.width = Math.round(w) + 'px';
     } else scr.style.width = '';
     scr.classList.toggle('zip-big', on);
@@ -354,12 +366,12 @@
     sh.cv.addEventListener('click', function (e) { if (over(e)) setBig(sh, !big); });
     sh.cv.addEventListener('mousemove', function (e) { sh.cv.style.cursor = over(e) ? 'pointer' : ''; });
   });
-  window.addEventListener('keydown', function (e) {
+  LIFE.on(window, 'keydown', function (e) {
     if (!window.ARCADE || window.ARCADE.tab !== TAB || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
     if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); shows.forEach(function (x) { setBig(x, !big); }); }
     else if (e.key === 'Escape' && big) shows.forEach(function (x) { setBig(x, false); });
   });
-  window.addEventListener('resize', function () { if (big) shows.forEach(function (x) { setBig(x, false); setBig(x, true); }); pickRedraw(); });
+  LIFE.on(window, 'resize', function () { if (big) shows.forEach(function (x) { setBig(x, false); setBig(x, true); }); pickRedraw(); });
 
   /* ---------- the trick dropdown: the trick and its arrow in the box's top-left corner, a plain list under it; its
      words in the game's own chunky lettering (drawn a game pixel at a time, at the box's size) ---------- */
@@ -398,7 +410,7 @@
     '.arc-info h3{margin:0 0 4px;font:normal 20px Georgia,serif;color:var(--yellow)}' +
     '.arc-info p{margin:0 0 3px}.arc-info .by b{color:var(--yellow);font-weight:bold}' +
     '.arc-info .about{margin-top:8px;font-style:italic}';
-  document.head.appendChild(css);
+  document.head.appendChild(LIFE.mine(css));
   shows.forEach(function (sh) {
     var box = sh.cv.parentNode; box.classList.add('arc-picked');   // (relative, by the stylesheet, so full screen can still fix it in place)
     var pk = document.createElement('div'); pk.className = 'arc-pick';
@@ -414,7 +426,7 @@
     Object.keys(TRICKS).forEach(sh.addItem);
     pk.appendChild(ul); box.appendChild(pk);
     b.addEventListener('click', function (e) { e.stopPropagation(); pk.classList.toggle('open'); });
-    document.addEventListener('click', function (e) { if (!pk.contains(e.target)) pk.classList.remove('open'); });
+    LIFE.on(document, 'click', function (e) { if (!pk.contains(e.target)) pk.classList.remove('open'); });
     b.setAttribute('aria-label', 'Trick: ' + TRICKS[sh.kind].label);
     pixText(b, TRICKS[sh.kind].label + ' ▾', 26, COL.yellow);
     drawCard(sh.kind);
@@ -430,7 +442,7 @@
     if (want && /^lab\d+$/.test(want) && TRICKS[want]) shows.forEach(function (sh) { setTrick(sh, want); });
   }).catch(function () {});
   // (the box's width settles once the page is laid out: the lettering follows it)
-  window.addEventListener('load', pickRedraw); setTimeout(pickRedraw, 500);
+  LIFE.on(window, 'load', pickRedraw); LIFE.after(pickRedraw, 500);
   // (the Trick Laboratory, js/trick-lab.js, draws with the same characters, sizes and button)
   window.ARCADE_SHOW = { chars: CHARS, SPRITE: SPRITE, PIX: PIX, COL: COL, drawBtn: drawBtn, btnBox: btnBox, fit: fit, shows: shows, throwIt: throwIt, trick: function () { return shows[0] ? shows[0].kind : 'rancid'; }, setTrick: function (k) { if (shows[0]) setTrick(shows[0], k); } };
 })();

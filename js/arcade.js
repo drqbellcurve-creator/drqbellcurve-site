@@ -11,6 +11,7 @@
    Loads before the games (they look for window.ARCADE). */
 (function () {
   'use strict';
+  var LIFE = window.DRQlife;   // (js/life.js: whatever this starts through it stops when the page is left)
   var CLOSED = true;
   var OPEN = !CLOSED || location.protocol === 'file:' || (function () { try { return localStorage.getItem('zipDev') === '1'; } catch (e) { return false; } })();
   var phone = document.documentElement.classList.contains('m');
@@ -52,7 +53,7 @@
     '.arc-btn:hover{color:var(--yellow);background:var(--red);border-color:var(--red)}' +
     '.arc-btn.no{color:#fff;background:transparent;border-color:#fff}.arc-btn.no:hover{color:var(--red);background:#fff}' +
     '';
-  document.head.appendChild(css);
+  document.head.appendChild(LIFE.mine(css));
 
   /* ---------- tabs ---------- */
   var gameBox = scrs[0].closest('.entry'), lbBox = lbs.length ? lbs[0].closest('.entry') : null;
@@ -65,7 +66,7 @@
   });
   gameBox.parentNode.insertBefore(tabs, gameBox);
   function tabBorder() { tabs.style.setProperty('--bw', getComputedStyle(gameBox).borderTopWidth || '2px'); }
-  tabBorder(); window.addEventListener('resize', tabBorder);
+  tabBorder(); LIFE.on(window, 'resize', tabBorder);
   function pickTab(g, first) {
     if (!GAMES[g]) g = 'zip';
     // leaving Buddha's Revenge 1v1 (the user, 2026-12-21): practice, or a match that's decided, never stops you; a live
@@ -100,7 +101,7 @@
     var f = flashEl = document.createElement('div'); f.className = 'arc-line'; f.textContent = msg;
     f.style.fontSize = Math.max(13, Math.round(gameBox.clientWidth * 0.031)) + 'px';
     gameBox.appendChild(f);
-    flashT = setTimeout(function () { f.classList.add('fade'); flashT = setTimeout(function () { if (flashEl === f) clearFlash(); }, 500); }, ms || 1600);
+    flashT = LIFE.after(function () { f.classList.add('fade'); flashT = LIFE.after(function () { if (flashEl === f) clearFlash(); }, 500); }, ms || 1600);
   }
   // the Trick Laboratory: coming soon (drawn as the games are: yellow Georgia on the blue)
   [].forEach.call(document.querySelectorAll('canvas.arc-soon'), function (c) {
@@ -117,7 +118,7 @@
   function showOffer(m) {
     closeBanner();
     var left = 20;
-    banner = el('div', 'arc-banner');
+    banner = el('div', 'arc-banner'); banner.offer = m; banner.left = function () { return left; };
     banner.appendChild(el('b', '', m.name + ' wants to play'));
     var sub = el('span', '', (GAME_NAMES[m.game] || m.game) + '  ·  answer in ' + left + ' s');
     banner.appendChild(sub);
@@ -127,9 +128,11 @@
     banner.appendChild(yes); banner.appendChild(no);
     gameBox.appendChild(banner);
     if (window.ZIP_PAUSE) window.ZIP_PAUSE.set('banner', true);
-    banner.tick = setInterval(function () { left--; sub.textContent = (GAME_NAMES[m.game] || m.game) + '  ·  answer in ' + Math.max(0, left) + ' s'; if (left <= 0) closeBanner(); }, 1000);
+    banner.tick = LIFE.every(function () { left--; sub.textContent = (GAME_NAMES[m.game] || m.game) + '  ·  answer in ' + Math.max(0, left) + ' s'; if (left <= 0) closeBanner(); }, 1000);
     yes.focus();
   }
+  // leaving the games with someone still asking: the side column's own banner carries on asking
+  LIFE.onEnd(function () { if (banner && side() && side().offer) side().offer(banner.offer, banner.left()); });
   function closeBanner(accepted) {
     if (!banner) return;
     clearInterval(banner.tick); banner.remove(); banner = null;
@@ -159,5 +162,5 @@
   if (start === 'rancid' || start === 'yuuki') { A.trick = start; start = 'library'; }   // (old links: the Trick Library, on that trick)
   else if (start === 'library') A.trick = (/[?&]trick=([a-z0-9]+)/.exec(location.search) || [])[1] || '';
   pickTab(start, true);
-  window.addEventListener('load', function () { pickTab(A.tab, true); });
+  LIFE.on(window, 'load', function () { pickTab(A.tab, true); });
 })();

@@ -7,11 +7,12 @@
   'use strict';
   var desk = window.matchMedia && matchMedia('(min-width: 821px) and (hover: hover) and (pointer: fine)').matches;
   if (!desk || !window.fetch || !window.DOMParser || !history.pushState || window.DRQgo) return;
-  // pages that always load normally: the ZIP game and the article form keep their own state; the phone welcome page
+  // the games page swaps too (the user, 2026-12-25): js/life.js, loaded with it, stops everything its games started on leaving.
+  // pages that always load normally: the article form keeps its own state; the phone welcome page
   // is a different site layout. The store's pages swap like the rest (2026-12-23: the music carries on from product to
   // product); only the pages Stripe sends buyers back to load normally (they're only ever reached from Stripe, and the
   // thank-you page empties the cart)
-  var HARD = ['zip.html', 'submit.html', 'buddha1v1.html', 'welcome_dear_friend.html', 'thanks.html', 'cancelled.html'];
+  var HARD = ['submit.html', 'buddha1v1.html', 'welcome_dear_friend.html', 'thanks.html', 'cancelled.html'];
   // scripts that stay running from page to page (the player and this) and aren't run again
   var KEEP = /(^|\/)js\/(playlist|music|nav|lobby|side)\.js(\?|$)/;
   var busy = 0, added = [];
@@ -27,7 +28,8 @@
 
   function go(href, push, y) {
     var u = new URL(href, location.href), n = ++busy;
-    if (!ours(u)) { location.href = u.href; return; }
+    // (a window narrowed since: the games page has a phone layout of its own, chosen as it loads)
+    if (!ours(u) || (file(u) === 'zip.html' && innerWidth <= 820)) { location.href = u.href; return; }
     if (push) keepScroll();
     document.documentElement.classList.add('drq-going');
     fetch(u.href, { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) {
@@ -45,31 +47,44 @@
         if (typeof y === 'number') window.scrollTo(0, y);
         else if (u.hash && document.getElementById(decodeURIComponent(u.hash.slice(1)))) document.getElementById(decodeURIComponent(u.hash.slice(1))).scrollIntoView();
         else window.scrollTo(0, 0);
-        return runScripts(doc);
+        return runScripts(doc, n);
       });
     }).then(function () {
-      if (n === busy) document.documentElement.classList.remove('drq-going');
+      if (n !== busy) return;
+      document.documentElement.classList.remove('drq-going');
+      // the games' scripts are all in: what they left for the page's load, then the side column's word to them
+      if (window.DRQlife) window.DRQlife.begin();
+      if (window.DRQside && window.DRQside.arrived) window.DRQside.arrived();
     }).catch(function (err) { window.DRQnavErr = String(err && (err.stack || err.message) || err); if (n === busy) location.href = u.href; });
   }
 
   // the new page's stylesheets: add the ones it has that this one doesn't (and wait for them, so it never shows
   // unstyled), then drop the ones it doesn't have
   function swapCss(doc) {
-    var want = [].map.call(doc.querySelectorAll('head link[rel="stylesheet"]'), function (l) { return l.getAttribute('href'); });
-    var have = [].slice.call(document.querySelectorAll('head link[rel="stylesheet"]'));
-    var waits = [];
-    want.forEach(function (h) {
-      if (have.some(function (l) { return l.getAttribute('href') === h; })) return;
-      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h;
-      waits.push(new Promise(function (ok) { l.onload = l.onerror = ok; setTimeout(ok, 3000); }));
-      document.head.appendChild(l);
+    // (each goes in where the page has it, before the ones that follow, so the same rules win as on an ordinary load; a page's
+    // own <style data-page>, the games', goes with it)
+    var SEL = 'head link[rel="stylesheet"], head style[data-page]';
+    function key(l) { return l.tagName === 'STYLE' ? l.textContent : l.getAttribute('href'); }
+    var want = [].slice.call(doc.querySelectorAll(SEL)), have = [].slice.call(document.querySelectorAll(SEL)), waits = [], next = null;
+    var keys = want.map(key);
+    want.reverse().forEach(function (w) {
+      var l = have.filter(function (x) { return key(x) === key(w); })[0];
+      if (!l) {
+        l = document.importNode(w, true);
+        if (l.tagName === 'LINK') waits.push(new Promise(function (ok) { l.onload = l.onerror = ok; setTimeout(ok, 3000); }));
+        var at = next || have.filter(function (x) { return keys.indexOf(key(x)) < 0; }).pop();
+        if (next) document.head.insertBefore(l, next); else if (at) document.head.insertBefore(l, at.nextSibling); else document.head.appendChild(l);
+      }
+      next = l;
     });
     return Promise.all(waits).then(function () {
-      have.forEach(function (l) { if (want.indexOf(l.getAttribute('href')) < 0) l.remove(); });
+      have.forEach(function (l) { if (keys.indexOf(key(l)) < 0) l.remove(); });
     });
   }
 
   function swap(doc, page) {
+    if (window.DRQlife) window.DRQlife.end();   // the games, if that's the page being left: everything they started stops
+    window.DRQswapping = true;
     document.title = doc.title;
     // the body's own attributes (the phone welcome page has some; the others none)
     [].slice.call(document.body.attributes).forEach(function (a) { document.body.removeAttribute(a.name); });
@@ -88,10 +103,11 @@
   }
 
   // the new page's scripts, in order (not the ones that stay running): each waits for the one before, as on a load
-  function runScripts(doc) {
+  function runScripts(doc, n) {
     var list = [].filter.call(doc.querySelectorAll('body script'), function (s) { return !(s.src && KEEP.test(s.getAttribute("src"))); });
     return list.reduce(function (p, s) {
       return p.then(function () {
+        if (n !== busy) return;   // (already off to another page)
         return new Promise(function (ok) {
           var el = document.createElement('script');
           if (s.getAttribute('src')) { el.src = s.getAttribute('src'); el.onload = el.onerror = ok; }
@@ -124,6 +140,8 @@
   // keep "here" up to date after every move
   var push0 = history.pushState;
   history.pushState = function () { var r = push0.apply(history, arguments); here = location.pathname + location.search; return r; };
+  var rep0 = history.replaceState;   // (the games put their tab in the address)
+  history.replaceState = function () { var r = rep0.apply(history, arguments); here = location.pathname + location.search; return r; };
   window.addEventListener('popstate', function () { here = location.pathname + location.search; });
   window.DRQgo = function (href) { go(href, true); };
 })();

@@ -444,9 +444,10 @@
 
   var queue = [], myQid = 0, asking = '', lines = [], connected = false;
   // Join and the lobby button: here on the arcade; anywhere else, at the arcade (a live match plays there)
+  function goTo(url) { if (window.DRQgo) window.DRQgo(url); else location.href = url; }   // (js/nav.js: no reload, the music plays on)
   function join(qid) {
     if (!myName()) { chatOpen(true); say('Type a username in the chat box first, then Join'); if (sayBox) sayBox.firstChild.focus(); return; }
-    if (!arcade()) { location.href = 'zip.html?game=buddha&join=' + qid; return; }
+    if (!arcade()) { goTo('zip.html?game=buddha&join=' + qid); return; }
     send({ t: 'qjoin', qid: qid, name: myName(), yoyo: yoyo() });
   }
   function wait() {
@@ -555,11 +556,13 @@
   /* ---------- the connection ---------- */
   var ws = null, pingT = 0, retry = 1000, pending = null, acceptOid = 0;
   // (arrived from another page's Join or lobby button: do it once connected, then tidy the address)
-  (function () {
+  function fromAddress() {
     var j = /[?&]join=(\d+)/.exec(location.search), w = /[?&]wait=1/.test(location.search), ac = /[?&]accept=(\d+)/.exec(location.search);
     if (arcade() && ac) { acceptOid = +ac[1]; try { history.replaceState(null, '', location.pathname + '?game=buddha'); } catch (e) {} }
     if (arcade() && (j || w)) { pending = j ? { t: 'qjoin', qid: +j[1] } : { t: 'queue', game: 'buddha' }; try { history.replaceState(null, '', location.pathname + '?game=buddha'); } catch (e) {} }
-  })();
+  }
+  fromAddress();
+  function sendPending() { if (pending && myName()) { var p = pending; pending = null; p.name = myName(); p.yoyo = yoyo(); send(p); } }
   function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
   function queueUp(game, name, yy) { send({ t: 'queue', game: game, name: name, yoyo: yy }); }
   function unqueue() { send({ t: 'unqueue' }); myQid = 0; asking = ''; toArcade({ t: 'unqueued' }); drawLobby(); drawLog(); }
@@ -569,7 +572,7 @@
       queue = m.queue || []; lines = m.chat || []; myGifts = {}; claiming = {};
       (m.gifts || []).forEach(function (g) { myGifts[g.id] = g.yoyo; });
       drawLobby(); drawLog(); giftNotes(m.notes);
-      if (pending && myName()) { var p = pending; pending = null; p.name = myName(); p.yoyo = yoyo(); send(p); }
+      sendPending();
       return;
     }
     if (m.t === 'queue') { queue = m.queue || []; if (myQid && !queue.some(function (e) { return e.qid === myQid; })) myQid = 0; drawLobby(); drawLog(); return; }
@@ -605,13 +608,13 @@
   // someone wants to play you while you're elsewhere on the site: Accept takes you to the arcade's Buddha tab, where
   // the match starts (your place and their offer are held while the page changes)
   var offerEl = null;
-  function offerShow(m) {
+  function offerShow(m, secs) {
     offerClose();
-    var left = 20, box = el('div', 'arc-offer'), sub = el('div', '', 'Buddha 1v1  ·  answer in ' + left + ' s');
+    var left = secs || 20, box = el('div', 'arc-offer'), sub = el('div', '', 'Buddha 1v1  ·  answer in ' + left + ' s');
     box.appendChild(el('b', '', m.name + ' wants to play'));
     box.appendChild(sub);
     var yes = el('button', '', 'Accept'), no = el('button', 'no', 'Decline'); yes.type = no.type = 'button';
-    yes.addEventListener('click', function () { send({ t: 'move' }); offerClose(); location.href = 'zip.html?game=buddha&accept=' + m.oid; });
+    yes.addEventListener('click', function () { if (!window.DRQgo) send({ t: 'move' }); offerClose(); goTo('zip.html?game=buddha&accept=' + m.oid); });
     no.addEventListener('click', function () { send({ t: 'decline', oid: m.oid }); offerClose(); });
     box.appendChild(yes); box.appendChild(no);
     document.body.appendChild(box); offerEl = box;
@@ -619,6 +622,7 @@
     yes.focus();
   }
   function offerClose() { if (!offerEl) return; clearInterval(offerEl.tick); offerEl.remove(); offerEl = null; }
+  S.offer = offerShow;   // (js/arcade.js: an offer still open as the games are left)
   S.send = send; S.queueUp = queueUp; S.unqueue = unqueue; S.say = say;
   S.queueList = function () { return queue.map(function (e) { return { qid: e.qid, name: e.name, game: e.game, busy: e.busy, mine: e.qid === myQid }; }); };
 
@@ -765,4 +769,16 @@
   connect();
   // js/nav.js swapped the page: into the new page's header (the music bar, with the icons in it, moves by itself)
   S.reattach = function () { place(); iconsIn(); collRefresh(); };
+  // ... and the games page is in, its games running: what the address asked for (a Join or Accept from another page), or the
+  // place in the lobby this connection already has, handed to the games
+  S.arrived = function () {
+    if (!arcade()) return;
+    fromAddress();
+    if (connected && acceptOid) { var oid = acceptOid; acceptOid = 0; send({ t: 'accept', oid: oid }); }
+    else if (connected && pending) sendPending();
+    else if (myQid) toArcade({ t: 'queued', qid: myQid });
+    else if (asking) toArcade({ t: 'offering', name: asking });
+    var k; try { k = localStorage.getItem('zipCollOpen'); } catch (e) {}
+    if (secColl && k === null) collOpen(true, true);   // (open the first time someone comes to the games)
+  };
 })();

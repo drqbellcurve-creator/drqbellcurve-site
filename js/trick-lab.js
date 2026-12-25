@@ -16,6 +16,7 @@
    The trick's format is in js/trick-player.js. */
 (function () {
   'use strict';
+  var LIFE = window.DRQlife;   // (js/life.js: whatever this starts through it stops when the page is left)
   var cv = document.querySelector('canvas.arc-lab'), tools = document.querySelector('.arc-labtools'), SH = window.ARCADE_SHOW, TP = window.TRICK_PLAYER;
   if (!cv || !tools || !SH || !SH.chars || !TP || !window.ARCADE || document.documentElement.classList.contains('m')) return;
   var W = 1045, H = 640, PIX = SH.PIX, COL = SH.COL, BASE = SH.chars.zip, FPS = TP.FPS;
@@ -145,7 +146,7 @@
   function change(fn, name) { undo.push({ s: snap(), n: name || 'Change' }); if (undo.length > 100) undo.shift(); redo = []; fn(); reflat(); save(); draw(); syncUI(); }
   function restore(s) { var u = JSON.parse(s); trick = u[0]; cur = u[1]; drag = null; selPt = null; reflat(); save(); draw(); syncUI(); }
   var flashU = '', flashR = '', flashT = 0;
-  function flashCap(u, r) { flashU = u; flashR = r; clearTimeout(flashT); flashT = setTimeout(function () { flashU = flashR = ''; syncUI(); }, 2500); }
+  function flashCap(u, r) { flashU = u; flashR = r; clearTimeout(flashT); flashT = LIFE.after(function () { flashU = flashR = ''; syncUI(); }, 2500); }
   function undoIt() { if (!undo.length) return; var x = undo.pop(); redo.push({ s: snap(), n: x.n }); flashCap('Undid: ' + x.n, ''); restore(x.s); }
   function redoIt() { if (!redo.length) return; var x = redo.pop(); undo.push({ s: snap(), n: x.n }); flashCap('', 'Redid: ' + x.n); restore(x.s); }
   function beginEdit(name) { undo.push({ s: snap(), n: name || 'Change' }); if (undo.length > 100) undo.shift(); redo = []; }   // (before a drag)
@@ -206,7 +207,7 @@
     '.arc-tlrow select{font:bold 13px Georgia,serif;color:var(--blue);background:#fff;border:2px solid var(--yellow);max-width:230px}' +
     '.arc-labtip{margin:4px 0 0;font:13px Georgia,serif;color:var(--yellow)}' +
     '.arc-labnote{margin:2px 0 4px;font-style:italic;font-size:12px;color:rgba(255,255,255,.85);min-height:1.2em}';
-  document.head.appendChild(css);
+  document.head.appendChild(LIFE.mine(css));
   gameBox.classList.add('arc-labjoin-top'); lbBox.classList.add('arc-labjoin-bot');
   var prevTab = window.ARCADE.onTab;
   window.ARCADE.onTab = function (g2) { if (prevTab) prevTab(g2); document.documentElement.classList.toggle('arc-lab-on', g2 === 'lab'); if (g2 !== 'lab') stop(); draw(); };
@@ -300,6 +301,7 @@
     q('[data-a="add"]').disabled = lk;
     q('[data-a="sendback"]').style.display = trick.lib && adminKey() ? '' : 'none';
     q('[data-a="submit"]').style.display = trick.lib ? 'none' : '';
+    var sb = q('[data-a="ssend"]'); if (sb) sb.textContent = wasSent() ? 'Resend' : 'Send';
     q('[data-a="undo"]').disabled = !undo.length; q('[data-a="redo"]').disabled = !redo.length;
     q('[data-v="ucap"]').textContent = flashU || (undo.length ? undo[undo.length - 1].n : '');
     q('[data-v="rcap"]').textContent = flashR || (redo.length ? redo[redo.length - 1].n : '');
@@ -443,7 +445,7 @@
     var r = cv.getBoundingClientRect();
     if (r.top < 0 || r.top + r.height * 0.5 > window.innerHeight) cv.scrollIntoView({ block: 'start', behavior: 'smooth' });
     (function step() {
-      if (performance.now() - won.at < 3200) { draw(); requestAnimationFrame(step); return; }
+      if (performance.now() - won.at < 3200) { draw(); LIFE.frame(step); return; }
       won = null; draw();
     })();
   }
@@ -477,19 +479,19 @@
     range = null; rangeFrom = h.i; filmDrag = { from: h.i }; go(h.i);
   });
   // dragging across it picks the run from where it was pressed (either way); a plain click only goes to the frame
-  window.addEventListener('mousemove', function (ev) { if (!filmDrag) return; var i = filmAt(ev).i; if (i !== filmDrag.from || range) range = { a: filmDrag.from, b: i }; go(i, true); });
-  window.addEventListener('mouseup', function () { filmDrag = null; });
+  LIFE.on(window, 'mousemove', function (ev) { if (!filmDrag) return; var i = filmAt(ev).i; if (i !== filmDrag.from || range) range = { a: filmDrag.from, b: i }; go(i, true); });
+  LIFE.on(window, 'mouseup', function () { filmDrag = null; });
   function go(i, keepRange) { var c = Math.max(0, Math.min(flat.length - 1, i)); if (c !== cur) { selPt = null; noteOverride = ''; } if (!keepRange) range = null; cur = c; draw(); syncUI(); }
 
   /* ---------- playing: smooth, at the screen's rate ---------- */
   var last = 0;
-  function play() { if (cur >= flat.length - 1) cur = 0; playT = cur / FPS; playing = true; playBtn.textContent = 'Stop'; last = 0; requestAnimationFrame(tick); }
+  function play() { if (cur >= flat.length - 1) cur = 0; playT = cur / FPS; playing = true; playBtn.textContent = 'Stop'; last = 0; LIFE.frame(tick); }
   function tick(ts) {
     if (!playing) return;
     var dt = last ? Math.min(0.1, (ts - last) / 1000) : 0; last = ts;
     playT += dt;
     if (playT >= TP.duration(flat)) { playT = TP.duration(flat); stop(); return; }
-    draw(); requestAnimationFrame(tick);
+    draw(); LIFE.frame(tick);
   }
   function stop() { if (!playing) return; playing = false; playBtn.textContent = 'Play'; cur = Math.max(0, Math.min(flat.length - 1, Math.round(playT * FPS))); draw(); syncUI(); }
 
@@ -694,7 +696,7 @@
     if (!!hy !== !!hoverYo || (hy && hoverYo && (hy.x !== hoverYo.x || hy.y !== hoverYo.y))) { hoverYo = hy; draw(); }
   });
   cv.addEventListener('mouseleave', function () { if (hoverYo) { hoverYo = null; draw(); } });
-  window.addEventListener('mousemove', function (ev) {
+  LIFE.on(window, 'mousemove', function (ev) {
     if (window.ARCADE.tab !== 'lab') return;
     if (placing) { var lp = placing.pts[placing.pts.length - 1], pm = evPoint(ev); if (Math.hypot(lp.x - pm.x, lp.y - pm.y) > 4) { placing.pts.push(rnd(pm)); draw(); } return; }
     if (!drag) return;
@@ -721,7 +723,7 @@
     }
     draw();
   });
-  window.addEventListener('mouseup', function () {
+  LIFE.on(window, 'mouseup', function () {
     if (placing) { finishPath(); return; }
     if (!drag) return;
     var d = drag, e = E(); drag = null;
@@ -861,6 +863,9 @@
   // (the user, 2026-12-22) the Submit button's arrow: down while the form is shut, up while it's open
   function subShow(on) { subForm.style.display = on ? '' : 'none'; var ar = q('.arc-subarr'); if (ar) ar.textContent = on ? '▴' : '▾'; }
   var subForm = q('[data-v="subform"]'), subsRow = q('[data-v="subs"]'), mine = [];
+  // (the user, 2026-12-25) a trick already sent: its Send button says Resend, and works the same (an edited version). Marked in
+  // My tricks as it's sent; ones sent before that are known by their name among this browser's submissions
+  function wasSent() { var en = entry(curId); return !!en && (!!en.sent || (en.name !== 'Untitled trick' && (mine || []).some(function (x) { return x.name === en.name; }))); }
   function openSubmit() {
     if (subForm.style.display !== 'none') { subShow(false); return; }
     var u = username();
@@ -869,7 +874,7 @@
       '<label class="arc-subline"><span class="k">Trick name</span><input type="text" data-v="sname" maxlength="40"></label>' +
       '<label class="arc-subline" title="' + esc(TIP.inv) + '"><span class="k">Invented by</span><input type="text" data-v="sinv" maxlength="40"></label>' +
       (u ? '<span class="arc-subline"><span class="k">Animation credit</span><b style="color:var(--yellow)"></b></span>' : '<label class="arc-subline" title="' + esc(TIP.uname) + '"><span class="k">Animation credit</span><input type="text" data-v="suser" maxlength="12" placeholder="your username"></label>') +
-      '<span class="arc-subline arc-subbtns">' + btn('ssend', 'Send') + btn('scancel', 'Cancel') + '</span>' + '<span class="soft" style="flex-basis:100%;font-size:12px;font-style:italic">Tricks are reviewed by hand. Approved tricks appear in the Trick Library within a few days.</span><span style="flex-basis:100%;font-size:12px;font-style:italic;font-weight:bold;color:var(--red)">Standout tricks will become ZIP mini games.</span>';
+      '<span class="arc-subline arc-subbtns">' + btn('ssend', wasSent() ? 'Resend' : 'Send') + btn('scancel', 'Cancel') + '</span>' + '<span class="soft" style="flex-basis:100%;font-size:12px;font-style:italic">Tricks are reviewed by hand. Approved tricks appear in the Trick Library within a few days.</span><span style="flex-basis:100%;font-size:12px;font-style:italic;font-weight:bold;color:var(--red)">Standout tricks will become ZIP mini games.</span>';
     if (u) subForm.querySelector('b').textContent = u;
     subForm.querySelector('[data-v="sname"]').value = entry(curId).name === 'Untitled trick' ? '' : entry(curId).name;
     subShow(true); subForm.querySelector('[data-v="sname"]').focus();
@@ -899,11 +904,13 @@
     if (body.length > LAB_BYTES) return sayErr('This trick is too big to send (' + Math.ceil(body.length / 1024) + ' KB; the most is ' + Math.floor(LAB_BYTES / 1024) + ' KB). Try fewer frames.');
     if (mine.filter(function (x) { return x.status === 'pending'; }).length >= LAB_PENDING) return sayErr(WHY.pending);
     sayErr('Sending…');
+    var sending = curId;   // (another trick may be open by the time the answer comes)
     fetch(SRV + '/lab/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, inventor: inv, user: user, cid: cid(), trick: body }) })
       .then(function (r) { return r.json(); })
       .then(function (o) {
         if (!o || !o.ok) return sayErr(WHY[o && o.err] || 'It couldn’t be sent. Try again in a moment.');
         if (uIn) setUsername(user);
+        var en = entry(sending); if (en) { en.sent = 1; lsSet(IDX, JSON.stringify(index)); }
         subShow(false);
         sayErr('Sent! “' + name + '” is waiting for review. It stays in My tricks either way.');
         loadMine();
@@ -936,7 +943,7 @@
       if (addEntry(o.name, t)) { noteOverride = '“' + o.name + '” is open in your Lab. Edit it, then press Send back to Trick Library to replace the approved one.'; syncUI(); }
     }).catch(function () { noteOverride = 'Couldn’t reach the server to open that trick.'; syncUI(); });
   }
-  openFromLink(); window.addEventListener('hashchange', openFromLink);   // (also when the Lab's already open in this tab)
+  openFromLink(); LIFE.on(window, 'hashchange', openFromLink);   // (also when the Lab's already open in this tab)
   function sendBack() {
     var key = adminKey(), lib = trick.lib; if (!key || !lib) return;
     ask({ text: 'Replace “' + lib.name + '” in the Trick Library with this version?', yes: 'Send back', after: q('[data-a="sendback"]').closest('.arc-tlrow'), onYes: function () {
@@ -1026,10 +1033,11 @@
         if (meta && meta.decoderConfig && meta.decoderConfig.description && !desc) { var dd = meta.decoderConfig.description; desc = ArrayBuffer.isView(dd) ? new Uint8Array(dd.buffer.slice(dd.byteOffset, dd.byteOffset + dd.byteLength)) : new Uint8Array(dd.slice(0)); }
       }, error: function (er) { failed = er; } });
       enc.configure(cfg);
+      LIFE.onEnd(function () { if (enc.state !== 'closed') enc.close(); });
       var i = 0;
       function step() {
         if (failed) return done('The video couldn’t be made (' + (failed.message || failed) + ').');
-        if (enc.encodeQueueSize > 6) { setTimeout(step, 5); return; }
+        if (enc.encodeQueueSize > 6) { LIFE.after(step, 5); return; }
         var end = Math.min(N, i + 4);
         for (; i < end; i++) {
           vidFrame(out, buf2, crop, TP.sceneAt(fl, Math.min(D, i / VID.fps)), im);
@@ -1037,7 +1045,7 @@
           enc.encode(vf, { keyFrame: i % (VID.fps * 2) === 0 }); vf.close();
         }
         noteOverride = 'Making the video… ' + Math.round(i / N * 100) + '%'; syncUI();
-        if (i < N) { setTimeout(step, 0); return; }
+        if (i < N) { LIFE.after(step, 0); return; }
         enc.flush().then(function () {
           enc.close();
           if (!desc || chunks.length !== N) return done('The video couldn’t be made. Try again.');
@@ -1199,7 +1207,7 @@
     if (v === 'pspeed') { pathSpeed = +ev.target.value; q('[data-v="pspeedv"]').textContent = speedLabel(pathSpeed); }
     else if (v === 'thisspeed') { speedTmp = +ev.target.value; q('[data-v="thisspeedv"]').textContent = speedLabel(speedTmp); }
   });
-  window.addEventListener('keydown', function (ev) {
+  LIFE.on(window, 'keydown', function (ev) {
     if (window.ARCADE.tab !== 'lab' || (ev.target && /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName) && ev.target.type !== 'range' && ev.target.type !== 'checkbox')) return;
     var key = ev.key, mod = ev.ctrlKey || ev.metaKey;
     if (mod && (key === 'z' || key === 'Z')) { ev.preventDefault(); if (ev.shiftKey) redoIt(); else undoIt(); return; }
@@ -1216,11 +1224,11 @@
     else if (key === ' ') { ev.preventDefault(); if (playing) stop(); else play(); }
     else if (key === 'Escape') { placing = null; hoverP = null; splitting = false; newStr = null; selS = null; selPt = null; selPoint = null; redrawing = null; range = null; rangeFrom = null; syncUI(); draw(); }
   });
-  window.addEventListener('resize', draw);
+  LIFE.on(window, 'resize', draw);
   if (BASE.pic && !ready(BASE.pic)) BASE.pic.addEventListener('load', draw);
   save();
   syncUI();
-  setTimeout(draw, 100);
+  LIFE.after(draw, 100);
   window.TRICK_LAB = { trick: function () { return trick; }, setTrick: function (x) { change(function () { trick = unpart(TP.convert(x) || x); cur = 0; selS = null; selPt = null; }, 'Load a trick'); }, cur: function () { return cur; },
     go: function (i) { stop(); go(i); }, flat: function () { return flat; }, view: VIEW, playing: function () { return playing; }, playT: function () { return playT; },
     index: function () { return index; }, open: openTrick, range: function (a, b) { rangeFrom = a; range = { a: a, b: b }; syncUI(); draw(); } };
