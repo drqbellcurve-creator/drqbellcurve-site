@@ -230,7 +230,7 @@
     papply: 'Uses the new speed. The path’s frames are made again, and its poses are spread to fit.',
     pcancel: 'Keeps the speed as it was.',
     't-pose': 'Drag the yo-yo to move it. Drag a string to bend it. Drag a string’s point onto a finger or a green yo-yo point to tie it there. To remove a point, click it and press Delete, or right-click it.\nP',
-    't-path': 'Click to place points where the yo-yo goes. The path curves smoothly through them and makes the frames for you. Double-click, press Enter or click the last point again to finish. Drag a point to reshape the path, drag the path to add a point, or right-click a point to remove it.\nD',
+    't-path': 'Hold the mouse down and draw where the yo-yo goes. When you let go, it becomes a smooth curve with points you can drag to reshape it, and the path makes the frames for you. Drag the path to add a point, or right-click a point to remove it. Drawing from a frame replaces any path that comes after it.\nD',
     't-string': 'Click where a new string starts, then where it ends. Click on a finger, a point or a green yo-yo point to tie that end to it. The string appears on this frame and every frame after it.\nS',
     't-ride': 'Click on a string to add a point that rides along it. The point moves with the string on every frame after this one, and other strings can be tied to it. Drag it along the string to move it, or far away to unhook it. To remove it, click it and press Delete, or right-click it.\nR',
     't-points': 'Drag a finger point to move it. Click empty space to add a point that stays where you put it. A moved point stays there on later frames until you move it again. To remove one of your points, click it and press Delete, or right-click it.\nM',
@@ -239,7 +239,7 @@
     front: 'Puts the picked string in front of the yo-yo or behind it, on this frame and the frames after it.\nF',
     sdel: 'Deletes the picked string from this frame on. Undo brings it back.\nDelete',
     ptdel: 'Deletes the picked point from this frame on. Strings tied to it stay where they are.\nDelete',
-    redraw: 'Place this path’s points again from its start. Only this path’s frames are made again.\nEsc cancels',
+    redraw: 'Draw this path again from its start. Only this path’s frames are made again.\nEsc cancels',
     pdel: 'Deletes this path and its frames. Undo brings it back.',
     undo: 'Undoes the last change. The change is named under the button.\nCtrl+Z',
     redo: 'Redoes the change you just undid. It’s named under the button.\nCtrl+Shift+Z or Ctrl+Y',
@@ -283,7 +283,7 @@
   function q(x) { return tools.querySelector(x); }
   var HINT = {
     pose: 'Drag the yo-yo to move it. Drag a string to bend it, or drag a string’s point onto a finger or a green yo-yo point to tie it there. Click a point and press Delete (or right-click it) to remove it.',
-    path: 'Click to place points where the yo-yo goes from here; the path curves through them. Double-click, press Enter or click the last point again to finish. Drag a point to reshape the path, drag the path to add a point, right-click a point to remove it. A new path from a frame replaces any path after it.',
+    path: 'Hold the mouse down and draw where the yo-yo goes from here. When you let go it becomes a smooth curve: drag its points to reshape it, drag the path to add a point, right-click a point to remove it. Drawing from a frame replaces any path after it.',
     string: 'Click where the new string starts, then where it ends. Click on a finger, a point or a green yo-yo point to tie that end to it.',
     points: 'Drag a finger point to move it. Click empty space to add a point that stays where you put it. Click a point and press Delete (or right-click it) to remove it.',
     ride: 'Click on a string to add a point that rides along it. Drag it along the string to move it, or far away to unhook it. Other strings can be tied to it.'
@@ -331,7 +331,7 @@
         (FINGERS[selPoint] ? '<span class="soft">a finger: drag it to move it</span>' : btn('ptdel', 'Delete point', 'Delete this point from this frame on (Delete)'));
       prw.style.display = '';
     } else prw.style.display = 'none';
-    note.textContent = storageNote || noteOverride || (placing ? 'Click to add points. Double-click, press Enter or click the last point again to finish. Backspace or right-click takes the last point off; Esc stops.' : redrawing ? 'Place path ' + redrawing.id + '’s points again, from where it starts. Esc to leave it as it is.' : HINT[tool] || '');
+    note.textContent = storageNote || noteOverride || (redrawing ? 'Draw path ' + redrawing.id + ' again, from where it starts (hold the mouse down). Esc to leave it as it is.' : HINT[tool] || '');
   }
 
   /* ---------- drawing (the game's low-res look) ---------- */
@@ -406,11 +406,9 @@
       if (snapRide) dot(snapRide.pos, 11, null, ORANGE);
       if (newStr) dot(newStr.pos, 7, GREEN);
       if (tool === 'path') {
-        if (placing) {   // (being placed: the curve through the points so far, and on to the mouse)
-          var pl = [placing.start].concat(placing.pts), cu = curveThrough(hoverP ? pl.concat([hoverP]) : pl);
-          if (cu.length > 1) poly(cu, COL.yellow, 2);
+        if (placing) {   // (being drawn: the line as the mouse goes)
+          poly([placing.start].concat(placing.pts), COL.yellow, 2);
           dot(placing.start, 5, GREEN, 'rgba(0,0,0,.6)');
-          placing.pts.forEach(function (q2, j) { dot(q2, j === placing.pts.length - 1 ? 7 : 6, '#ffffff', COL.yellow); });
         } else {
           var ep = editPath();   // (the path here: its curve and its points, to drag)
           if (ep) { poly(ep.line, 'rgba(255,229,41,.9)', 2); ep.pts.forEach(function (q2, j) { if (j) dot(q2, drag && drag.kind === 'ctrl' && drag.i === j ? 8 : 6, drag && drag.kind === 'ctrl' && drag.i === j ? ORANGE : '#ffffff', COL.yellow); else dot(q2, 4, GREEN, 'rgba(0,0,0,.6)'); }); }
@@ -609,7 +607,7 @@
       splitAt(si); return;
     }
     if (ev.button === 2 && tool === 'path') {
-      if (placing) { placing.pts.pop(); if (!placing.pts.length) placing = null; syncUI(); draw(); return; }
+      if (placing) return;
       var ep2 = editPath(), hj = -1; if (ep2) ep2.pts.forEach(function (q2, j) { if (j && near(q2, p, 10)) hj = j; });
       if (hj > 0) {
         if (ep2.b.ctrl.length <= 2) { noteOverride = 'A path needs at least one point after its start. Delete path removes it.'; syncUI(); return; }
@@ -630,11 +628,6 @@
       return;
     }
     if (tool === 'path') {
-      if (placing) {   // (clicking the last point again finishes it; a double-click does that too)
-        var lastP = placing.pts[placing.pts.length - 1];
-        if (lastP && near(lastP, p, 9)) { finishPath(); return; }
-        placing.pts.push(rnd(p)); hoverP = rnd(p); draw(); return;
-      }
       var ep = !redrawing && editPath();
       if (ep) {
         var hi = -1; ep.pts.forEach(function (q2, j) { if (j && near(q2, p, 10) && (hi < 0 || Math.hypot(q2.x - p.x, q2.y - p.y) < Math.hypot(ep.pts[hi].x - p.x, ep.pts[hi].y - p.y))) hi = j; });
@@ -646,7 +639,7 @@
           drag = { kind: 'ctrl', b: ep.b, i: at, start: ep.start, orig: orig, n0: n0, moved: false, made: true }; draw(); return;
         }
       }
-      placing = { start: rnd(redrawing ? redrawing.start : e.yo), pts: [rnd(p)] }; hoverP = rnd(p); syncUI(); draw(); return;
+      placing = { start: rnd(redrawing ? redrawing.start : e.yo), pts: [rnd(p)] }; syncUI(); draw(); return;   // (held down: drawn freehand until let go)
     }
     if (tool === 'ride') {
       var mine = pointHit(p);
@@ -678,13 +671,14 @@
   });
   cv.addEventListener('mousemove', function (ev) {
     if (window.ARCADE.tab !== 'lab' || drag || playing) return;
-    if (placing) { hoverP = rnd(evPoint(ev)); draw(); return; }
     var hy = tool === 'pose' ? yoGrab(evPoint(ev)) : null;
     if (!!hy !== !!hoverYo || (hy && hoverYo && (hy.x !== hoverYo.x || hy.y !== hoverYo.y))) { hoverYo = hy; draw(); }
   });
   cv.addEventListener('mouseleave', function () { if (hoverYo) { hoverYo = null; draw(); } });
   window.addEventListener('mousemove', function (ev) {
-    if (window.ARCADE.tab !== 'lab' || !drag) return;
+    if (window.ARCADE.tab !== 'lab') return;
+    if (placing) { var lp = placing.pts[placing.pts.length - 1], pm = evPoint(ev); if (Math.hypot(lp.x - pm.x, lp.y - pm.y) > 4) { placing.pts.push(rnd(pm)); draw(); } return; }
+    if (!drag) return;
     var p = evPoint(ev), e = E();
     if (drag.kind === 'ctrl') {   // (a path's point dragged: its curve and its frames made again as it goes, from the frames it had)
       var b = drag.b; b.ctrl[drag.i] = [Math.round(p.x - drag.start.x), Math.round(p.y - drag.start.y)]; b.pts = curvePts(b.ctrl);
@@ -709,6 +703,7 @@
     draw();
   });
   window.addEventListener('mouseup', function () {
+    if (placing) { finishPath(); return; }
     if (!drag) return;
     var d = drag, e = E(); drag = null;
     if (d.kind === 'ctrl') { if (!d.moved && !d.made) undo.pop(); else if (d.made) nameEdit('Add a point to path ' + d.b.id); save(); draw(); syncUI(); return; }
@@ -729,11 +724,13 @@
     save(); draw(); syncUI();
   });
   // a path drawn: kept as its own block, its frames made from it (or, redrawn, only its frames made again)
-  // the path being placed: done (Enter, a double-click, or a click on its last point again)
+  // the path drawn (the user, 2026-12-24: freehand again): let go, it becomes a smooth curve through as few points as
+  // keep its shape (fitCtrl), points to drag afterwards
   function finishPath() {
     var pl = placing; placing = null; hoverP = null;
-    if (!pl || !pl.pts.length) { syncUI(); draw(); return; }
-    pathDone([pl.start].concat(pl.pts));
+    if (!pl || pl.pts.length < 2) { syncUI(); draw(); return; }
+    var raw = [pl.start].concat(pl.pts), o = raw[0], ctrl = fitCtrl(raw.map(function (q2) { return [q2.x - o.x, q2.y - o.y]; }));
+    pathDone(ctrl.map(function (c) { return { x: o.x + c[0], y: o.y + c[1] }; }));
   }
   // the path the maker can reshape here: this frame's, or (on a posed frame) the one drawn from it. Its points in place
   function editPath() {
@@ -785,10 +782,9 @@
     change(function () { e.list.splice(e.li + 1, 0, blk); }, 'Draw path ' + blk.id);
     landOn(blk, 'Path ' + blk.id);
   }
-  // after drawing: on the path's last frame, saying what happened
+  // after drawing: still on the frame it was drawn from (the user, 2026-12-24), saying what happened
   function landOn(b, what) {
-    var lastI = cur; flat.forEach(function (x, i) { if (x.path === b) lastI = i; }); cur = lastI;
-    noteOverride = what + ': ' + b.frames.length + ' frames. Pose the strings in each (← → to step), change its speed below, or draw on from here.';
+    noteOverride = what + ': ' + b.frames.length + ' frames, after this one. Drag its points to reshape it, press → to step through them and pose the strings, or change its speed below.';
     draw(); syncUI();
   }
   // a path's points up to `frac` of the way along it (the cut ending at that very place)
@@ -1188,8 +1184,6 @@
     var key = ev.key, mod = ev.ctrlKey || ev.metaKey;
     if (mod && (key === 'z' || key === 'Z')) { ev.preventDefault(); if (ev.shiftKey) redoIt(); else undoIt(); return; }
     if (mod && (key === 'y' || key === 'Y')) { ev.preventDefault(); redoIt(); return; }
-    if (placing && key === 'Enter') { ev.preventDefault(); finishPath(); return; }
-    if (placing && (key === 'Backspace' || key === 'Delete')) { ev.preventDefault(); placing.pts.pop(); if (!placing.pts.length) placing = null; syncUI(); draw(); return; }
     if (key === 'Delete' || key === 'Backspace') { if (deleteSelected()) ev.preventDefault(); return; }
     // a letter for each button (none while Ctrl, Alt or Cmd is held)
     if (!mod && !ev.altKey && key.length === 1) {
