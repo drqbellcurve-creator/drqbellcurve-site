@@ -341,7 +341,7 @@
       if (n && have(n)) {
         var im = img(imgs, n, YO[n][2]);
         if (ready(im)) { var s2 = (COLL_BOX - 2) / Math.max(im.naturalWidth, im.naturalHeight), w2 = im.naturalWidth * s2, h2 = im.naturalHeight * s2; x.drawImage(im, cx - w2 / 2, cy - h2 / 2, w2, h2); }
-        if (i === coll.hover || (coll.fresh === n && coll.hover < 0)) { corners(x, cx, cy, COLL_BOX); note = YO[n][1]; }
+        if (i === coll.hover) { corners(x, cx, cy, COLL_BOX); note = YO[n][1]; }
       } else {
         var ti = n && TEASE[n] ? img(teases, n, TEASE[n]) : null, teased = ready(ti), hov = i === coll.hover;
         if (teased) { var s3 = (COLL_BOX - 2) / Math.max(ti.naturalWidth, ti.naturalHeight); x.globalAlpha = 0.85; x.drawImage(ti, cx - ti.naturalWidth * s3 / 2, cy - ti.naturalHeight * s3 / 2, ti.naturalWidth * s3, ti.naturalHeight * s3); x.globalAlpha = 1; }
@@ -382,15 +382,6 @@
   }
   S.collRefresh = collRefresh;
   S.collToggle = function () { collOpen(!(secColl && secColl.open)); };
-  // (the Trick Laboratory, the user 2026-12-25: a yoyo just won) the collection opens, scrolled to, with that one marked
-  // and named at the foot for a while, as if the pointer were on it
-  S.collShow = function (n) {
-    if (!secColl) return;
-    if (!secColl.open) collOpen(true);
-    coll.fresh = n; collRefresh();
-    setTimeout(function () { secColl.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 700);
-    clearTimeout(coll.freshT); coll.freshT = setTimeout(function () { coll.fresh = ''; collRefresh(); }, 10000);
-  };
   S.collIsOpen = function () { return !!(secColl && secColl.open); };
   window.addEventListener('storage', function (e) { if (e.key && /^zip/.test(e.key)) { collRefresh(); if (typeof drawLog === 'function' && log) drawLog(); } });   // (unlocked or picked in another tab)
 

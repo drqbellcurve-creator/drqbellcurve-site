@@ -432,7 +432,7 @@
 
   // (the user, 2026-12-25) a trick submitted wins the Project yoyo the moment Send is pressed, whatever the server says
   // after (no approval, no waiting), and the first time also for someone who already had it (from ZIP's old 6x): ZIP's own announcement over the Lab's picture,
-  // then the YQYQ collection opens in the side column with it marked
+  // and it's in the YQYQ collection, as any other unlock (the panel isn't opened: the user)
   var won = null;
   function winYoyo(n) {
     var Z = window.ZIP_YOYO;
@@ -445,7 +445,6 @@
     (function step() {
       if (performance.now() - won.at < 3200) { draw(); requestAnimationFrame(step); return; }
       won = null; draw();
-      if (window.DRQside && window.DRQside.collShow) window.DRQside.collShow(n);
     })();
   }
 
