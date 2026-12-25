@@ -434,7 +434,7 @@
   window.addEventListener('storage', function (e) { if (e.key === 'b1v1Name' || e.key === 'zipName') { placeholder(); drawLog(); } });
   placeholder();
   function chatOpen(on, quick) {
-    show(secChat, on, quick); bub.classList.toggle('on', on);
+    show(secChat, on, quick); bub.classList.toggle('on', on); unread();
     try { localStorage.setItem('arcChat', on ? '1' : '0'); } catch (e) {}
     if (on) log.scrollTop = log.scrollHeight;
   }
@@ -477,8 +477,8 @@
     if (phone) lob.appendChild(el('p', '', 'Play on a computer to join'));
     // the bubble: lit, with how many are waiting (not counting you)
     var n = others.filter(function (e) { return !e.busy; }).length;
-    bub.classList.toggle('lit', n > 0); bub.lastChild.textContent = n ? '!' : '';
-    bub.title = n ? n + (n === 1 ? ' player waiting' : ' players waiting') + ' for a 1v1' : 'Lobby and chat';
+    bub.classList.toggle('lit', n > 0);   // (no "!" on it: the user, 2026-12-25)
+    unread();
   }
   function drawLine(m) {
     var p = el('p'); p.setAttribute('data-id', m.id);
@@ -497,7 +497,23 @@
     }
     return p;
   }
+  // (the user, 2026-12-25) the bubble's number: other people's new messages (and yo-yos sent) since the chat was last open, on
+  // this page or an earlier one (arcSeen: the last line seen). Not your own, not the "is waiting" notices; opening it clears it
+  function unread() {
+    var seen = null, top = 0, me = myName();
+    try { seen = localStorage.getItem('arcSeen'); } catch (e) {}
+    lines.forEach(function (m) { top = Math.max(top, +m.id || 0); });
+    if (connected && lines.length && (secChat.open || seen === null) && top > (+seen || 0)) { seen = top; try { localStorage.setItem('arcSeen', String(top)); } catch (e) {} }
+    var n = secChat.open || seen === null ? 0 : lines.filter(function (m) { return m.id > +seen && m.kind !== 'wait' && m.kind !== 'snagged' && m.name !== me; }).length;
+    bub.lastChild.textContent = !n ? '' : n > 9 ? '9+' : n;
+    bubTitle(n);
+  }
+  function bubTitle(n) {
+    var w = queue.filter(function (e) { return e.qid !== myQid && !e.busy; }).length;
+    bub.title = [w ? w + (w === 1 ? ' player waiting' : ' players waiting') + ' for a 1v1' : '', n ? n + (n === 1 ? ' new message' : ' new messages') : ''].filter(Boolean).join(', ') || 'Lobby and chat';
+  }
   function drawLog() {
+    unread();
     var atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
     log.textContent = '';
     if (!lines.length) log.appendChild(el('p', '', connected ? '* no one has said anything yet' : ''));
@@ -758,7 +774,7 @@
   S.cartRefresh = function () { prodsAt = 0; cartDraw(); };
   var flashKey = '', flashUntil = 0;
   S.cartFlash = function (slug, opt) { flashKey = slug + '|' + (opt || 0); flashUntil = Date.now() + 700; cartDraw(); };
-  window.addEventListener('storage', function (e) { if (e.key === 'drqCart') cartDraw(); });   // (changed in another tab)
+  window.addEventListener('storage', function (e) { if (e.key === 'drqCart') cartDraw(); if (e.key === 'arcSeen') unread(); });   // (changed in another tab)
 
   // the boxes as they were left (no animation on arriving)
   var keepChat = (function () { try { return localStorage.getItem('arcChat') !== '0'; } catch (e) { return true; } })();
