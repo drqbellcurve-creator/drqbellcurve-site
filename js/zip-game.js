@@ -2605,7 +2605,7 @@ window.ZIP_YOYO = { now: function () { return yoyoNow(); }, img: function (n) { 
   // (the side column's collection picks through these: not mid-round on ZIP's own tab)
   // (the Trick Laboratory and Buddha 1v1: a yoyo won there, and ZIP's announcement of it, t seconds in, on a canvas set to ZIP's own
   // 1045 x 640; unlock is false if it was already won, drawUnlock false once it's over)
-  unlock: function (n, quiet) { if (!UNLOCKS[n] || isUnlocked(n)) return false; unlockYoyo(n); if (!quiet) SFX.win(5); return true; },
+  unlock: function (n, quiet, again) { if (!UNLOCKS[n] || (isUnlocked(n) && !again)) return false; unlockYoyo(n); if (!quiet) SFX.win(5); return true; },
   drawUnlock: function (n, t, to) { var was = g; g = to; try { drawUnlock({ t: t, name: n }); } finally { g = was; } return t <= UNLOCK_T; },
   pick: function (n) { unlocked[n] = isUnlocked(n); if (unlocked[n]) pickYoyo(n); },
   // (the side column, after a yoyo came or went through the chat: read the collection again; his yoyo given away: red)

@@ -48,12 +48,13 @@ img, video, canvas { max-width: 100%; }
 .side .logo { display: block; line-height: 0; }
 .side .logo:hover { background: transparent; }
 .side .logo img { width: 100%; height: auto; }
-/* (the user, 2026-12-25) only its red Dr. Q Bellcurve letters light up a little on hover, with no white edge: a copy of the
-   picture with just the letters, already brighter (assets/logo-text-lit.png), fades in exactly over it */
+/* (the user, 2026-12-25) on hover its colours swap: yellow letters on a red ellipse (assets/logo-swap.png, the same
+   picture recoloured, exactly in its place). No glow, no outline */
 @media (min-width: 761px) {
   .side .logo { position: relative; }
-  .side .logo::after { content: ""; position: absolute; inset: 0; background: url("../assets/logo-text-lit.png") 0 0 / 100% 100% no-repeat; opacity: 0; transition: opacity .15s; pointer-events: none; }
+  .side .logo::after { content: ""; position: absolute; inset: 0; background: url("../assets/logo-swap.png") 0 0 / 100% 100% no-repeat; opacity: 0; pointer-events: none; }
   .side .logo:hover::after, .side .logo:focus-visible::after { opacity: 1; }
+  .side .logo:hover img, .side .logo:focus-visible img { opacity: 0; }
 }
 .side .motto { margin: 2px 0 0; font-style: italic; color: var(--yellow); font-size: 14px; line-height: 1.35; }
 .side hr { border: 0; border-top: 2px solid var(--red); margin: 10px 0 12px; }

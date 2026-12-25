@@ -430,12 +430,15 @@
     drawFilm();
   }
 
-  // (the user, 2026-12-25) a trick submitted wins the Project yoyo, once: ZIP's own announcement over the Lab's picture,
+  // (the user, 2026-12-25) a trick submitted wins the Project yoyo the moment Send is pressed, whatever the server says
+  // after (no approval, no waiting), and the first time also for someone who already had it (from ZIP's old 6x): ZIP's own announcement over the Lab's picture,
   // then the YQYQ collection opens in the side column with it marked
   var won = null;
   function winYoyo(n) {
     var Z = window.ZIP_YOYO;
-    if (!Z || !Z.unlock || !Z.unlock(n)) return;
+    var shown = false; try { shown = localStorage.getItem('labWon-' + n) === '1'; } catch (e) {}
+    if (!Z || !Z.unlock || !Z.unlock(n, false, !shown)) return;
+    try { localStorage.setItem('labWon-' + n, '1'); } catch (e) {}
     won = { n: n, at: performance.now() };
     var r = cv.getBoundingClientRect();
     if (r.top < 0 || r.top + r.height * 0.5 > window.innerHeight) cv.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -892,6 +895,7 @@
     if (!name) return sayErr(WHY.name);
     if (!inv) return sayErr(WHY.inventor);
     if (!NAME_RE.test(user)) return sayErr(uIn ? 'Pick a username for the animation credit: ' + WHY.user.charAt(0).toLowerCase() + WHY.user.slice(1) : WHY.user);
+    winYoyo('project');
     var body = JSON.stringify(trick);
     if (body.length > LAB_BYTES) return sayErr('This trick is too big to send (' + Math.ceil(body.length / 1024) + ' KB; the most is ' + Math.floor(LAB_BYTES / 1024) + ' KB). Try fewer frames.');
     if (mine.filter(function (x) { return x.status === 'pending'; }).length >= LAB_PENDING) return sayErr(WHY.pending);
@@ -903,7 +907,7 @@
         if (uIn) setUsername(user);
         subShow(false);
         sayErr('Sent! “' + name + '” is waiting for review. It stays in My tricks either way.');
-        loadMine(); winYoyo('project');
+        loadMine();
       })
       .catch(function () { sayErr('Couldn’t reach the server. Try again in a moment.'); });
   }
