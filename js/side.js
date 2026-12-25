@@ -254,15 +254,15 @@
   var YO = {   // [localStorage key, name, picture]
     hitman: ['zipHitman', 'HITMAN', 'assets/hitman.png'], freehand: ['zipFreehand', 'FREEHAND 1', 'assets/freehand1.png'], marmot: ['zipMarmot', 'WOOLY MARMOT', 'assets/woolymarmot.png?v=2'],
     genesis: ['zipGenesis', 'GENESIS', 'assets/genesis-yoyo.png?v=2'], peak: ['zipPeak', 'PEAK', 'assets/peak-yoyo.png?v=2'], darkmagic: ['zipDarkMagic', 'DARK MAGIC', 'assets/darkmagic.png'],
-    y888: ['zip888', '888 07', 'assets/888-yoyo.png?v=2'], grind: ['zipGrind', 'GRIND MACHINE 2', 'assets/grindmachine2.png'], goodevil: ['zipGoodEvil', 'GOOD AND EVIL', 'assets/goodandevil.png?v=2'],
+    y888: ['zip888', '888 07', 'assets/888-yoyo.png?v=2'], grind: ['zipGrind', 'GRIND MACHINE 2', 'assets/grindmachine2.png'], goodevil: ['zipGoodEvil', 'GRAIL', 'assets/grail-yoyo.png'],
     project: ['zipProject', 'PROJECT', 'assets/project-yoyo.png?v=2'], addiction: ['zipAddiction', 'ADDICTION', 'assets/addiction-yoyo.png'], renegade: ['zipRenegade', 'RENEGADE', 'assets/renegade-yoyo.png'],
     pyro: ['zipPyro', 'PYRO', 'assets/pyro-yoyo.png'], bumblebee: ['zipBumbleBee', 'TURBO BUMBLE BEE', 'assets/bumblebee-yoyo.png'], clashcube: ['zipClashCube', '44CLASH CUBE', 'assets/clashcube-yoyo.png']
   };
   var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=6', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
-    darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
+    darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-grail.png', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
     addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
   var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
-    peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max 3Yuuki 2Escolar 1Jens', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
+    peak: '500,000', darkmagic: 'Buddha round 12', project: 'Submit a trick in the Trick Lab', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max 3Yuuki 2Escolar 1Jens', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '5x ZIP', y888: 'Three 8s, three faces' };
   var COLL_TOP = 24, COLL_ROW = 38, COLL_BOX = 34, COLL_FOOT = 24, SLOTS = 15, GK = 1.13;   // (GK: its pixels to a page pixel, about ZIP's)
   var imgs = {}, teases = {};
   function img(map, n, src) { if (!map[n]) { map[n] = new Image(); map[n].onload = function () { collRefresh(); }; map[n].src = src; } return map[n]; }
@@ -346,7 +346,7 @@
       if (n && have(n)) {
         var im = img(imgs, n, YO[n][2]);
         if (ready(im)) { var s2 = (COLL_BOX - 2) / Math.max(im.naturalWidth, im.naturalHeight), w2 = im.naturalWidth * s2, h2 = im.naturalHeight * s2; x.drawImage(im, cx - w2 / 2, cy - h2 / 2, w2, h2); }
-        if (i === coll.hover) { corners(x, cx, cy, COLL_BOX); note = YO[n][1]; }
+        if (i === coll.hover || (coll.fresh === n && coll.hover < 0)) { corners(x, cx, cy, COLL_BOX); note = YO[n][1]; }
       } else {
         var ti = n && TEASE[n] ? img(teases, n, TEASE[n]) : null, teased = ready(ti), hov = i === coll.hover;
         if (teased) { var s3 = (COLL_BOX - 2) / Math.max(ti.naturalWidth, ti.naturalHeight); x.globalAlpha = 0.85; x.drawImage(ti, cx - ti.naturalWidth * s3 / 2, cy - ti.naturalHeight * s3 / 2, ti.naturalWidth * s3, ti.naturalHeight * s3); x.globalAlpha = 1; }
@@ -387,6 +387,15 @@
   }
   S.collRefresh = collRefresh;
   S.collToggle = function () { collOpen(!(secColl && secColl.open)); };
+  // (the Trick Laboratory, the user 2026-12-25: a yoyo just won) the collection opens, scrolled to, with that one marked
+  // and named at the foot for a while, as if the pointer were on it
+  S.collShow = function (n) {
+    if (!secColl) return;
+    if (!secColl.open) collOpen(true);
+    coll.fresh = n; collRefresh();
+    setTimeout(function () { secColl.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 700);
+    clearTimeout(coll.freshT); coll.freshT = setTimeout(function () { coll.fresh = ''; collRefresh(); }, 10000);
+  };
   S.collIsOpen = function () { return !!(secColl && secColl.open); };
   window.addEventListener('storage', function (e) { if (e.key && /^zip/.test(e.key)) { collRefresh(); if (typeof drawLog === 'function' && log) drawLog(); } });   // (unlocked or picked in another tab)
 

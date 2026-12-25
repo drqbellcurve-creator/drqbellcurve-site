@@ -57,12 +57,13 @@ var BEST_KEY = 'zipShotBest';
 // the Hitman (hitman.png), for reaching round 5 of Buddha's Revenge (HITMAN.round); the Freehand 1 (freehand1.png), for
 // a quintuple on both of Escolar's bars; the Wooly Marmot (woolymarmot.png), for three Jens quintuples in one game;
 // the Peak (peak-yoyo.png), for scoring PEAK.score in one game; Dark Magic (darkmagic.png), for reaching round
-// DARK.round of Buddha's Revenge; Project (project-yoyo.png), for a PROJECT.zip-times ZIP (that many hits in one zip)
+// DARK.round of Buddha's Revenge; Project (project-yoyo.png), for submitting a
+// trick in the Trick Laboratory (js/trick-lab.js, through ZIP_YOYO.unlock)
 // Genesis (genesis-yoyo.png), for reaching rep GENESIS.rep of Yuuki Slack; Grind Machine 2 (grindmachine2.png), for
-// scoring GRIND.score in one game; Good and Evil (goodandevil.png), for one bad trick and one perfect one in the same
-// mini game (a quintuple bar, then a bar that fails, in Escolar or Yuuki Slack); 888 07 (888-yoyo.png), for an 8 on
+// scoring GRIND.score in one game; the Grail (grail-yoyo.png), for GRAIL.prims primordials in one zip. (The user,
+// 2026-12-25: it took Good and Evil's place, and keeps its id and key, goodevil / zipGoodEvil, so whoever had that has it); 888 07 (888-yoyo.png), for an 8 on
 // three different characters in one game (see gotEight)
-var HITMAN = { round: 5 }, MARMOT = { quins: 3 }, PEAK = { score: 500000 }, DARK = { round: 12 }, PROJECT = { zip: 6 }, GENESIS = { rep: 4 };
+var HITMAN = { round: 5 }, MARMOT = { quins: 3 }, PEAK = { score: 500000 }, DARK = { round: 12 }, GRAIL = { prims: 5 }, GENESIS = { rep: 4 };
 var GRIND = { score: 1000000 }, Y888 = { quads: 2 };
 // (the user, 2026-12-20) Addiction: ADDICT.secs of time made up in one game (all the trick time rewards together);
 // Pyro: in one game, a Yuuki Slack run with three quintuples, an Escolar with a quintuple on both bars, and a Jens
@@ -71,7 +72,7 @@ var GRIND = { score: 1000000 }, Y888 = { quads: 2 };
 var ADDICT = { secs: 20 }, BEE = { run: 3 };
 var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' }, marmot: { key: 'zipMarmot', name: 'WOOLY MARMOT' },
   peak: { key: 'zipPeak', name: 'PEAK' }, darkmagic: { key: 'zipDarkMagic', name: 'DARK MAGIC' }, project: { key: 'zipProject', name: 'PROJECT' }, genesis: { key: 'zipGenesis', name: 'GENESIS' },
-  grind: { key: 'zipGrind', name: 'GRIND MACHINE 2' }, goodevil: { key: 'zipGoodEvil', name: 'GOOD AND EVIL' }, y888: { key: 'zip888', name: '888 07' },
+  grind: { key: 'zipGrind', name: 'GRIND MACHINE 2' }, goodevil: { key: 'zipGoodEvil', name: 'GRAIL' }, y888: { key: 'zip888', name: '888 07' },
   renegade: { key: 'zipRenegade', name: 'RENEGADE' },   // (Renegade: nothing unlocks it in play yet, until Rancid Milk)
   addiction: { key: 'zipAddiction', name: 'ADDICTION' }, pyro: { key: 'zipPyro', name: 'PYRO' }, bumblebee: { key: 'zipBumbleBee', name: 'TURBO BUMBLE BEE' }, clashcube: { key: 'zipClashCube', name: '44CLASH CUBE' } };
 // the owner's browser only (see OPEN): zip.html?unlockall=1 unlocks every yoyo, to try them
@@ -102,9 +103,9 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
-  peak: '500,000', darkmagic: 'Buddha round 12', project: '6x ZIP', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max 3Yuuki 2Escolar 1Jens', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '"one bad trick and one perfect one"', y888: 'Three 8s, three faces' };
+  peak: '500,000', darkmagic: 'Buddha round 12', project: 'Submit a trick in the Trick Lab', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max 3Yuuki 2Escolar 1Jens', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '5x ZIP', y888: 'Three 8s, three faces' };
 var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=6', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
-  darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-goodandevil.png?v=5', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
+  darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-grail.png', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
   addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
 function yoyoName(n) { return YOYO_NAMES[n] || UNLOCKS[n].name; }
 function haveYoyo(n) { return n === 'red' || !!unlocked[n]; }
@@ -686,7 +687,8 @@ function hit(t) {
   if (m === 2) s.banner = { text: 'DOUBLE ZIP!', t: 0 };
   else if (m === 3) s.banner = { text: 'TRIPLE ZIP!', t: 0 };
   else if (m > 3) s.banner = { text: 'ZIP ×' + m + '!', t: 0 };
-  if (m >= PROJECT.zip && !unlocked.project && !PRACTICE) toUnlock('project');
+  if (t.kind === 'prim') { s.shotPrims = (m === 1 ? 0 : s.shotPrims || 0) + 1; if (s.shotPrims >= GRAIL.prims && !PRACTICE) toUnlock('goodevil'); }   // (the Grail)
+  else if (m === 1) s.shotPrims = 0;
   if (m === 3 && !PRACTICE) { s.beeRun = (s.beeRun || 0) + 1; if (s.beeRun >= BEE.run) toUnlock('bumblebee'); }
   burst(t);
   if (face || t.kind === 'gold' || t.kind === 'milk' || t.kind === 'buddha') SFX.jens(); else SFX.pop(m);
@@ -951,8 +953,6 @@ function escStop() {
   } else {
     // the second bar, in the Green Triangle mount
     c.wraps2 = w; countQuad('escolar', w);
-    // one perfect trick, then one bad one (a snag: below double, the user), in the same mini game: Good and Evil
-    if (c.wraps === 5 && !w) toUnlock('goodevil');
     c.go = w >= ESC.goEiffel ? 'eiffel' : 'stay';
     floatText(w >= ESC.goEiffel ? EIFFEL_NAMES[w] : w ? 'NOT ENOUGH' : 'TOO LOW', BAR.cx, BAR.y - 26);
     if (c.go === 'eiffel') SFX.loop();
@@ -1119,8 +1119,7 @@ function yuStop() {
   c.stopped = Math.max(0, c.level); c.st = 0; c.bar = false;
   SFX.press();
   countQuad('yuuki', w);
-  if (w === 5) { c.perfect = true; c.quins = (c.quins || 0) + 1; if (c.quins >= 3) pyroPart('yuuki'); }
-  else if (!w && c.perfect) toUnlock('goodevil');   // a perfect bar before, and now a snag (below double, not just short of the bar's need): Good and Evil
+  if (w === 5) { c.quins = (c.quins || 0) + 1; if (c.quins >= 3) pyroPart('yuuki'); }
   if (c.barN === 1) {
     c.wraps = w;
     if (w < need) { escMiss(); return; }
@@ -1671,7 +1670,7 @@ function loadImg(src) { var i = new Image(); i.onload = function () { if (coll &
 var pic = loadImg('assets/zip-character-cutout.png'), yoyoImg = loadImg('assets/zip-yoyo.png'),
   logo = loadImg('assets/zipindex.png'), primImg = loadImg('assets/zip-primordial-sheet.png'),
   jensImg = loadImg('assets/zip-jens.png'), escolarImg = loadImg('assets/escolar.png'), hitmanImg = loadImg('assets/hitmanfront.png'),
-  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png?v=2'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png?v=2'), genesisYoyo = loadImg('assets/genesis-yoyo.png?v=2'), grindYoyo = loadImg('assets/grindmachine2.png'), goodEvilYoyo = loadImg('assets/goodandevil.png?v=2'), y888Yoyo = loadImg('assets/888-yoyo.png?v=2'), renegadeYoyo = loadImg('assets/renegade-yoyo.png'),
+  hitmanYoyo = loadImg('assets/hitman.png'), freehandYoyo = loadImg('assets/freehand1.png'), marmotYoyo = loadImg('assets/woolymarmot.png?v=2'), peakYoyo = loadImg('assets/peak-yoyo.png?v=2'), darkYoyo = loadImg('assets/darkmagic.png'), projectYoyo = loadImg('assets/project-yoyo.png?v=2'), genesisYoyo = loadImg('assets/genesis-yoyo.png?v=2'), grindYoyo = loadImg('assets/grindmachine2.png'), goodEvilYoyo = loadImg('assets/grail-yoyo.png'), y888Yoyo = loadImg('assets/888-yoyo.png?v=2'), renegadeYoyo = loadImg('assets/renegade-yoyo.png'),
   moreYoyo = { addiction: loadImg('assets/addiction-yoyo.png'), pyro: loadImg('assets/pyro-yoyo.png'), bumblebee: loadImg('assets/bumblebee-yoyo.png'), clashcube: loadImg('assets/clashcube-yoyo.png') }, teaseImg = {}, yuukiImg = YK ? loadImg('assets/yuuki.png') : null;
 function ready(i) { return i.complete && i.naturalWidth > 0; }
 Object.keys(TEASE).forEach(function (n) { teaseImg[n] = loadImg(TEASE[n]); });
@@ -1943,8 +1942,8 @@ function drawYoyo() {
 }
 // the unlock announcement, on the main screen once the mini game is over: the yoyo, big, and its name
 var UNLOCK_T = 3.2;
-function drawUnlock() {
-  var u = s.unlock;
+function drawUnlock(given) {
+  var u = given || s.unlock;
   if (!u || u.t > UNLOCK_T) return;
   var pop = Math.min(1, u.t / 0.18), cx = W / 2, cy = 262;   // cy: the picture's middle, above his head
   g.globalAlpha = u.t > UNLOCK_T - 0.4 ? Math.max(0, (UNLOCK_T - u.t) / 0.4) : 1;
@@ -2351,8 +2350,9 @@ function drawPauseBtn() {
   else { g.fillRect(x + 10, cy - bh / 2, bw, bh); g.fillRect(x + 10 + bw + 9, cy - bh / 2, bw, bh); }
   g.restore();
   // paused (not under the arcade's banner, which says its own): the word, in the middle
-  if (isPaused() && !pauseWhy.banner) { text('PAUSED', W / 2, 250, 56, 'center'); text('Click the play button to carry on', W / 2, 290, 22, 'center'); }
+  if (isPaused() && !pauseWhy.banner) { text('PAUSED', W / 2, 250, 56, 'center'); text('Press space to carry on', W / 2, 290, 22, 'center'); }
 }
+function pauseToggle() { if (isPaused()) { pauseWhy.button = pauseWhy.tab = false; } else setPause('button', true); SFX.wake(); SFX.press(); }
 function overPauseBtn(e) {
   if (!pauseBtnOn()) return false;
   var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
@@ -2590,7 +2590,7 @@ window.addEventListener('resize', function () { if (big) bigLayout(); });
 cv.addEventListener('click', function (e) {
   if (overSoundBtn(e)) { SFX.toggle(); SFX.wake(); SFX.press(); }
   else if (overSizeBtn(e)) { setBig(!big); SFX.wake(); SFX.press(); }
-  else if (overPauseBtn(e) && s.mode === 'play') { if (isPaused()) { pauseWhy.button = pauseWhy.tab = false; } else setPause('button', true); SFX.wake(); SFX.press(); }
+  else if (overPauseBtn(e) && s.mode === 'play') pauseToggle();
   else if (overCollBtn(e)) {   // (silent: the user wanted no sound for it)
     var on = !(coll && coll.open); collOpen(on);
     try { localStorage.setItem('zipCollOpen', on ? '1' : '0'); } catch (e2) {}
@@ -2608,6 +2608,10 @@ if (OPEN) document.addEventListener('DOMContentLoaded', function () {
 // (the arcade's other games: the yoyo picked, and any yoyo's picture by name)
 window.ZIP_YOYO = { now: function () { return yoyoNow(); }, img: function (n) { return n && n !== 'red' ? yoyoImgOf(n) : yoyoImg; }, ready: ready, onPick: [],
   // (the side column's collection picks through these: not mid-round on ZIP's own tab)
+  // (the Trick Laboratory: a yoyo won there, and ZIP's announcement of it, t seconds in, on a canvas set to ZIP's own
+  // 1045 x 640; unlock is false if it was already won, drawUnlock false once it's over)
+  unlock: function (n) { if (!UNLOCKS[n] || isUnlocked(n)) return false; unlockYoyo(n); SFX.win(5); return true; },
+  drawUnlock: function (n, t, to) { var was = g; g = to; try { drawUnlock({ t: t, name: n }); } finally { g = was; } return t <= UNLOCK_T; },
   pick: function (n) { unlocked[n] = isUnlocked(n); if (unlocked[n]) pickYoyo(n); },
   // (the side column, after a yoyo came or went through the chat: read the collection again; his yoyo given away: red)
   sync: function () { var was = yoyoNow(); Object.keys(UNLOCKS).forEach(function (n) { unlocked[n] = isUnlocked(n); }); collRefresh(); var now = yoyoNow(); if (now !== was) window.ZIP_YOYO.onPick.forEach(function (f) { f(now); }); },
@@ -2617,6 +2621,19 @@ window.ZIP_COLL = { toggle: function () { if (window.DRQside) { window.DRQside.c
 cv.addEventListener('mouseleave', function () { collHover = false; });
 cv.addEventListener('mousemove', function (e) { collHover = overCollBtn(e); cv.style.cursor = overSoundBtn(e) || overSizeBtn(e) || overPauseBtn(e) || overCollBtn(e) ? 'pointer' : 'default'; });
 var MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Left: 'left', Right: 'right', Up: 'up', Down: 'down' };
+// (the user, 2026-12-25) the space bar pauses ZIP and carries on, and does nothing else on its tab: caught before anything
+// on the page hears it, so it can't press a button clicked earlier (the music player's), start the music or scroll the
+// page. Typing (the chat, a username, a leaderboard name) keeps its spaces
+function spaceKey(e) {
+  if ((e.key !== ' ' && e.key !== 'Spacebar') || e.ctrlKey || e.altKey || e.metaKey || !OPEN) return;
+  if (window.ARCADE && window.ARCADE.tab !== 'zip') return;
+  if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
+  if (s.mode === 'over' && s.lb && s.lb.phase === 'enter') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.type === 'keydown' && !e.repeat && s.mode === 'play' && pauseBtnOn()) pauseToggle();
+}
+window.addEventListener('keydown', spaceKey, true);
+window.addEventListener('keyup', spaceKey, true);
 window.addEventListener('keydown', function (e) {
   if (!OPEN) return;
   if (window.ARCADE && window.ARCADE.tab !== 'zip') return;   // (another arcade tab has the keys)

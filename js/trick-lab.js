@@ -425,8 +425,25 @@
       g.font = 'bold ' + Math.round(22 * k) + 'px Georgia, serif'; g.fillStyle = COL.yellow;
       g.fillText('Suggestion: start by drawing the yo-yo’s path.', W / 2 * k, 74 * k);
     }
+    if (won) { g.globalAlpha = 0.65; g.fillStyle = COL.blue; g.fillRect(0, 0, buf.width, buf.height); g.globalAlpha = 1; g.setTransform(k, 0, 0, k, 0, 0); window.ZIP_YOYO.drawUnlock(won.n, (performance.now() - won.at) / 1000, g); g.setTransform(1, 0, 0, 1, 0, 0); }
     ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, 0, 0, cv.width, cv.height);
     drawFilm();
+  }
+
+  // (the user, 2026-12-25) a trick submitted wins the Project yoyo, once: ZIP's own announcement over the Lab's picture,
+  // then the YQYQ collection opens in the side column with it marked
+  var won = null;
+  function winYoyo(n) {
+    var Z = window.ZIP_YOYO;
+    if (!Z || !Z.unlock || !Z.unlock(n)) return;
+    won = { n: n, at: performance.now() };
+    var r = cv.getBoundingClientRect();
+    if (r.top < 0 || r.top + r.height * 0.5 > window.innerHeight) cv.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    (function step() {
+      if (performance.now() - won.at < 3200) { draw(); requestAnimationFrame(step); return; }
+      won = null; draw();
+      if (window.DRQside && window.DRQside.collShow) window.DRQside.collShow(n);
+    })();
   }
 
   /* ---------- the filmstrip: frames, a drawn path's underlined, parts as labelled bands above ---------- */
@@ -886,7 +903,7 @@
         if (uIn) setUsername(user);
         subShow(false);
         sayErr('Sent! “' + name + '” is waiting for review. It stays in My tricks either way.');
-        loadMine();
+        loadMine(); winYoyo('project');
       })
       .catch(function () { sayErr('Couldn’t reach the server. Try again in a moment.'); });
   }
