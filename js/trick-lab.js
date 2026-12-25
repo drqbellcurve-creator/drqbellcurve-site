@@ -62,7 +62,7 @@
   function save() {
     var ok = lsSet(tkey(curId), JSON.stringify(trick)), en = entry(curId);
     if (en) en.updated = Date.now(); index.cur = curId; lsSet(IDX, JSON.stringify(index));
-    storageNote = ok ? '' : 'This browser’s storage is full, so the latest changes aren’t saved. Export the trick, or delete one.';
+    storageNote = ok ? '' : 'This browser’s storage is full, so the latest changes aren’t saved. Use Export trick data to keep a copy, or delete a trick.';
   }
   function uniqueName(base) { var n = base, i = 2; while (index.list.some(function (x) { return x.name === n; })) n = base + ' ' + (i++); return n; }
   function newEntryId() { return 't' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36); }
@@ -159,7 +159,7 @@
     reflat(); save(); draw(); syncUI();
   }
   function addEntry(name, t) {
-    if (index.list.length >= MAX || !t) { noteOverride = 'My tricks is full (' + MAX + '). Delete or export one first.'; syncUI(); return false; }
+    if (index.list.length >= MAX || !t) { noteOverride = 'My tricks is full (' + MAX + '). Delete one first (Export trick data keeps a copy).'; syncUI(); return false; }
     var id = newEntryId(); index.list.push({ id: id, name: uniqueName(name), updated: Date.now() });
     if (!lsSet(tkey(id), JSON.stringify(t))) { index.list.pop(); noteOverride = 'This browser’s storage is full. Delete or export a trick first.'; syncUI(); return false; }
     openTrick(id); return true;
@@ -246,7 +246,7 @@
     tnew: 'Starts a new trick. Your other tricks stay in the list. You can keep up to 10.',
     tren: 'Renames this trick.',
     tdup: 'Makes a copy of this trick.',
-    tdel: 'Deletes this trick from this browser for good. Export it first if you want to keep a copy.',
+    tdel: 'Deletes this trick from this browser for good. Use Export trick data first if you want to keep a copy.',
     texp: 'Saves this trick as a file on your computer. Your tricks are kept in this browser, and clearing its data deletes them, so export to keep a backup.',
     timp: 'Opens a trick file and adds it to your tricks.',
     tvid: 'Makes a vertical phone video of this trick, played once on the site blue with the yo-yo you have picked, and downloads it as an MP4 you can send to your phone and post on Instagram. It’s cropped as narrow as the trick allows.',
@@ -275,7 +275,7 @@
     '<div class="arc-tlrow"><span class="arc-ucol">' + btn('undo', 'Undo') + '<span class="arc-ucap" data-v="ucap"></span></span><span class="arc-ucol">' + btn('redo', 'Redo') + '<span class="arc-ucap" data-v="rcap"></span></span></div>' +
     '<p class="arc-labnote"></p>' +   // (the user, 2026-12-22: the help text right under Undo, Redo and their captions)
     '<div class="arc-tlrow"><span class="lbl">My tricks</span><select data-v="mytricks" aria-label="My tricks"></select>' +
-      btn('tnew', 'New') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') + btn('texp', 'Export') + btn('timp', 'Import') + btn('tvid', 'Export vertical video') +
+      btn('tnew', 'New') + btn('tren', 'Rename') + btn('tdup', 'Duplicate') + btn('tdel', 'Delete') + btn('texp', 'Export trick data') + btn('timp', 'Import trick data') + btn('tvid', 'Export vertical video') +
       '<input type="file" accept=".json,application/json" data-v="impfile" hidden>' + btn('submit', 'Submit to Trick Library <span class="arc-subarr" aria-hidden="true">▾</span>') + btn('sendback', 'Send back to Trick Library') + '</div>' +
     '<div class="arc-tlrow" data-v="subform" style="display:none"></div>' +
     '<div class="arc-tlrow" data-v="subs" style="display:none"></div>';
@@ -1096,7 +1096,7 @@
     else if (a === 'tnew') { if (index.list.length >= MAX) addEntry('', null); else ask({ text: 'Name the new trick:', value: '', yes: 'Start it', after: b.closest('.arc-tlrow'), onYes: function (n) { addEntry(n || 'Untitled trick', blank()); } }); }
     else if (a === 'tren') ask({ text: 'Rename this trick:', value: entry(curId).name, yes: 'Rename', after: b.closest('.arc-tlrow'), onYes: function (n) { if (n) { entry(curId).name = n.slice(0, 40); save(); syncUI(); } } });
     else if (a === 'tdup') addEntry(entry(curId).name + ' copy', clone(trick));
-    else if (a === 'tdel') ask({ text: 'Delete “' + entry(curId).name + '” for good? (Export it first to keep a copy.)', yes: 'Delete', after: b.closest('.arc-tlrow'), onYes: function () {
+    else if (a === 'tdel') ask({ text: 'Delete “' + entry(curId).name + '” for good? (Export trick data first to keep a copy.)', yes: 'Delete', after: b.closest('.arc-tlrow'), onYes: function () {
       var i = index.list.indexOf(entry(curId)); lsDel(tkey(curId)); index.list.splice(i, 1);
       if (!index.list.length) { var id = newEntryId(); index.list.push({ id: id, name: 'Untitled trick', updated: Date.now() }); lsSet(tkey(id), JSON.stringify(blank())); }
       var to = index.list[Math.min(i, index.list.length - 1)].id; curId = to; trick = readTrick(to); lsSet(IDX, JSON.stringify(index));
