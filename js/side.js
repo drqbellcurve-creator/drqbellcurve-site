@@ -254,12 +254,12 @@
   var YO = {   // [localStorage key, name, picture]
     hitman: ['zipHitman', 'HITMAN', 'assets/hitman.png'], freehand: ['zipFreehand', 'FREEHAND 1', 'assets/freehand1.png'], marmot: ['zipMarmot', 'WOOLY MARMOT', 'assets/woolymarmot.png?v=2'],
     genesis: ['zipGenesis', 'GENESIS', 'assets/genesis-yoyo.png?v=2'], peak: ['zipPeak', 'PEAK', 'assets/peak-yoyo.png?v=2'], darkmagic: ['zipDarkMagic', 'DARK MAGIC', 'assets/darkmagic.png'],
-    y888: ['zip888', '888 07', 'assets/888-yoyo.png?v=2'], grind: ['zipGrind', 'GRIND MACHINE 2', 'assets/grindmachine2.png'], goodevil: ['zipGoodEvil', 'GRAIL', 'assets/grail-yoyo.png'],
+    y888: ['zip888', '888 07', 'assets/888-yoyo.png?v=2'], grind: ['zipGrind', 'GRIND MACHINE 2', 'assets/grindmachine2.png'], goodevil: ['zipGoodEvil', 'GRAIL', 'assets/grail-yoyo.png?v=2'],
     project: ['zipProject', 'PROJECT', 'assets/project-yoyo.png?v=2'], addiction: ['zipAddiction', 'ADDICTION', 'assets/addiction-yoyo.png'], renegade: ['zipRenegade', 'RENEGADE', 'assets/renegade-yoyo.png'],
     pyro: ['zipPyro', 'PYRO', 'assets/pyro-yoyo.png'], bumblebee: ['zipBumbleBee', 'TURBO BUMBLE BEE', 'assets/bumblebee-yoyo.png'], clashcube: ['zipClashCube', '44CLASH CUBE', 'assets/clashcube-yoyo.png']
   };
   var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=6', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
-    darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-grail.png', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
+    darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-grail.png?v=2', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
     addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
   var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
     peak: '500,000', darkmagic: 'Buddha round 12', project: 'Submit a trick in the Trick Lab', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Win a live Buddha 1v1', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '5x ZIP', y888: 'Three 8s, three faces' };
