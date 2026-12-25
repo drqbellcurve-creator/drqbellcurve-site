@@ -1,4 +1,4 @@
-/* The arcade's lobby, on every page (desktop): a red "!" on the menu's ZIP logo while anyone is waiting for a live
+/* The arcade's lobby, on every page (desktop): a red "!" on the menu's Games link while anyone is waiting for a live
    1v1 in the arcade (zip.html). It reads the one shared queue the arcade keeps on the game server (the buddha-1v1
    Worker, GET /status -> queue: [{ qid, name, game, busy }]), when the page opens and every POLL seconds while it's
    open and showing; with js/nav.js swapping pages it carries on, and marks each new page's menu.
@@ -18,11 +18,11 @@
     'font:bold 13px/17px Georgia,serif;text-align:center;box-shadow:0 0 0 2px var(--blue,rgb(0,10,168));pointer-events:none;animation:arc-n 1s ease-in-out infinite alternate}' +
     '@keyframes arc-n{from{transform:scale(1)}to{transform:scale(1.18)}}';
   document.head.appendChild(st);
-  // put the count on (or take it off) the menu's ZIP logo, on the page as it is now
+  // put the count on (or take it off) the menu's Games link (it was the ZIP logo), on the page as it is now
   function mark() {
     var n = list.filter(function (e) { return !e.busy; }).length;
-    [].forEach.call(document.querySelectorAll('.side nav img.zy[src*="zipindex"]'), function (img) {
-      var a = img.parentNode, b = a.querySelector('.arc-n');
+    [].forEach.call(document.querySelectorAll('.side nav a[href="zip.html"]'), function (a) {
+      var b = a.querySelector('.arc-n');
       a.classList.add('arc-link-n');
       if (n && !b) { b = document.createElement('span'); b.className = 'arc-n'; a.appendChild(b); }
       if (!n && b) b.remove();
