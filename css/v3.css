@@ -414,8 +414,8 @@ html.zip-big-open { overflow: hidden; }
 .entrance .gif img { display: block; width: 100%; height: auto; }
 /* (2026-12-24) the blue entrance's logo (an animated WebP): the GIF's place exactly (4:3). Until it loads, its first
    frame shows behind it (the poster; wide-colour screens get their lighter-blue copy, as they do the animation) */
-.entrance .gif img.logo-loop { aspect-ratio: 4 / 3; background: var(--blue) url("../assets/logo-loop-poster.webp?v=3") center / cover no-repeat; }
-@media (color-gamut: p3) { .entrance .gif img.logo-loop { background-image: url("../assets/logo-loop-poster-p3.webp?v=3"); } }
+.entrance .gif img.logo-loop { aspect-ratio: 4 / 3; background: var(--blue) url("../assets/logo-loop-poster.webp?v=4") center / cover no-repeat; }
+@media (color-gamut: p3) { .entrance .gif img.logo-loop { background-image: url("../assets/logo-loop-poster-p3.webp?v=4"); } }
 .entrance.green .gif { border-color: rgb(21, 194, 0); }
 .entrance.green .gif:hover, .entrance.green .gif:focus-visible { border-color: rgb(255, 92, 205); }
 
