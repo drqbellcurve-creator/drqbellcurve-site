@@ -1446,12 +1446,32 @@ function drawMilkFx() {
 }
 function sourHits() { return rHits(2).map(function (h) { h.ing = SOUR[Math.floor(Math.random() * SOUR.length)]; return h; }); }
 var RR = { rate: 1.0, discs: 4, more: 2, max: 24, good: 0.2, lead: 1.0 };
-function rRound(n) { return { rate: RR.rate, discs: RMODE !== 'discs' ? MG.drops[Math.min(n, 2) - 1] : Math.min(RR.discs + RR.more * (n - 1), RR.max), good: RR.good, lead: RR.lead, perfect: 100 * n, ok: 50 * n, bonus: 500 * n }; }
+// DROPS AT THE TURNS (the user, 2026-12-25, played and approved): never random. The same moments of the trick every time, about a second apart, each where the yoyo slows down or
+// turns, its arrow the way it's going there (a stop's just before it stops). Round 2 is the same spots, each a hair
+// earlier or later, with one more at either end (r: 2), and the trick a little faster
+var RTURNS = RMODE === 'drops', RT_RATE = [1, 1.15], RT = [
+  { t: 0.76, d: 0, r: 2 },    // the first lap's right side, going up
+  { t: 1.26, d: 0.03 },       // the second lap's left side, going down
+  { t: 2.20, d: -0.03 },      // the third lap's left side, down again
+  { t: 3.30, d: -0.03 },      // the little pop up, just before it drops
+  { t: 4.42, d: 0.04 },       // the far side of the loop round NI, where it slows
+  { t: 5.28, d: -0.03 },      // the pop to his nose
+  { t: 6.40, d: 0.04 },       // over the top, round K
+  { t: 7.60, d: -0.03 },      // the top of the swing up past his glasses
+  { t: 8.50, d: 0.03 },       // the left side, turning down
+  { t: 9.42, d: -0.04 },      // over the top of the throwhand
+  { t: 10.36, d: 0.02 },      // the stop between his hands
+  { t: 11.34, d: 0, r: 2 }];  // the last pop, before the landing
+function rTurnHits(n) {
+  return RT.filter(function (x) { return !x.r || n >= x.r; }).map(function (x) { var t = x.t + (n > 1 ? x.d : 0); return { t: t, at: RK.at(t).yo, key: rHeading(t) }; });
+}
+function rRound(n) { return { rate: RTURNS ? RT_RATE[Math.min(n, 2) - 1] : RR.rate, discs: RMODE !== 'discs' ? MG.drops[Math.min(n, 2) - 1] : Math.min(RR.discs + RR.more * (n - 1), RR.max), good: RR.good, lead: RR.lead, perfect: 100 * n, ok: 50 * n, bonus: 500 * n }; }
 // (the user: Buddha's Revenge's game for it) the same discs, arrows and rings on the yoyo's path, round after round,
 // each faster; but a round is the whole trick, from the breakaway to its last mount, and then it starts again. A round
 // with every press PERFECT is a perfect Rancid Milk: it unlocks the Renegade.
 function rHeading(t) { var a = RK.at(t - 0.03).yo, b = RK.at(t + 0.03).yo, dx = b.x - a.x, dy = b.y - a.y; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
 function rHits(n, before, nb) {
+  if (RTURNS) return rTurnHits(n);
   var R = rRound(n), t0 = 0.6, t1 = RK.total - 0.35, gap = BR.gap * R.rate, count = R.discs;
   function spread(k) {
     var slack = t1 - t0 - (k - 1) * gap, u = [];
