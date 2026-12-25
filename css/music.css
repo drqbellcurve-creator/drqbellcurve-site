@@ -23,7 +23,7 @@
   display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 5px 8px;
   color: #fff; background: var(--blue); border: 2px solid var(--red); font: 12px/1.2 "Times New Roman", Times, serif;
   /* closed: rolled up against the end of the line; opening unrolls it to the right */
-  clip-path: inset(0 100% 0 0); visibility: hidden; transition: clip-path .3s ease, visibility 0s linear .3s;
+  clip-path: inset(0 100% 0 0); visibility: hidden; transition: clip-path .3s ease, visibility 0s linear .3s, width 0s linear .3s;
 }
 .mu-panel.open { clip-path: inset(-4px -190px -100px -190px); visibility: visible; transition: clip-path .3s ease; }   /* (room for the song list beside it) */
 .mu-panel.mu-quick { transition: none; }
@@ -72,19 +72,17 @@
 .mu-name { cursor: pointer; }
 .mu-name:focus-visible { outline: 1px dotted #fff; outline-offset: 1px; }
 .mu-list {
-  position: absolute; top: -2px; left: calc(100% + 10px); z-index: 31; width: 160px; height: 240px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  position: absolute; top: -2px; left: calc(100% + 10px); z-index: 31; width: 0; height: 240px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
   background: var(--blue); border: 2px solid var(--red);
-  clip-path: inset(0 100% 0 0); visibility: hidden; transition: clip-path .3s ease, visibility 0s linear .3s;
+  clip-path: inset(0 100% 0 0); visibility: hidden; transition: clip-path .3s ease, visibility 0s linear .3s, width 0s linear .3s;
 }
 @supports not selector(::-webkit-scrollbar) { .mu-list { scrollbar-width: thin; scrollbar-color: rgb(160, 200, 255) rgba(160, 200, 255, .22); } }
 .mu-list::-webkit-scrollbar { width: 4px; }
 .mu-list::-webkit-scrollbar-button { display: none; height: 0; }
 .mu-list::-webkit-scrollbar-track { background: rgba(160, 200, 255, .22); }
 .mu-list::-webkit-scrollbar-thumb { background: rgb(160, 200, 255); }
-.mu-list.open { clip-path: inset(0 0 0 0); visibility: visible; transition: clip-path .3s ease; }
+.mu-list.open { width: 160px; clip-path: inset(0 0 0 0); visibility: visible; transition: clip-path .3s ease; }
 .mu-list.mu-quick { transition: none; }
-.mu-lleft .mu-list { left: auto; right: calc(100% + 10px); clip-path: inset(0 0 0 100%); }
-.mu-lleft .mu-list.open { clip-path: inset(0 0 0 0); }
 html .mu-list .mu-song { display: flex; align-items: baseline; width: 100%; margin: 0; padding: 4px 6px 4px 2px; text-align: left; cursor: pointer;
   font: 12.5px/1.25 "Times New Roman", Times, serif; color: #fff; background: transparent; border: 0; border-bottom: 1px solid rgba(160, 200, 255, .55); border-radius: 0;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

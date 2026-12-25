@@ -42,7 +42,8 @@
     // the column: from the header line down, a little way out to the right of the page's column. It never scrolls:
     // it's as tall as what's open in it, past the page's foot if need be, with some blue below the last box
     '.arc-col{position:absolute;top:100%;left:calc(100% + 12px);width:160px;z-index:30;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding-bottom:48px}' +
-    '.arc-col.under{position:static;width:auto;margin:0 0 18px;padding-bottom:0}' +
+    // (nothing open in it: no width, so a zoomed-in page doesn't scroll sideways to nothing)
+    '.arc-col:not(.ph):not(:has(>.arc-sec:not([hidden]))){width:0;padding:0}' +
     // (it hangs from the header, whose own b, span and img looks mustn't reach in)
     '.index-head .arc-col b,.index-head .arc-col span{display:inline;font-size:inherit;line-height:inherit;font-family:inherit;color:inherit}' +
     // a box: the music player's thick red frame; inside, yellow and white only
@@ -124,8 +125,6 @@
     '.arc-cerr{margin:4px 0 0;font:italic 12px "Times New Roman",Times,serif;color:rgb(255,140,120)}.arc-cerr:empty{display:none}' +
     // phones: the lobby and chat under the leaderboard, to read
     '.arc-col.ph{position:static;width:auto;margin:0 0 18px;padding-bottom:0}' +
-    // no room beside the page's column (and no leaderboard to go under): just inside it, under the line's right end
-    '.arc-col.inside{left:auto;right:0}' +
     '.arc-collcv{display:block;width:100%;image-rendering:pixelated}' +
     // the Chat title's own username (a plain yellow link), and yours in the chat
     '.arc-hchat{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:4px}' +
@@ -185,8 +184,8 @@
     a.onfinish = function () { if (sec.anim !== a) return; sec.anim = null; el.classList.remove('moving'); if (!sec.open) el.hidden = true; };
   }
   S.col = col;
-  // beside the page's column, from the header line; no room there: under the leaderboard (the arcade), else just
-  // inside the page's column under the line's right end
+  // beside the page's column, from the header line, always (the user, 2026-12-25): zoomed in, the window's edge may cut
+  // it off (the page scrolls sideways to it), but it never moves into the middle column
   function place() {
     if (phone) return;
     head = document.querySelector('main .index-head');
@@ -194,18 +193,14 @@
     if (!head && gf) {   // (the entrance: beside its GIF, from the GIF's top)
       var host = gf.parentNode;
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-      col.classList.remove('under', 'inside'); col.style.top = gf.offsetTop + 'px';
+      col.style.top = gf.offsetTop + 'px';
       if (col.parentNode !== host) host.appendChild(col);
       return;
     }
     col.style.top = '';
     if (!head) { col.remove(); return; }
     if (getComputedStyle(head).position === 'static') head.style.position = 'relative';
-    var lb = document.querySelector('.lbbox'), r = head.getBoundingClientRect(), fits = r.right + 12 + 160 + 8 <= document.documentElement.clientWidth;
-    col.classList.toggle('under', !fits && !!lb);
-    col.classList.toggle('inside', !fits && !lb);
-    if (!fits && lb) { if (col.previousSibling !== lb) lb.parentNode.insertBefore(col, lb.nextSibling); }
-    else if (col.parentNode !== head) head.appendChild(col);
+    if (col.parentNode !== head) head.appendChild(col);
   }
   if (phone) { var lbp = document.querySelector('.lbbox') || document.querySelector('main .entry'); if (lbp) lbp.parentNode.insertBefore(col, lbp.nextSibling); }
   else place();
