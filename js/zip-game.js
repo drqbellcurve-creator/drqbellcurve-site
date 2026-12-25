@@ -66,8 +66,7 @@ var BEST_KEY = 'zipShotBest';
 var HITMAN = { round: 5 }, MARMOT = { quins: 3 }, PEAK = { score: 500000 }, DARK = { round: 12 }, GRAIL = { prims: 5 }, GENESIS = { rep: 4 };
 var GRIND = { score: 1000000 }, Y888 = { quads: 2 };
 // (the user, 2026-12-20) Addiction: ADDICT.secs of time made up in one game (all the trick time rewards together);
-// Pyro: in one game, a Yuuki Slack run with three quintuples, an Escolar with a quintuple on both bars, and a Jens
-// quintuple; Turbo Bumble Bee: a triple zip (3 or more hits in one zip) three zips in a row; 44Clash Cube: a final
+// Pyro: winning a live best of 5 in Buddha 1v1 (the user, 2026-12-25; js/buddha1v1.js, through ZIP_YOYO.unlock); Turbo Bumble Bee: a triple zip (3 or more hits in one zip) three zips in a row; 44Clash Cube: a final
 // score with two 4s next to each other in it (the digits, leaving out the commas: 144,000 or 14,450 both count)
 var ADDICT = { secs: 20 }, BEE = { run: 3 };
 var UNLOCKS = { hitman: { key: 'zipHitman', name: 'HITMAN' }, freehand: { key: 'zipFreehand', name: 'FREEHAND 1' }, marmot: { key: 'zipMarmot', name: 'WOOLY MARMOT' },
@@ -103,7 +102,7 @@ var COLL_SLOTS = 15, YOYO_NAMES = { red: 'RED ZIP' };
 // a very blurry glimpse behind the question mark, for these while they're locked
 // what unlocks each of them, shown at the foot of the box while the pointer's on its blur
 var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
-  peak: '500,000', darkmagic: 'Buddha round 12', project: 'Submit a trick in the Trick Lab', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max 3Yuuki 2Escolar 1Jens', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '5x ZIP', y888: 'Three 8s, three faces' };
+  peak: '500,000', darkmagic: 'Buddha round 12', project: 'Submit a trick in the Trick Lab', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Win a live Buddha 1v1', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '5x ZIP', y888: 'Three 8s, three faces' };
 var TEASE = { hitman: 'assets/blur-hitman.png?v=5', freehand: 'assets/blur-freehand.png?v=5', marmot: 'assets/blur-woolymarmot.png?v=5', peak: 'assets/blur-peak.png?v=6', grind: 'assets/blur-grindmachine2.png?v=5', renegade: 'assets/blur-renegade.png?v=5',
   darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-grail.png', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
   addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
@@ -707,8 +706,6 @@ function hit(t) {
 
 // a trick's time reward: added to the clock, and counted for Addiction
 function addTime(sec) { s.time += sec; s.gained = (s.gained || 0) + sec; if (s.gained >= ADDICT.secs && !PRACTICE) toUnlock('addiction'); }
-// Pyro: its three parts, each once in the game
-function pyroPart(kind) { if (PRACTICE || unlocked.pyro) return; s.pyro = s.pyro || {}; s.pyro[kind] = true; if (s.pyro.yuuki && s.pyro.escolar && s.pyro.jens) toUnlock('pyro'); }
 // a yoyo won: announced as soon as no trick is on (in the order they came)
 function toUnlock(n) { if (unlocked[n]) return; s.toUnlock = s.toUnlock || []; if (s.toUnlock.indexOf(n) < 0) s.toUnlock.push(n); }
 // 888 07: "an 8" on three different characters in one game. Two quadruples (or better) on Jens, Escolar or Yuuki
@@ -795,7 +792,7 @@ function finishTrick() {
     s.score += bonus;
     c.title = TRICK_NAMES[c.wraps];
     // three Jens quintuples in one game: the Wooly Marmot (announced once the combo's over)
-    if (c.wraps === 5) { pyroPart('jens'); s.jensQuins = (s.jensQuins || 0) + 1; if (s.jensQuins >= MARMOT.quins && !unlocked.marmot) c.unlocks = 'marmot'; }
+    if (c.wraps === 5) { s.jensQuins = (s.jensQuins || 0) + 1; if (s.jensQuins >= MARMOT.quins && !unlocked.marmot) c.unlocks = 'marmot'; }
     c.sub = '+' + fmt(bonus) + '   ·   Jens worth ' + fmt(JENS.pts * c.wraps);
     var extra = TRICK_TIME[c.wraps] || 0;
     if (extra) { addTime(extra); c.sub += '   ·   +' + extra + ' sec'; }
@@ -983,7 +980,6 @@ function escLand(last) {
   var c = s.trick, n = last === 'eiffel' ? 2 : 1, extra = ESC_TIME[c.wraps] || 0;
   var p1 = escPay1(), total = p1, line, combo = '';
   if (n === 2) {
-    if (c.wraps === 5 && c.wraps2 === 5) pyroPart('escolar');
     if (c.wraps === 5 && c.wraps2 === 5 && !unlocked.freehand) c.unlocks = 'freehand';   // a quintuple on both bars: the Freehand 1
     var m = ESC.eiffel[c.wraps2], more = p1 * (m - 1);
     total = p1 * m; s.score += more; floatText('+' + fmt(more), s.yo.x, s.yo.y - 30);
@@ -1119,7 +1115,6 @@ function yuStop() {
   c.stopped = Math.max(0, c.level); c.st = 0; c.bar = false;
   SFX.press();
   countQuad('yuuki', w);
-  if (w === 5) { c.quins = (c.quins || 0) + 1; if (c.quins >= 3) pyroPart('yuuki'); }
   if (c.barN === 1) {
     c.wraps = w;
     if (w < need) { escMiss(); return; }
@@ -2608,9 +2603,9 @@ if (OPEN) document.addEventListener('DOMContentLoaded', function () {
 // (the arcade's other games: the yoyo picked, and any yoyo's picture by name)
 window.ZIP_YOYO = { now: function () { return yoyoNow(); }, img: function (n) { return n && n !== 'red' ? yoyoImgOf(n) : yoyoImg; }, ready: ready, onPick: [],
   // (the side column's collection picks through these: not mid-round on ZIP's own tab)
-  // (the Trick Laboratory: a yoyo won there, and ZIP's announcement of it, t seconds in, on a canvas set to ZIP's own
+  // (the Trick Laboratory and Buddha 1v1: a yoyo won there, and ZIP's announcement of it, t seconds in, on a canvas set to ZIP's own
   // 1045 x 640; unlock is false if it was already won, drawUnlock false once it's over)
-  unlock: function (n) { if (!UNLOCKS[n] || isUnlocked(n)) return false; unlockYoyo(n); SFX.win(5); return true; },
+  unlock: function (n, quiet) { if (!UNLOCKS[n] || isUnlocked(n)) return false; unlockYoyo(n); if (!quiet) SFX.win(5); return true; },
   drawUnlock: function (n, t, to) { var was = g; g = to; try { drawUnlock({ t: t, name: n }); } finally { g = was; } return t <= UNLOCK_T; },
   pick: function (n) { unlocked[n] = isUnlocked(n); if (unlocked[n]) pickYoyo(n); },
   // (the side column, after a yoyo came or went through the chat: read the collection again; his yoyo given away: red)
@@ -2703,7 +2698,7 @@ function frame(ts) {
 newState('title');
 if (PRACTICE) { newState('play'); s.practiceWait = true; }
 // for testing (a page that sets window.ZIP_TEST): the game's state
-if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, specialKinds: specialKinds, unlocked: unlocked, addTime: addTime, pyroPart: pyroPart, fire: fire, endRound: endRound, startTrick: startTrick, pickTrickGame: pickTrickGame, labGames: function () { return LAB_GAMES; } };
+if (window.ZIP_TEST) window.ZIP_TEST = { state: function () { return s; }, special: special, hit: hit, trickLook: trickLook, specialKinds: specialKinds, unlocked: unlocked, addTime: addTime, fire: fire, endRound: endRound, startTrick: startTrick, pickTrickGame: pickTrickGame, labGames: function () { return LAB_GAMES; } };
 boardsBox();
 lbRequest('GET', null, function () {});   // fill the leaderboard box below the game
 setInterval(function () { if (s.mode !== 'play') lbRequest('GET', null, function () {}); }, 60000);   // and keep it live

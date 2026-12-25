@@ -262,7 +262,7 @@
     darkmagic: 'assets/blur-darkmagic.png?v=5', project: 'assets/blur-project.png?v=6', goodevil: 'assets/blur-grail.png', genesis: 'assets/blur-genesis.png?v=6', y888: 'assets/blur-888.png?v=6',
     addiction: 'assets/blur-addiction.png', pyro: 'assets/blur-pyro.png', bumblebee: 'assets/blur-bumblebee.png', clashcube: 'assets/blur-clashcube.png' };
   var TEASE_HOW = { hitman: 'Buddha round 5', freehand: 'Escolar max', marmot: 'Quintuple or Nothing x3', genesis: 'Yuuki Slack',
-    peak: '500,000', darkmagic: 'Buddha round 12', project: 'Submit a trick in the Trick Lab', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Max 3Yuuki 2Escolar 1Jens', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '5x ZIP', y888: 'Three 8s, three faces' };
+    peak: '500,000', darkmagic: 'Buddha round 12', project: 'Submit a trick in the Trick Lab', grind: '1,000,000', renegade: 'A perfect Rancid Milk', addiction: 'Make up 20 seconds', pyro: 'Win a live Buddha 1v1', bumblebee: 'Triple zip x3 in a row', clashcube: 'Finish on a 44', goodevil: '5x ZIP', y888: 'Three 8s, three faces' };
   var COLL_TOP = 24, COLL_ROW = 38, COLL_BOX = 34, COLL_FOOT = 24, SLOTS = 15, GK = 1.13;   // (GK: its pixels to a page pixel, about ZIP's)
   var imgs = {}, teases = {};
   function img(map, n, src) { if (!map[n]) { map[n] = new Image(); map[n].onload = function () { collRefresh(); }; map[n].src = src; } return map[n]; }

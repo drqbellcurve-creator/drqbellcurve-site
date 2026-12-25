@@ -477,7 +477,7 @@
     else if (m.t === 'match') {
       them.name = String(m.opp && m.opp.name || 'PLAYER').slice(0, 12); them.hitman = m.opp && m.opp.yoyo === 'hitman';
       them.yoyo = m.opp && /^[a-z0-9]{1,16}$/.test(m.opp.yoyo || '') ? m.opp.yoyo : 'red'; me.yoyo = myYoyo();
-      me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.overNext = false; M.forfeit = false; M.oppGone = false; SFX.start();
+      me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.newYoyo = ''; M.overNext = false; M.forfeit = false; M.oppGone = false; SFX.start();
     }
     else if (m.t === 'game') { if (m.n === 1) { me.wins = 0; them.wins = 0; } startGame(m.n, m.seed >>> 0); }
     else if (m.t === 'ev') them.queue.push({ tt: +m.tt, key: m.key });
@@ -489,6 +489,7 @@
       M.lapper = m.lap === 'you' ? me : m.lap === 'them' ? them : null;
       showResult(m.winner === 'you' ? me : m.winner === 'them' ? them : 'draw', M.lapper);
       M.overNext = !!m.over; M.lapRes = null;
+      if (m.over && m.winner === 'you') winPyro();
       // the match is won and the winner is still going: their victory lap
       if (M.lapper) { M.mode = 'lap'; M.t = 0; SFX.win(5); }
     }
@@ -504,7 +505,7 @@
       // comes with lapdone, then the result screen)
       if (them.phase !== 'snag') them.phase = 'done'; them.goT = 0;
       them.title = 'LEFT'; them.sub = 'A forfeit';
-      me.wins = m.wins[0]; them.wins = m.wins[1]; M.forfeit = true; M.overNext = true; M.lapRes = null;
+      me.wins = m.wins[0]; them.wins = m.wins[1]; M.forfeit = true; M.overNext = true; M.lapRes = null; winPyro();
       M.msg = 'YOU WIN BY FORFEIT'; M.msg2 = them.name + ' left the match';
       if (M.mode === 'play' && me.phase === 'run') { M.lapper = me; M.mode = 'lap'; M.t = 0; SFX.win(5); }
       else { M.lapper = null; M.mode = 'between'; M.t = 0; send({ t: 'snag', tt: me.tt || 0, round: me.round || 1, pts: me.pts || 0 }); }   // (not yet under way: no lap, the match ends)
@@ -515,7 +516,7 @@
     }
     else if (m.t === 'left' && m.forfeit) {
       [me, them].forEach(function (b) { if (b.phase === 'run' || b.goT > 0) { b.phase = 'done'; b.goT = 0; } });
-      me.wins = m.wins[0]; them.wins = m.wins[1]; M.winner = me; M.forfeit = true; M.lapper = null; M.lapRes = { mine: m.mine };
+      me.wins = m.wins[0]; them.wins = m.wins[1]; M.winner = me; M.forfeit = true; M.lapper = null; M.lapRes = { mine: m.mine }; winPyro();
       if (m.boards) scores.data = m.boards;
       if (m.mine && m.mine.counted) LB.mine = { name: m.mine.name, score: m.mine.score };
       M.mode = 'over'; M.t = 0; SFX.win(5);
@@ -525,6 +526,9 @@
       gone(them.name + (mid ? ' left the match: it’s yours' : ' has gone'));
     }
   }
+  // (the user, 2026-12-25) a live best of 5 won (a forfeit too): the Pyro yoyo, once. It's theirs the moment the match is
+  // decided; ZIP's announcement of it comes over the match's end screen
+  function winPyro() { var Z = window.ZIP_YOYO; if (Z && Z.unlock && Z.unlock('pyro', true)) M.newYoyo = 'pyro'; }
   // the arcade's messages for this game (window.ARCADE passes them on): the shared queue's, and a match's
   function arcNet(m) {
     if (m.t === 'queued') { if (M.mode === 'title' || M.mode === 'connecting' || M.mode === 'name' || M.mode === 'gone' || M.mode === 'lobby') { M.viaArc = true; M.online = true; M.solo = null; M.mode = 'lobby'; M.t = 0; M.ask = ''; } return; }
@@ -883,6 +887,12 @@
       }
       if (M.oppGone && !M.forfeit) t(them.name + ' has gone', TOP + PH - 52, 18, 'rgba(255, 229, 41, .8)');
       if (M.t > 1 && blink) t(M.forfeit || M.oppGone ? 'Press ← to leave' : 'Press ↑ for a rematch   ·   ← to leave', TOP + PH - 22, 22);
+      if (M.newYoyo) {   // (a yoyo just won: ZIP's announcement, then the end screen)
+        ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = COL.blue; ctx.fillRect(0, TOP, CW, PH); ctx.globalAlpha = 1;
+        ctx.scale(CW / 1045, CW / 1045);
+        if (!window.ZIP_YOYO.drawUnlock(M.newYoyo, M.t, ctx)) M.newYoyo = '';
+        ctx.restore();
+      }
     }
   }
   /* -- the high scores (the server's GET /scores: { all: top 10, today: top 5 }) -- */
