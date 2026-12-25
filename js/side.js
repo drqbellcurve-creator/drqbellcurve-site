@@ -274,7 +274,7 @@
       var cc = Math.floor(px / (c.clientWidth / 3)), row = Math.floor((py - COLL_TOP) / COLL_ROW), i = row * 3 + cc;
       return py >= COLL_TOP && row < Math.ceil(SLOTS / 3) && cc >= 0 && cc < 3 && i < SLOTS ? i : -1;
     }
-    c.addEventListener('mousemove', function (e) { var i = hoverAt(e); if (i !== coll.hover) { coll.hover = i; collRefresh(); } c.style.cursor = pickable(i) ? 'pointer' : 'default'; c.title = i >= 0 && COLLECTION[i] && have(COLLECTION[i]) && !phone ? 'Click to use it. Drag it into the chat to send it to someone' : ''; });
+    c.addEventListener('mousemove', function (e) { var i = hoverAt(e); if (i !== coll.hover) { coll.hover = i; collRefresh(); } c.style.cursor = pickable(i) ? 'pointer' : 'default'; c.title = i >= 0 && COLLECTION[i] && have(COLLECTION[i]) && !phone ? (pickable(i) ? 'Click to use it.' : 'Pause the game to switch to it.') + ' Drag it into the chat to send it to someone' : ''; });
     c.addEventListener('mouseleave', function () { if (coll.hover !== -1) { coll.hover = -1; collRefresh(); } });
     c.addEventListener('click', function (e) { if (coll.dragged) { coll.dragged = false; return; } var i = hoverAt(e); if (pickable(i)) pick(COLLECTION[i]); });
     // (2026-12-23) press on a yoyo you've got and move: drag it into the chat to send it (a press that doesn't move is a click)
