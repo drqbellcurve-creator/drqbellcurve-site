@@ -43,7 +43,11 @@
   var bodyIn = form.querySelector('#sa-body'), count = form.querySelector('.sa-count'), pics = form.querySelector('.sa-pics');
   var fileIn = form.querySelector('#sa-file'), ytIn = form.querySelector('#sa-yt'), ytPrev = form.querySelector('.sa-ytprev');
   var status = form.querySelector('.sa-status'), trap = form.querySelector('.sa-website');
-  var chosen = [];   // [{ blob, name, url }]
+  // (the user, 2026-12-25) the page swaps in without a reload (js/nav.js), so the music plays on. What's been written is kept
+  // while they look around the site, and is there again when they come back (not after a refresh, or once it's sent)
+  var draft = window.DRQdraft = window.DRQdraft || { text: {}, chosen: [] };
+  var chosen = draft.chosen;   // [{ blob, name, url }]
+  function here() { return document.contains(box); }   // (false once another page has been swapped in)
   var preview = null;
 
   function say(el, msg, bad) { el.textContent = msg; el.classList.toggle('sa-bad', !!bad); }
@@ -73,6 +77,9 @@
     if (id) { var im = new Image(); im.alt = 'Video preview'; im.src = 'https://img.youtube.com/vi/' + id + '/mqdefault.jpg'; ytPrev.appendChild(im); }
   }
   ytIn.addEventListener('input', showVideo);
+  var FIELDS = { title: titleIn, author: authorIn, email: emailIn, body: bodyIn, link: ytIn };
+  function keep() { Object.keys(FIELDS).forEach(function (k) { draft.text[k] = FIELDS[k].value; }); }
+  form.addEventListener('input', keep);
 
   // the pictures, numbered as the writer refers to them: [IMAGE 1], [IMAGE 2], ...
   function drawPics() {
@@ -126,6 +133,9 @@
     }, Promise.resolve());
   });
 
+  Object.keys(FIELDS).forEach(function (k) { if (draft.text[k]) FIELDS[k].value = draft.text[k]; });
+  showCount(); showVideo(); drawPics();
+
   function values() {
     return { title: titleIn.value.trim(), author: authorIn.value.trim(), email: emailIn.value.trim(), body: bodyIn.value.trim(), link: ytIn.value.trim() };
   }
@@ -169,7 +179,7 @@
     if (head) head.textContent = headText;
     window.scrollTo(0, 0);
   }
-  window.addEventListener('popstate', function () { if (preview) showEdit(); });
+  window.addEventListener('popstate', function pop() { if (!here()) { window.removeEventListener('popstate', pop); return; } if (preview) showEdit(); });
   form.addEventListener('submit', function (e) { e.preventDefault(); showPreview(); });
 
   function submit(v, edit, send, st) {
@@ -183,6 +193,8 @@
       .then(function (res) {
         if (!res.ok || !res.j.ok) { edit.disabled = send.disabled = false; say(st, res.j.error || 'Something went wrong. Please try again.', true); return; }
         chosen.forEach(function (c) { URL.revokeObjectURL(c.url); });
+        if (window.DRQdraft === draft) window.DRQdraft = null;
+        if (!here()) return;   // (sent, but they've gone to another page meanwhile)
         try { history.replaceState(null, ''); } catch (e) {}
         if (preview) { preview.remove(); preview = null; }
         if (head) head.textContent = headText;

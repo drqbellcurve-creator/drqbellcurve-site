@@ -8,11 +8,11 @@
   var desk = window.matchMedia && matchMedia('(min-width: 821px) and (hover: hover) and (pointer: fine)').matches;
   if (!desk || !window.fetch || !window.DOMParser || !history.pushState || window.DRQgo) return;
   // the games page swaps too (the user, 2026-12-25): js/life.js, loaded with it, stops everything its games started on leaving.
-  // pages that always load normally: the article form keeps its own state; the phone welcome page
+  // The article form too (js/submit.js keeps its draft). Pages that always load normally: the phone welcome page
   // is a different site layout. The store's pages swap like the rest (2026-12-23: the music carries on from product to
   // product); only the pages Stripe sends buyers back to load normally (they're only ever reached from Stripe, and the
   // thank-you page empties the cart)
-  var HARD = ['submit.html', 'buddha1v1.html', 'welcome_dear_friend.html', 'thanks.html', 'cancelled.html'];
+  var HARD = ['buddha1v1.html', 'welcome_dear_friend.html', 'thanks.html', 'cancelled.html'];
   // scripts that stay running from page to page (the player and this) and aren't run again
   var KEEP = /(^|\/)js\/(playlist|music|nav|lobby|side)\.js(\?|$)/;
   var busy = 0, added = [];
