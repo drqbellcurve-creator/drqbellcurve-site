@@ -48,6 +48,10 @@ img, video, canvas { max-width: 100%; }
 .side .logo { display: block; line-height: 0; }
 .side .logo:hover { background: transparent; }
 .side .logo img { width: 100%; height: auto; }
+/* (the user, 2026-12-25) it lights up a little on hover, as the logo on HQ's photo does, but softer and with no white edge */
+.side .logo img { transition: filter .15s; }
+@media (hover: hover) { .side .logo:hover img { filter: saturate(1.25) brightness(1.1); } }
+.side .logo:focus-visible img { filter: saturate(1.25) brightness(1.1); }
 .side .motto { margin: 2px 0 0; font-style: italic; color: var(--yellow); font-size: 14px; line-height: 1.35; }
 .side hr { border: 0; border-top: 2px solid var(--red); margin: 10px 0 12px; }
 .side nav { font-size: 20px; line-height: 1.42; }
