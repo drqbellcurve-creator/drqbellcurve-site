@@ -724,17 +724,19 @@
           : res.winner === 'poster' ? mc.taker + ' couldn’t beat your Best of 3: you won ' + res.wins[1] + '–' + res.wins[0]
           : mc.taker + ' drew your Best of 3';
       }
+      // who's waiting in the lobby, not counting you or anyone already asked
+      var waitName = lobby.name, waitN = 1;
+      if (arc()) { var q = (arc().queueList() || []).filter(function (e) { return e.game === 'buddha' && !e.mine && !e.busy; }); waitN = q.length; waitName = waitN ? q[0].name + (waitN > 1 ? ' and ' + (waitN - 1) + ' more' : '') : ''; }
       // the menu's rows: [text, size, colour, gap above]
       var rows = [
-        [arc() ? (arcWait ? (M.ask ? 'Asking ' + M.ask + '... cancel' : 'Waiting... cancel') : 'Press ↑ to join live game') : 'Press ↑ to play someone online', 21, null, 0, arc() ? 'find' : 'up'], [arc() ? (arcWait ? lobbyCount() : 'Join Buddha 1v1 lobby') : 'Battle someone live', 15, dim, arc() ? 30 : 19],
+        [arc() ? (arcWait ? (M.ask ? 'Asking ' + M.ask + '... cancel' : 'Waiting... cancel') : 'Press ↑ to join live game') : 'Press ↑ to play someone online', 21, null, 0, arc() ? 'find' : 'up'], // (the user, 2026-12-25: with someone waiting, the "!" and their name under the button, as in the lobby panel)
+        arc() && !arcWait && waitName ? [waitName + (waitN > 1 ? ' are waiting' : ' is waiting'), 17, null, 30, 'wait']
+          : [arc() ? (arcWait ? lobbyCount() : 'Join Buddha 1v1 lobby') : 'Battle someone live', 15, dim, arc() ? 30 : 19],
         ['Press ↓ to leave a Best of 3', 21, null, 30], ['Set 3 scores for anyone to beat', 15, dim, 19],
         ['Press → to beat a Best of 3', 21, null, 30], ['', 15, dim, 19, 'badge'],
         ['Press ← to practise', 21, null, 30], ['Play on your own: the score isn’t kept', 15, dim, 19]
       ];
       if (ml) rows.push([ml, 15, 'rgba(255, 229, 41, .85)', 36]);
-      var waitName = lobby.name;
-      var bang = false;
-      if (arc()) { var q = (arc().queueList() || []).filter(function (e) { return e.game === 'buddha' && !e.mine; }); waitName = q.length ? q[0].name + (q.length > 1 ? ' and ' + (q.length - 1) + ' more' : '') : ''; bang = q.some(function (e) { return !e.busy; }); }
       if (waitName && !arc()) rows.push([waitName + ' is waiting', 19, null, ml ? 26 : 36, 'wait']);
       var bw = 0, bh = 0, r, wd;
       function rowW(r) {
@@ -758,15 +760,6 @@
           findBtn = { x: bx - 2, y: yy - 25, w: fw, h: fh };
           ctx.fillStyle = COL.yellow; ctx.fillRect(findBtn.x, findBtn.y, fw, fh);
           if (arcWait || blink) { ctx.fillStyle = COL.blue; ctx.textAlign = 'center'; ctx.fillText(r[0], findBtn.x + fw / 2, yy - 2); ctx.textAlign = 'left'; }   // (its words flash, as ZIP's Press ↑ to start)
-          // someone's waiting (the user, 2026-12-25): the red "!" on the button's corner, beating like the menu's (its own tab has
-          // none while it's open)
-          if (bang) {
-            var beat = 1 + 0.18 * (0.5 - 0.5 * Math.cos(Date.now() / 1000 * Math.PI)), gx = findBtn.x + fw - 1, gy = findBtn.y + 1;
-            ctx.save(); ctx.translate(gx, gy); ctx.scale(beat, beat);
-            ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fillStyle = COL.blue; ctx.fill();
-            ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, Math.PI * 2); ctx.fillStyle = COL.red; ctx.fill();
-            ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText('!', 0, 5.5); ctx.restore();
-          }
         }
         else if (r[4] === 'badge') {
           var wa = ctx.measureText(badgeA).width; ctx.fillText(badgeA, bx, yy);
@@ -779,8 +772,10 @@
           ctx.textAlign = 'left'; ctx.font = 'bold 15px ' + FONT; ctx.fillStyle = dim; ctx.fillText(badgeB, bdx + bdw, yy);
         } else if (r[4] === 'wait') {
           // someone already waiting in the lobby: a red "!" like the menu's, then their name
-          ctx.beginPath(); ctx.arc(bx + 11, yy - 7, 11, 0, Math.PI * 2); ctx.fillStyle = COL.red; ctx.fill();
-          ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText('!', bx + 11, yy - 1);
+          // (beating, as the menu's does)
+          ctx.save(); ctx.translate(bx + 11, yy - 6); var beat = (arc() ? 0.86 : 1) * (1 + 0.12 * (0.5 - 0.5 * Math.cos(Date.now() / 1000 * Math.PI))); ctx.scale(beat, beat);
+          ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fillStyle = COL.red; ctx.fill();
+          ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText('!', 0, 5.5); ctx.restore();
           ctx.font = 'bold ' + r[1] + 'px ' + FONT; ctx.textAlign = 'left'; ctx.fillStyle = COL.yellow; ctx.fillText(r[0], bx + 30, yy);
         } else ctx.fillText(r[0], bx, yy);
       }
