@@ -88,6 +88,7 @@
     [].forEach.call(tabs.children, function (b) { var on = b.getAttribute('data-g') === g; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
     if (window.ZIP_PAUSE) window.ZIP_PAUSE.set('tab', g !== 'zip');
     if (A.onTab) A.onTab(g);
+    if (window.DRQlobby) window.DRQlobby.mark();   // (the "!": on the Buddha tab, or, once it's open, in its game)
     // (the Trick Library's address names its trick: ?game=library&trick=...; old ?game=rancid / yuuki links still land on it)
     var q = g === 'zip' ? '' : '?game=' + g + (g === 'library' ? '&trick=' + (window.ARCADE_SHOW ? window.ARCADE_SHOW.trick() : 'rancid') : '');
     if (!first) try { history.replaceState(null, '', location.pathname + q); } catch (e) {}

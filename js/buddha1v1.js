@@ -733,7 +733,8 @@
       ];
       if (ml) rows.push([ml, 15, 'rgba(255, 229, 41, .85)', 36]);
       var waitName = lobby.name;
-      if (arc()) { var q = (arc().queueList() || []).filter(function (e) { return e.game === 'buddha' && !e.mine; }); waitName = q.length ? q[0].name + (q.length > 1 ? ' and ' + (q.length - 1) + ' more' : '') : ''; }
+      var bang = false;
+      if (arc()) { var q = (arc().queueList() || []).filter(function (e) { return e.game === 'buddha' && !e.mine; }); waitName = q.length ? q[0].name + (q.length > 1 ? ' and ' + (q.length - 1) + ' more' : '') : ''; bang = q.some(function (e) { return !e.busy; }); }
       if (waitName && !arc()) rows.push([waitName + ' is waiting', 19, null, ml ? 26 : 36, 'wait']);
       var bw = 0, bh = 0, r, wd;
       function rowW(r) {
@@ -757,6 +758,15 @@
           findBtn = { x: bx - 2, y: yy - 25, w: fw, h: fh };
           ctx.fillStyle = COL.yellow; ctx.fillRect(findBtn.x, findBtn.y, fw, fh);
           if (arcWait || blink) { ctx.fillStyle = COL.blue; ctx.textAlign = 'center'; ctx.fillText(r[0], findBtn.x + fw / 2, yy - 2); ctx.textAlign = 'left'; }   // (its words flash, as ZIP's Press ↑ to start)
+          // someone's waiting (the user, 2026-12-25): the red "!" on the button's corner, beating like the menu's (its own tab has
+          // none while it's open)
+          if (bang) {
+            var beat = 1 + 0.18 * (0.5 - 0.5 * Math.cos(Date.now() / 1000 * Math.PI)), gx = findBtn.x + fw - 1, gy = findBtn.y + 1;
+            ctx.save(); ctx.translate(gx, gy); ctx.scale(beat, beat);
+            ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fillStyle = COL.blue; ctx.fill();
+            ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, Math.PI * 2); ctx.fillStyle = COL.red; ctx.fill();
+            ctx.font = 'bold 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff'; ctx.fillText('!', 0, 5.5); ctx.restore();
+          }
         }
         else if (r[4] === 'badge') {
           var wa = ctx.measureText(badgeA).width; ctx.fillText(badgeA, bx, yy);

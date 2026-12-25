@@ -22,9 +22,9 @@
   // 2026-12-25). The side column's own connection knows at once, and which one is you (never marked); else the list asked for here
   function mark() {
     var S = window.DRQside, list = S && S.online && S.online() ? S.queueList().filter(function (e) { return !e.mine; }) : polled;
-    var tabs = !!document.querySelector('.arc-tab[data-g="buddha"]'), waiting = list.filter(function (e) { return !e.busy; }).length;
+    var tabs = !!window.ARCADE && !!document.querySelector('.arc-tab[data-g="buddha"]'), waiting = list.filter(function (e) { return !e.busy; }).length;
     [].forEach.call(document.querySelectorAll('.side nav a[href="zip.html"], .arc-tab[data-g="buddha"]'), function (a) {
-      var b = a.querySelector('.arc-n'), n = a.tagName === 'A' && tabs ? 0 : waiting;
+      var b = a.querySelector('.arc-n'), n = tabs && (a.tagName === 'A' || window.ARCADE.tab === 'buddha') ? 0 : waiting;   // (on the Buddha tab: on the game's own join button, js/buddha1v1.js)
       a.classList.add('arc-link-n');
       if (n && !b) { b = document.createElement('span'); b.className = 'arc-n'; a.appendChild(b); }
       if (!n && b) b.remove();
