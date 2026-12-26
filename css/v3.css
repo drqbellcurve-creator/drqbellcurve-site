@@ -624,7 +624,7 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 /* YQ-YQs on phones (the user, 2026-12-26): the GIF zoomed in on where the yoyos travel (108-474 x 83-363 of its 640 x 480, over
    all 189 frames), centred, 5% clear of the sides at their widest, so they're never cut off */
 @media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none) {
-  .entry.yqsq .ballsq img { position: absolute; width: 157%; height: auto; max-width: none; left: calc(50% - 71.4%); top: 50%; transform: translateY(-46.46%); }
+  .entry.yqsq .ballsq img { position: absolute; width: 149%; height: auto; max-width: none; left: calc(50% - 67.8%); top: 50%; transform: translateY(-46.46%); }
 }
 /* the Tiberius page: an empty box, waiting for its text (the user, 2026-12-26) */
 .entry.emptybox { min-height: 460px; box-sizing: border-box; }
