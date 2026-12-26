@@ -427,17 +427,6 @@
     collRefresh();
   }
   S.collRefresh = collRefresh;
-  // the words "YQYQ Collection" on a page (Home's announcement; the user, 2026-12-26): a link that opens the panel; on
-  // phones, which have no panel, they stay plain words
-  function collLinks() {
-    if (!secColl) return;
-    [].forEach.call(document.querySelectorAll('span.collopen'), function (s) {
-      var a = document.createElement('a'); a.href = '#'; a.className = 'collopen'; a.textContent = s.textContent;
-      a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (!secColl.open) collOpen(true); });
-      s.parentNode.replaceChild(a, s);
-    });
-  }
-  collLinks();
   S.collToggle = function () { collOpen(!(secColl && secColl.open)); };
   S.collIsOpen = function () { return !!(secColl && secColl.open); };
   window.addEventListener('storage', function (e) { if (e.key && /^zip/.test(e.key)) { collRefresh(); if (typeof drawLog === 'function' && log) drawLog(); } });   // (unlocked or picked in another tab)
@@ -861,7 +850,7 @@
   drawLobby(); drawLog();
   connect();
   // js/nav.js swapped the page: into the new page's header (the music bar, with the icons in it, moves by itself)
-  S.reattach = function () { place(); iconsIn(); collRefresh(); collLinks(); };
+  S.reattach = function () { place(); iconsIn(); collRefresh(); };
   // ... and the games page is in, its games running: what the address asked for (a Join or Accept from another page), or the
   // place in the lobby this connection already has, handed to the games
   S.arrived = function () {
