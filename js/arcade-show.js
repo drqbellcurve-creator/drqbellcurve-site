@@ -24,36 +24,6 @@
   var FEET = { x: PIC.x + PIC.w * PIC.s / 2, y: PIC.y + PIC.h * PIC.s };
   var TRAPEZE = { x: 484 + SPRITE.w / 2, y: 704 + SPRITE.h / 2 };
   var REST = [[{ x: 240, y: 641 }, { x: TRAPEZE.x, y: TRAPEZE.y + 4 }, { x: 786, y: 598 }], [{ x: TRAPEZE.x + 4, y: TRAPEZE.y - 3 }, { x: 789, y: 584 }]];
-  // Bubble Mode's Rancid Milk (the user, 2026-12-26): at rest and all through the trick the string is on his throwhand's
-  // pointing finger, never the thumb (CHARS.bubblepoint, below); that finger is lower, so his yoyo hangs lower at rest. The
-  // trick starts from that pose (LEAD: the swing out to its first frame) and settles back into it (SETTLE). His Yuuki Slack
-  // keeps the thumb, exactly as it was. (The phones' Trick Laboratory picture is this resting pose too.)
-  var BW = { x: 291, y: 712 }, BN = { x: 786, y: 598 }, LOW = { x: TRAPEZE.x - 15, y: TRAPEZE.y + 105 }, LEAD = 0.42, SETTLE = 0.3;
-  var BREST = [[BW, { x: LOW.x, y: LOW.y + 4 }, BN], [{ x: LOW.x + 4, y: LOW.y - 3 }, { x: 789, y: 584 }]];
-  function mix(a, b, u) { return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }; }
-  function soft(u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }
-  // a moment of a trick (its yoyo and strings), w of the way over to the resting pose: the string up to the yoyo goes to the
-  // side from his pointing finger, the rest of it to the side up to his other finger
-  function toRest(sc, w) {
-    if (w <= 0) return sc;
-    var back = sc.back.map(function (L, i) {
-      var n = L.length - 1, d = L.map(function (p) { return Math.hypot(p.x - sc.yo.x, p.y - sc.yo.y); });
-      if (i) { var a = BREST[1][0], b = BREST[1][1]; if (d[0] > d[n]) { a = b; b = BREST[1][0]; } return L.map(function (p, j) { return mix(p, mix(a, b, j / n), w); }); }
-      var m = 1; for (var j = 1; j < n; j++) if (d[j] < d[m]) m = j;
-      return L.map(function (p, j) { return mix(p, j <= m ? mix(BW, BREST[0][1], j / m) : mix(BREST[0][1], BN, (j - m) / (n - m)), w); });
-    });
-    return { yo: mix(sc.yo, LOW, w), back: back, front: sc.front };
-  }
-  // Rancid Milk's swing out: the string lets go of his other finger and the yoyo swings down and out round his throwhand,
-  // the string moving to where the trick holds it, to a stop where the trick begins (u: 0 to 1)
-  function swingOut(u) {
-    var A = RK.at(0), h1 = A.strs[0][0], e = soft(u), h = mix(BW, h1, e);
-    var a0 = Math.atan2(LOW.y - BW.y, LOW.x - BW.x), a1 = Math.atan2(A.yo.y - h1.y, A.yo.x - h1.x), r0 = Math.hypot(LOW.y - BW.y, LOW.x - BW.x), r1 = Math.hypot(A.yo.y - h1.y, A.yo.x - h1.x);
-    var an = a0 + (a1 - a0) * e, r = r0 + (r1 - r0) * e * e, yo = { x: h.x + Math.cos(an) * r, y: h.y + Math.sin(an) * r }, off = soft(u / 0.4);
-    var back = [[h, mix({ x: yo.x, y: yo.y + 4 }, yo, e)]];
-    if (off < 1) { back[0].push(mix(BN, yo, off)); back.push([{ x: yo.x + 4, y: yo.y - 3 }, mix(BREST[1][1], yo, off)]); }
-    return { yo: yo, back: back, front: [] };
-  }
   var REPS = 5, HOLD = 0.7;   // Yuuki Slack's reps (the user: 5); how long the end of a throw stays before he's back at rest
   // their speeds: Green Triangle at Escolar's, the swing in the 1.5 mount at Buddha's first-round pace (eased between the
   // two); Buddha's Revenge a little quicker than ZIP's first round: the breakaway and one rep, and it stays still in the
@@ -148,7 +118,7 @@
       return A.map(function (row, i) { return row[n] / row[i]; });
     }
     var wx = solve(P.map(function (q) { return q[1].x - BF.sim(q[0]).x; })), wy = solve(P.map(function (q) { return q[1].y - BF.sim(q[0]).y; }));
-    BF.kern = kern; BF.solve = solve;
+    BF.kern = kern;
     BF.warp = function (p) { var q = BF.sim(p); P.forEach(function (c, i) { var w = kern(p, c[0]); q.x += wx[i] * w; q.y += wy[i] * w; }); return q; };
   })();
   // (a stretch of string between two points that land exactly, a and b: scaled and turned as one)
@@ -181,12 +151,6 @@
     }
     return out;
   };
-  // the same fit, but the throwhand's three points (its thumb K, pointing finger W and curled fingers B) all on his pointing fingertip
-  (function () {
-    var P = BF.pts, T = P.map(function (q, i) { return i < 3 ? P[1][1] : q[1]; });
-    var wx = BF.solve(P.map(function (q, i) { return T[i].x - BF.sim(q[0]).x; })), wy = BF.solve(P.map(function (q, i) { return T[i].y - BF.sim(q[0]).y; }));
-    BF.point = function (p) { var q = BF.sim(p); P.forEach(function (c, i) { var w = BF.kern(p, c[0]); q.x += wx[i] * w; q.y += wy[i] * w; }); return q; };
-  })();
   CHARS.bubblefull = {
     pic: CHARS.bubble.pic,
     map: function (p) { var q = BF.warp(p); return { x: BF.at + (q.x - BF.cx) * BF.k, y: BF.pad + (q.y - BF.top) * BF.k }; },
@@ -199,17 +163,12 @@
     slackLine: function (L, yo) { var P = CHARS.bubblefull.place; return BF.slack(L, yo).map(P); }
   };
 
-  CHARS.bubblepoint = {
-    pic: CHARS.bubble.pic, drawPic: CHARS.bubblefull.drawPic, yoScale: CHARS.bubblefull.yoScale, place: CHARS.bubblefull.place,
-    map: function (p) { return CHARS.bubblefull.place(BF.point(p)); }
-  };
-
   /* ---------- the tricks in the dropdown ---------- */
   // engine: how it plays (its own clock); char: who does it; the card's lines (a Trick Laboratory trick will carry its
   // maker's username as its credit)
   var TRICKS = {
     rancid: { label: 'Rancid Milk', title: 'RANCID MILK', engine: 'rancid', char: 'zip', by: 'Spencer Berry', credit: 'milkandoj' },
-    rancidbubble: { label: 'Rancid Milk (Bubble Mode)', title: 'RANCID MILK', engine: 'rancid', char: 'bubblepoint', by: 'Spencer Berry', credit: 'milkandoj', textX: 840 },
+    rancidbubble: { label: 'Rancid Milk (Bubble Mode)', title: 'RANCID MILK', engine: 'rancid', char: 'bubblefull', by: 'Spencer Berry', credit: 'milkandoj', textX: 840 },
     yuuki: { label: 'Yuuki Slack', title: 'YUUKI SLACK', engine: 'yuuki', char: 'zip', by: 'Yuuki Spencer', credit: 'milkandoj' },
     yuukibubble: { label: 'Yuuki Slack (Bubble Mode)', title: 'YUUKI SLACK', engine: 'yuuki', char: 'bubblefull', by: 'Yuuki Spencer', credit: 'milkandoj', textX: 840, slack: true },
     green: { label: 'Green Triangle', title: 'GREEN TRIANGLE', engine: 'green', char: 'zip', by: 'Paul Escolar', credit: 'milkandoj' },
@@ -270,14 +229,14 @@
     sh.yoyo = yoyoName();
     var e = eng(sh);
     if (e === 'lab') { var lt = TRICKS[sh.kind]; if (!lt.flat) { labLoad(sh.kind, function () { throwIt(sh); }); return; } sh.run = { t: 0, end: -1, flat: lt.flat }; return; }
-    if (e === 'rancid') sh.run = { t: chr(sh) === CHARS.bubblepoint ? -LEAD : 0, end: -1 };
+    if (e === 'rancid') sh.run = { t: 0, end: -1 };
     else if (e === 'buddha') sh.run = { tt: 0, end: -1 };
     else if (e === 'green') sh.run = { seg: 'throw', tt: TK.ESC_THROW.a, end: -1 };
     else sh.run = { seg: 'm1', tt: YK.m1a, rep: 0, later: false, end: -1 };
   }
   function step(sh, dt) {
     var r = sh.run, e = eng(sh); if (!r) return;
-    if (r.end >= 0) { r.end += dt; if (r.end > HOLD + (chr(sh) === CHARS.bubblepoint ? SETTLE : 0) && !r.stay) sh.run = null; return; }
+    if (r.end >= 0) { r.end += dt; if (r.end > HOLD && !r.stay) sh.run = null; return; }
     if (e === 'rancid') { r.t += dt; if (r.t >= RK.total) { r.t = RK.total; r.end = 0; } return; }
     if (e === 'lab') { var D = window.TRICK_PLAYER.duration(r.flat); r.t += dt; if (r.t >= D) { r.t = D; r.end = 0; } return; }
     if (e === 'buddha') { r.tt += dt * BUD_RATE; if (r.tt >= TK.TRICKS[0].end) { r.tt = TK.TRICKS[0].end; r.end = 0; r.stay = true; } return; }
@@ -305,11 +264,6 @@
   // where things are now (in ZIP's picture pixels): the yoyo, the strings behind it, the strings over it
   function scene(sh) {
     var r = sh.run, e = eng(sh);
-    if (chr(sh) === CHARS.bubblepoint) {
-      if (!r) return { yo: LOW, back: BREST, front: [] };
-      if (r.t < 0) return swingOut(1 + r.t / LEAD);
-      return toRest(moment(r, e), r.end > HOLD ? soft((r.end - HOLD) / SETTLE) : 0);
-    }
     if (e === 'lab') {   // (a Laboratory trick: its first frame until it's thrown)
       var yim = yoyoPic(r ? sh.yoyo : yoyoName()); window.TRICK_PLAYER.setYoShape(window.TRICK_PLAYER.measureYo(yim, yim === red));   // (the yoyo's points by its own size, as in the Laboratory)
       var fl = r ? r.flat : TRICKS[sh.kind].flat;
@@ -317,10 +271,7 @@
       var S = window.TRICK_PLAYER.sceneAt(fl, r ? r.t : 0);
       return { yo: S.yo, back: S.lines.filter(function (l) { return !l.front; }).map(function (l) { return l.pts; }), front: S.lines.filter(function (l) { return l.front; }).map(function (l) { return l.pts; }) };
     }
-    if (!r) return { yo: TRAPEZE, back: REST, front: [] };
-    return moment(r, e);
-  }
-  function moment(r, e) {
+    if (!r) return { yo: sh.yo || TRAPEZE, back: sh.rest || REST, front: [] };
     if (e === 'rancid') {
       var A = RK.at(r.t);   // (js/zip-rancid.js holds its string ends on the yoyo itself now: ZIP and here alike)
       return { yo: A.yo, back: A.strs.filter(function (L) { return !L.front; }), front: A.strs.filter(function (L) { return L.front; }) };
@@ -363,11 +314,11 @@
   }
   // a phone's view of the trick: the character and everything his trick does (played through once, unseen, to see how far
   // the yoyo and strings go), scaled together to fill the box under the title
-  var INK = { zip: { x0: 90, y0: 32, x1: 838, y1: 1170 }, bubblefull: { x0: 206, y0: 53, x1: 660, y1: 1104 } }; INK.bubblepoint = INK.bubblefull;   // (the characters themselves in their pictures)
+  var INK = { zip: { x0: 90, y0: 32, x1: 838, y1: 1170 }, bubblefull: { x0: 206, y0: 53, x1: 660, y1: 1104 } };   // (the characters themselves in their pictures)
   function view(sh) {
     var tr = TRICKS[sh.kind], done = tr.engine !== 'lab' || !!tr.flat;
     if (tr.view && tr.viewDone === done) return tr.view;
-    var c = chr(sh), I = INK[tr.char], at = c.place ? c.place : c.map, a = at({ x: I.x0, y: I.y0 }), b = at({ x: I.x1, y: I.y1 });
+    var c = chr(sh), I = INK[tr.char], at = tr.char === 'bubblefull' ? c.place : c.map, a = at({ x: I.x0, y: I.y0 }), b = at({ x: I.x1, y: I.y1 });
     var x0 = a.x, y0 = a.y, x1 = b.x, y1 = b.y, f = { kind: sh.kind, run: null }, rx = SPRITE.w / 2 * c.yoScale, ry = SPRITE.h / 2 * c.yoScale;
     function add(p, mx, my) { x0 = Math.min(x0, p.x - mx); x1 = Math.max(x1, p.x + mx); y0 = Math.min(y0, p.y - my); y1 = Math.max(y1, p.y + my); }
     if (done) throwIt(f);
@@ -531,11 +482,15 @@
         '<p>Visit the Dr. Q site on your desktop to start animating.</p></div><canvas class="zipm-txt" aria-hidden="true"></canvas></div>';
       var labCrt = PHONE.crt(labBox.firstChild), sc = labBox.querySelector('.zipm-still'), ren = img('assets/renegade-yoyo.png');
       // Bubble Mode, whole, with the Renegade resting in a trapeze: the Trick Library's own drawing, sharp and still
+      // (the user, 2026-12-26: here the string comes off his throwhand's pointing finger, not the thumb: the trick's own point
+      // for that fingertip, BF.pts' W); that finger is lower, so the yoyo hangs lower too
+      var LOW = { x: TRAPEZE.x - 15, y: TRAPEZE.y + 105 };
+      var restW = [[{ x: 291, y: 712 }, { x: LOW.x, y: LOW.y + 4 }, { x: 786, y: 598 }], [{ x: LOW.x + 4, y: LOW.y - 3 }, { x: 789, y: 584 }]];
       still = function () {
         var c = CHARS.bubblefull, I = INK.bubblefull, a = c.place({ x: I.x0, y: I.y0 }), b = c.place({ x: I.x1, y: I.y1 }), pad = 6, k = 2.2;
         sc.width = Math.round((b.x - a.x + 2 * pad) * k); sc.height = Math.round((b.y - a.y + 2 * pad) * k);
         var g = sc.getContext('2d'); g.imageSmoothingQuality = 'high'; g.translate((pad - a.x) * k, (pad - a.y) * k);
-        if (ready(c.pic) && ready(ren)) drawTrick({ kind: 'rancidbubble', run: null, pic: ren }, g, k, c);
+        if (ready(c.pic) && ready(ren)) drawTrick({ kind: 'rancidbubble', run: null, pic: ren, rest: restW, yo: LOW }, g, k, c);
         labCrt();
       };
       still();
