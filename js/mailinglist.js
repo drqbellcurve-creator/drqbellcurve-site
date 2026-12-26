@@ -1,4 +1,4 @@
-/* The "Join our mailing list" box (Home and Contact pages). Addresses go to the site's Cloudflare Worker
+/* The "Join our mailing list" box (Home and Contact pages; the Store page's has only the email line: data-plain). Addresses go to the site's Cloudflare Worker
    (zip-leaderboard/worker.js, POST /subscribe); Doctor Q sees and downloads the list from its private page. */
 (function () {
   'use strict';
@@ -7,13 +7,13 @@
   [].forEach.call(document.querySelectorAll('.mailing-list'), function (box) {
     box.innerHTML =
       '<form class="ml-form" novalidate>' +
-        '<div class="ml-text">' +
+        (box.hasAttribute('data-plain') ? '' : '<div class="ml-text">' +
           '<p class="ml-dear">Dear Distinguished Client,</p>' +
           '<p>The Dr. Q Bellcurve Corporation extends its invitation to you.</p>' +
           '<p>By filling in your email we invite you to reach higher velocities, further extremes, and thresholds of power you would once have regarded as myth.</p>' +
           '<p>Our premium line of life enhancing products will take you there.</p>' +
           '<p class="ml-sign"><span class="ml-signin">-<img class="ml-sigimg" src="assets/doctorq-signature.png?v=3" alt="Doctor Q" width="769" height="204">, CEO of Dr. Q Bellcurve Corp.</span></p>' +
-        '</div>' +
+        '</div>') +
         '<p class="ml-row"><label>Email: <input class="ml-in" type="email" maxlength="120" autocomplete="email" inputmode="email"></label> ' +
           '<button type="submit" class="ml-btn">Join</button></p>' +
         '<div class="ml-trap" aria-hidden="true"><label>Website <input class="ml-website" tabindex="-1" autocomplete="off"></label></div>' +
@@ -24,6 +24,7 @@
     // the sign-off stays on one line: on a narrow box its text and signature shrink together until it fits
     var sign = box.querySelector('.ml-sign'), signIn = box.querySelector('.ml-signin');
     function fitSign() {
+      if (!sign) return;
       sign.style.fontSize = '';
       var room = sign.clientWidth, need = signIn.getBoundingClientRect().width;
       if (need > room && room > 0) {
