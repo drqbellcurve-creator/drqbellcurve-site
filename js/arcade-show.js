@@ -478,7 +478,7 @@
     var labBox = document.querySelector('.arc-scr[data-g="lab"]');
     if (labBox) {
       labBox.innerHTML = '<div class="zipm zipm-lab" data-m-flow><div class="zipm-crt" style="filter: none"><h3>Animate your own trick frame by frame</h3>' +
-        '<canvas class="zipm-still" role="img" aria-label="Bubble Mode holding the Renegade yo-yo in a trapeze"></canvas><p>Animate your own yo-yo trick, frame by frame, and submit it to the Trick Library.</p>' +
+        '<canvas class="zipm-still" role="img" aria-label="Bubble Mode holding the Renegade yo-yo in a trapeze"></canvas><p>Submit it to the Trick Library.</p>' +
         '<p>Visit the Dr. Q site on your desktop to start animating.</p></div><canvas class="zipm-txt" aria-hidden="true"></canvas></div>';
       var labCrt = PHONE.crt(labBox.firstChild), sc = labBox.querySelector('.zipm-still'), ren = img('assets/renegade-yoyo.png');
       // Bubble Mode, whole, with the Renegade resting in a trapeze: the Trick Library's own drawing, sharp and still

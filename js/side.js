@@ -259,13 +259,9 @@
   cartBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3.6h3.1l3.1 11.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M6.3 7h16.3l-2.4 7.4c-.2.5-.6.8-1.1.8H8.4z" fill="currentColor"/><circle cx="9.5" cy="19.5" r="2" fill="currentColor"/><circle cx="17.5" cy="19.5" r="2" fill="currentColor"/></svg><span class="n"></span>';
   cartBtn.addEventListener('click', function () { cartOpen(!(secCart && secCart.open)); });
   if (touch) {   // (its own place, at the page's top right)
-    // (the user, 2026-12-26: a thin line drawing in the manner of a serif letter: fine and heavier strokes, a small serif on
-    // the handle)
-    cartBtn.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M2.6 4.6v2.4" stroke-width="1.1"/><path d="M2.6 5.8h2.7c1.2 0 1.9.6 2.2 1.8l3.2 12.6" stroke-width="1.7"/>' +
-      '<path d="M8 9.6h20.6" stroke-width="1"/><path d="M28.6 9.6c-.7 3.6-1.7 6.300-2.800 8-.6.9-1.400 1.300-2.500 1.400l-12.900 1.200" stroke-width="1.5"/>' +
-      '<path d="M10.700 20.200c-1.700.9-1.600 3.200.6 3.200h14.500" stroke-width="1"/>' +
-      '<circle cx="13" cy="27" r="1.700" stroke-width="1.2"/><circle cx="23.400" cy="27" r="1.700" stroke-width="1.2"/></svg><span class="n"></span>';
+    // (the user, 2026-12-26: filled in like the computer's, a little lighter: a finer handle, a slimmer basket, smaller wheels)
+    cartBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.4 4h2.9l3.3 12.3h11.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M5.9 7.2h16.1l-2.2 6.3c-.2.5-.6.8-1.1.8H7.8z" fill="currentColor"/><circle cx="9.6" cy="19.7" r="1.6" fill="currentColor"/><circle cx="17.5" cy="19.7" r="1.6" fill="currentColor"/></svg><span class="n"></span>';
     cartBtn.className = 'pc-btn'; document.documentElement.classList.add('has-cart');
     (document.querySelector('.page') || document.body).appendChild(cartBtn);
   }
