@@ -271,7 +271,7 @@
       var S = window.TRICK_PLAYER.sceneAt(fl, r ? r.t : 0);
       return { yo: S.yo, back: S.lines.filter(function (l) { return !l.front; }).map(function (l) { return l.pts; }), front: S.lines.filter(function (l) { return l.front; }).map(function (l) { return l.pts; }) };
     }
-    if (!r) return { yo: TRAPEZE, back: REST, front: [] };
+    if (!r) return { yo: sh.yo || TRAPEZE, back: sh.rest || REST, front: [] };
     if (e === 'rancid') {
       var A = RK.at(r.t);   // (js/zip-rancid.js holds its string ends on the yoyo itself now: ZIP and here alike)
       return { yo: A.yo, back: A.strs.filter(function (L) { return !L.front; }), front: A.strs.filter(function (L) { return L.front; }) };
@@ -477,16 +477,20 @@
     shows.forEach(function (sh) { var z = document.createElement('div'); z.className = 'zipm zipm-lib'; z.setAttribute('data-m-flow', ''); sh.cv.parentNode.insertBefore(z, sh.cv); z.appendChild(sh.cv); sh.cv.width = W; sh.cv.height = H; });
     var labBox = document.querySelector('.arc-scr[data-g="lab"]');
     if (labBox) {
-      labBox.innerHTML = '<div class="zipm zipm-lab" data-m-flow><div class="zipm-crt" style="filter: none"><h3>Animate your own trick frame by frame</h3>' +
-        '<canvas class="zipm-still" role="img" aria-label="Bubble Mode holding the Renegade yo-yo in a trapeze"></canvas><p>Submit it to the Trick Library.</p>' +
+      labBox.innerHTML = '<div class="zipm zipm-lab" data-m-flow><div class="zipm-crt" style="filter: none"><p>Animate your own trick frame by frame, and submit it to the Trick Library.</p>' +
+        '<canvas class="zipm-still" role="img" aria-label="Bubble Mode holding the Renegade yo-yo in a trapeze"></canvas>' +
         '<p>Visit the Dr. Q site on your desktop to start animating.</p></div><canvas class="zipm-txt" aria-hidden="true"></canvas></div>';
       var labCrt = PHONE.crt(labBox.firstChild), sc = labBox.querySelector('.zipm-still'), ren = img('assets/renegade-yoyo.png');
       // Bubble Mode, whole, with the Renegade resting in a trapeze: the Trick Library's own drawing, sharp and still
+      // (the user, 2026-12-26: here the string comes off his throwhand's pointing finger, not the thumb: the trick's own point
+      // for that fingertip, BF.pts' W); that finger is lower, so the yoyo hangs lower too
+      var LOW = { x: TRAPEZE.x - 15, y: TRAPEZE.y + 105 };
+      var restW = [[{ x: 291, y: 712 }, { x: LOW.x, y: LOW.y + 4 }, { x: 786, y: 598 }], [{ x: LOW.x + 4, y: LOW.y - 3 }, { x: 789, y: 584 }]];
       still = function () {
         var c = CHARS.bubblefull, I = INK.bubblefull, a = c.place({ x: I.x0, y: I.y0 }), b = c.place({ x: I.x1, y: I.y1 }), pad = 6, k = 2.2;
         sc.width = Math.round((b.x - a.x + 2 * pad) * k); sc.height = Math.round((b.y - a.y + 2 * pad) * k);
         var g = sc.getContext('2d'); g.imageSmoothingQuality = 'high'; g.translate((pad - a.x) * k, (pad - a.y) * k);
-        if (ready(c.pic) && ready(ren)) drawTrick({ kind: 'rancidbubble', run: null, pic: ren }, g, k, c);
+        if (ready(c.pic) && ready(ren)) drawTrick({ kind: 'rancidbubble', run: null, pic: ren, rest: restW, yo: LOW }, g, k, c);
         labCrt();
       };
       still();
