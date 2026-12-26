@@ -11,9 +11,13 @@
   'use strict';
   var LIFE = window.DRQlife;   // (js/life.js: whatever this starts through it stops when the page is left)
   var cvs = [].slice.call(document.querySelectorAll('canvas.arc-show'));
-  if (!cvs.length || document.documentElement.classList.contains('m')) return;
+  // phones (html.m; the user, 2026-12-25): the box is taller than it's wide, a tap throws the trick, and the character and
+  // his trick are fitted to it together (view, below); the words get the phone cards' CRT look (js/zip-game.js: ZIP_PHONE)
+  var PH = document.documentElement.classList.contains('m'), PHONE = window.ZIP_PHONE;
+  if (!cvs.length || (PH && !PHONE)) return;
   var RK = window.ZIP_RANCID, YK = window.ZIP_YUUKI, TK = window.ZIP_TRICK;
-  var W = 1045, H = 640, PIX = 2 / 1.2, FONT = 'Georgia, serif';
+  var W = PH ? 640 : 1045, H = PH ? 900 : 640, PIX = 2 / 1.2, FONT = 'Georgia, serif';
+  var CW = 1045, CH = 640;   // (the box the characters' own places are worked out in: a computer's)
   var COL = { blue: (window.matchMedia && matchMedia('(color-gamut: p3)').matches ? 'rgb(20, 36, 186)' : 'rgb(0, 10, 168)'), yellow: 'rgb(255, 229, 41)', string: 'rgb(228, 228, 222)' };
   // ZIP's picture and trick view (js/zip-game.js: PIC, SPRITE, FEET; here a little closer than ZIP's 1.5 zoom)
   var PIC = { x: 402, y: 320, s: 4 / 15, w: 896, h: 1200 }, SPRITE = { w: 178, h: 194 }, Z = 1.7;
@@ -28,7 +32,9 @@
 
   /* ---------- the characters ---------- */
   function ready(i) { return !!(i && i.complete && i.naturalWidth > 0); }
-  function img(src) { var i = new Image(); i.onload = function () { shows.forEach(draw); }; i.src = src; return i; }
+  function img(src) { var i = new Image(); i.onload = function () { shows.forEach(draw); }; if (PH) later.push([i, src]); else i.src = src; return i; }
+  var later = [];   // (on a phone the pictures are fetched when the tab is first opened)
+  function fetchPics() { later.splice(0).forEach(function (a) { a[0].src = a[1]; }); }
   var CHARS = {
     // ZIP's character, zoomed as in its trick view
     zip: {
@@ -46,7 +52,7 @@
   // (his hood's top, picture row 55, comes HEAD_Y down the box, under the title; row 842, about three quarters of the
   // way down him, is the box's bottom)
   var BM = { hood: 55, bottom: 842, cx: 410 }, HEAD_Y = 125;
-  BM.k = (H - HEAD_Y) / (BM.bottom - BM.hood);   // his picture's pixels to the box's
+  BM.k = (CH - HEAD_Y) / (BM.bottom - BM.hood);   // his picture's pixels to the box's
   BM.top = BM.hood - HEAD_Y / BM.k;               // (the picture row at the box's top: above his picture)
   var BMK = { x: 436, y: 580 }, BMNI = { x: 657, y: 489 };   // his right index fingertip (the throwhand) and his left one
   var ZK = { x: 240, y: 641 }, ZNI = { x: 786, y: 593 };
@@ -70,11 +76,11 @@
       var q = null;
       for (var i = 0; i < BM.pts.length; i++) { var a = BM.pts[i][0]; if (Math.abs(a.x - p.x) < 0.5 && Math.abs(a.y - p.y) < 0.5) { q = BM.pts[i][1]; break; } }
       if (!q) q = { x: BM.mid.x + (p.x - BM.zmid.x) * BM.s, y: BM.mid.y + (p.y - BM.zmid.y) * BM.s };
-      return { x: W / 2 + (q.x - BM.cx) * BM.k, y: (q.y - BM.top) * BM.k };
+      return { x: CW / 2 + (q.x - BM.cx) * BM.k, y: (q.y - BM.top) * BM.k };
     },
     drawPic: function (g, k) {
       var c = CHARS.bubble.pic, r = c.naturalWidth / 864, sw = 864, sh = BM.bottom;
-      g.drawImage(c, 0, 0, sw * r, sh * r, (W / 2 - BM.cx * BM.k) * k, -BM.top * BM.k * k, sw * BM.k * k, sh * BM.k * k);
+      g.drawImage(c, 0, 0, sw * r, sh * r, (CW / 2 - BM.cx * BM.k) * k, -BM.top * BM.k * k, sw * BM.k * k, sh * BM.k * k);
     },
     yoScale: BM.s * BM.k   // (ZIP's picture pixels to the box: the yoyo comes out smaller on him)
   };
@@ -86,7 +92,7 @@
   // original 864 x 1152 picture's pixels); everything is scaled and turned by the best fit of those six (the yoyo's
   // path, the strings, the yoyo's size), and bent near the hands just enough to land each point exactly on his
   var BF = { top: 54, bottom: 1103, cx: 432, pad: 12, at: 470 };
-  BF.k = (H - 2 * BF.pad) / (BF.bottom - BF.top);
+  BF.k = (CH - 2 * BF.pad) / (BF.bottom - BF.top);
   BF.pts = [
     [{ x: 240, y: 641 }, { x: 413, y: 499 }],   // K (ZIP: the knot, on the throwhand's thumb): his throwhand's thumb tip
     [{ x: 291, y: 712 }, { x: 436, y: 580 }],   // W (the throwhand's pointing finger, near its tip): his throwhand's index fingertip
@@ -182,9 +188,19 @@
     }).catch(function () { t.loading = false; });
   }
   var card = document.querySelector('.arc-lb[data-g="library"] .arc-info');
+  var cardCrt = null;
   function drawCard(k) {
     if (!card) return;
     var i = TRICKS[k] || {};
+    if (PH) {
+      if (!cardCrt) {
+        card.parentNode.innerHTML = '<div class="zipm" data-m-flow><div class="zipm-crt zipm-card" style="filter: none" aria-live="polite"></div><canvas class="zipm-txt" aria-hidden="true"></canvas></div>';
+        card = document.querySelector('.arc-lb[data-g="library"] .zipm-card'); cardCrt = PHONE.crt(card.parentNode);
+      }
+      card.innerHTML = '<h3></h3><p></p><p></p>';
+      card.children[0].textContent = i.label || ''; card.children[1].textContent = 'Invented by ' + (i.by || 'unknown'); card.children[2].textContent = 'Animation credit: ' + (i.credit || 'unknown');
+      cardCrt(); return;
+    }
     card.innerHTML = '<h3></h3><p class="by">Invented by <b></b></p><p class="by">Animation credit: <b></b></p>' + (i.about ? '<p class="about"></p>' : '');
     card.querySelector('h3').textContent = i.label || '';
     card.querySelectorAll('b')[0].textContent = i.by || 'unknown';
@@ -295,16 +311,60 @@
     var sc = z * (window.devicePixelRatio || 1) * ((sh.cv.clientWidth || W) / W), w = Math.max(1, Math.round(W * sc)), h = Math.max(1, Math.round(H * sc));
     if (sh.cv.width !== w || sh.cv.height !== h) { sh.cv.width = w; sh.cv.height = h; }
   }
+  // a phone's view of the trick: the character and everything his trick does (played through once, unseen, to see how far
+  // the yoyo and strings go), scaled together to fill the box under the title
+  var INK = { zip: { x0: 90, y0: 32, x1: 838, y1: 1170 }, bubblefull: { x0: 206, y0: 53, x1: 660, y1: 1104 } };   // (the characters themselves in their pictures)
+  function view(sh) {
+    var tr = TRICKS[sh.kind], done = tr.engine !== 'lab' || !!tr.flat;
+    if (tr.view && tr.viewDone === done) return tr.view;
+    var c = chr(sh), I = INK[tr.char], at = tr.char === 'bubblefull' ? c.place : c.map, a = at({ x: I.x0, y: I.y0 }), b = at({ x: I.x1, y: I.y1 });
+    var x0 = a.x, y0 = a.y, x1 = b.x, y1 = b.y, f = { kind: sh.kind, run: null }, rx = SPRITE.w / 2 * c.yoScale, ry = SPRITE.h / 2 * c.yoScale;
+    function add(p, mx, my) { x0 = Math.min(x0, p.x - mx); x1 = Math.max(x1, p.x + mx); y0 = Math.min(y0, p.y - my); y1 = Math.max(y1, p.y + my); }
+    if (done) throwIt(f);
+    for (var n = 0; n < 1500; n++) {
+      var s = scene(f); add(c.map(s.yo), rx, ry);
+      s.back.concat(s.front).forEach(function (L) { (tr.slack && c.slackLine ? c.slackLine(L, s.yo) : L.map(c.map)).forEach(function (p) { add(p, 2, 2); }); });
+      if (!f.run || f.run.end >= 0) break;
+      step(f, 1 / 25);
+    }
+    var L = 16, T = 168, R = W - 16, B = H - 18, z = Math.min((R - L) / (x1 - x0), (B - T) / (y1 - y0));
+    tr.viewDone = done;
+    return (tr.view = { z: z, x: (L + R) / 2 - (x0 + x1) / 2 * z, y: B - y1 * z - Math.max(0, B - T - (y1 - y0) * z) * 0.5 });   // (halfway up what's left over)
+  }
+  // words as the phone cards draw them: a little colour fringe and a glow
+  function crtText(g, text, x, y, color) {
+    g.save();
+    g.fillStyle = 'rgba(255, 40, 20, .38)'; g.fillText(text, x - 1, y);
+    g.fillStyle = 'rgba(60, 170, 255, .32)'; g.fillText(text, x + 1, y);
+    g.shadowColor = 'rgba(255, 229, 41, .6)'; g.shadowBlur = 5;
+    g.fillStyle = color || COL.yellow; g.fillText(text, x, y); g.restore();
+  }
+  function drawPhone(sh, g, k, c) {
+    var t = TRICKS[sh.kind], size = 38;
+    g.fillStyle = COL.yellow; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    do { g.font = 'bold ' + Math.round(size * k) + 'px ' + FONT; size -= 2; } while (size > 18 && g.measureText(t.title).width > (W - 30) * k);
+    crtText(g, t.title, W / 2 * k, 112 * k);
+    if (!sh.run || (sh.run.stay && sh.run.end > HOLD)) { g.font = 'bold ' + Math.round(29 * k) + 'px ' + FONT; crtText(g, 'Tap to throw', W / 2 * k, 150 * k); }
+    var v = view(sh); g.save(); g.translate(v.x * k, v.y * k); g.scale(v.z, v.z);
+    drawTrick(sh, g, k, c); g.restore();
+  }
   function draw(sh) {
     var g = sh.g, k = 1 / PIX, c = chr(sh);
     fit(sh);
     g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true;
     g.fillStyle = COL.blue; g.fillRect(0, 0, sh.buf.width, sh.buf.height);
+    if (PH) { drawPhone(sh, g, k, c); sh.ctx.imageSmoothingEnabled = false; sh.ctx.drawImage(sh.buf, 0, 0, sh.cv.width, sh.cv.height); return; }
     // the title and the hint: plain yellow, the game's lettering
     g.fillStyle = COL.yellow; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     var tx = TRICKS[sh.kind].textX || W / 2;   // (the middle; or off to the side, clear of a character who fills the box)
     g.font = 'bold ' + Math.round(28 * k) + 'px ' + FONT; g.fillText(TRICKS[sh.kind].title, tx * k, 78 * k);   // (below the trick dropdown in the corner)
     if (!sh.run || (sh.run.stay && sh.run.end > HOLD)) { g.font = 'bold ' + Math.round(26 * k) + 'px ' + FONT; g.fillText('Press ↑ to throw', tx * k, 112 * k); }   // (only while nothing's playing)
+    drawTrick(sh, g, k, c);
+    drawBtn(g, k);
+    // blown up, chunky
+    sh.ctx.imageSmoothingEnabled = false; sh.ctx.drawImage(sh.buf, 0, 0, sh.cv.width, sh.cv.height);
+  }
+  function drawTrick(sh, g, k, c) {
     if (ready(c.pic)) c.drawPic(g, k);
     var sc = scene(sh);
     var slk = !!TRICKS[sh.kind].slack;   // (a slack trick on a fitted character: its loose string keeps its shape)
@@ -318,9 +378,6 @@
       g.drawImage(im, -w / 2 * k, -h / 2 * k, w * k, h * k); g.restore();
     }
     strings(g, c, sc.front, k, sc.yo, slk);
-    drawBtn(g, k);
-    // blown up, chunky
-    sh.ctx.imageSmoothingEnabled = false; sh.ctx.drawImage(sh.buf, 0, 0, sh.cv.width, sh.cv.height);
   }
   LIFE.on(window, 'keydown', function (e) {
     if (!(e.key === 'ArrowUp' || e.key === 'Up')) return;
@@ -343,6 +400,7 @@
   function frame(ts) {
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; last = ts;
     var tab = window.ARCADE && window.ARCADE.tab;
+    if (tab === TAB && later.length) fetchPics();
     shows.forEach(function (sh) { if (tab === TAB) { step(sh, dt); draw(sh); } else { if (sh.run) sh.run = null; if (big) setBig(sh, false); } });
     LIFE.frame(frame);
   }
@@ -361,21 +419,24 @@
     document.documentElement.classList.toggle('zip-big-open', on);
     draw(sh); pickRedraw();
   }
-  shows.forEach(function (sh) {
+  if (PH) shows.forEach(function (sh) {   // (a tap throws; one that's just closing the dropdown doesn't)
+    sh.cv.addEventListener('click', function () { if (!document.querySelector('.arc-pick.open') && have(sh.kind)) throwIt(sh); });
+  });
+  else shows.forEach(function (sh) {
     function over(e) { var r = sh.cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H, b = btnBox(); return x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; }
     sh.cv.addEventListener('click', function (e) { if (over(e)) setBig(sh, !big); });
     sh.cv.addEventListener('mousemove', function (e) { sh.cv.style.cursor = over(e) ? 'pointer' : ''; });
   });
   LIFE.on(window, 'keydown', function (e) {
     if (!window.ARCADE || window.ARCADE.tab !== TAB || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
-    if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); shows.forEach(function (x) { setBig(x, !big); }); }
+    if (!PH && (e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); shows.forEach(function (x) { setBig(x, !big); }); }
     else if (e.key === 'Escape' && big) shows.forEach(function (x) { setBig(x, false); });
   });
   LIFE.on(window, 'resize', function () { if (big) shows.forEach(function (x) { setBig(x, false); setBig(x, true); }); pickRedraw(); });
 
   /* ---------- the trick dropdown: the trick and its arrow in the box's top-left corner, a plain list under it; its
      words in the game's own chunky lettering (drawn a game pixel at a time, at the box's size) ---------- */
-  var pixes = [];
+  var pixes = [], PICK = PH ? 32 : 26;
   function pixText(el, text, size, color) {
     var c = document.createElement('canvas'); c.className = 'arc-pix'; el.textContent = ''; el.appendChild(c);
     var o = { c: c, text: text, size: size, color: color }; pixes.push(o); pixRender(o); return o;
@@ -385,14 +446,14 @@
     var x = o.c.getContext('2d'), f = 'bold ' + (o.size / PIX) + 'px ' + FONT;
     x.font = f; var w = Math.ceil(x.measureText(o.text).width) + 2, h = Math.ceil(o.size * 1.3 / PIX);
     o.c.width = w; o.c.height = h;
-    x.font = f; x.fillStyle = o.color; x.textBaseline = 'alphabetic'; x.fillText(o.text, 1, Math.round(o.size / PIX));
+    x.font = f; x.fillStyle = o.color; x.textBaseline = 'alphabetic'; if (PH) crtText(x, o.text, 1, Math.round(o.size / PIX), o.color); else x.fillText(o.text, 1, Math.round(o.size / PIX));
     o.c.style.width = (w * PIX * css) + 'px'; o.c.style.height = (h * PIX * css) + 'px';
   }
   function pickRedraw() { pixes.forEach(pixRender); }
   function setTrick(sh, k) {
     if (GONE[k]) k = GONE[k];
     if (!TRICKS[k]) return;
-    sh.kind = k; sh.run = null; pixText(sh.label, TRICKS[k].label + ' ▾', 26, COL.yellow); draw(sh); drawCard(k);
+    sh.kind = k; sh.run = null; pixText(sh.label, TRICKS[k].label + ' ▾', PICK, COL.yellow); draw(sh); drawCard(k);
     if (TRICKS[k].engine === 'lab') labLoad(k, function () { draw(sh); });
     if (window.ARCADE && window.ARCADE.tab === TAB) try { history.replaceState(null, '', location.pathname + '?game=library&trick=' + k); } catch (e) {}
   }
@@ -411,6 +472,15 @@
     '.arc-info p{margin:0 0 3px}.arc-info .by b{color:var(--yellow);font-weight:bold}' +
     '.arc-info .about{margin-top:8px;font-style:italic}';
   document.head.appendChild(LIFE.mine(css));
+  if (PH) {   // the CRT card's scanlines and flicker over the trick, and the Trick Laboratory's words in its box
+    shows.forEach(function (sh) { var z = document.createElement('div'); z.className = 'zipm zipm-lib'; z.setAttribute('data-m-flow', ''); sh.cv.parentNode.insertBefore(z, sh.cv); z.appendChild(sh.cv); sh.cv.width = W; sh.cv.height = H; });
+    var labBox = document.querySelector('.arc-scr[data-g="lab"]');
+    if (labBox) {
+      labBox.innerHTML = '<div class="zipm zipm-lab" data-m-flow><div class="zipm-crt" style="filter: none"><p>Animate your own yo-yo trick, frame by frame, and submit it to the Trick Library.</p>' +
+        '<p>Visit the Dr. Q site on your desktop to start animating.</p></div><canvas class="zipm-txt" aria-hidden="true"></canvas></div>';
+      PHONE.crt(labBox.firstChild);
+    }
+  }
   shows.forEach(function (sh) {
     var box = sh.cv.parentNode; box.classList.add('arc-picked');   // (relative, by the stylesheet, so full screen can still fix it in place)
     var pk = document.createElement('div'); pk.className = 'arc-pick';
@@ -419,7 +489,7 @@
     sh.addItem = function (k) {
       if (!have(k)) return;
       var li = document.createElement('li'), o = document.createElement('button'); o.type = 'button'; o.setAttribute('role', 'option'); o.setAttribute('aria-label', TRICKS[k].label);
-      pixText(o, TRICKS[k].label, 22, 'rgba(255, 229, 41, 0.72)');   // (smaller and lighter than the trick's own name)
+      pixText(o, TRICKS[k].label, PH ? 30 : 22, PH ? COL.yellow : 'rgba(255, 229, 41, 0.72)');   // (smaller and lighter than the trick's own name)
       o.addEventListener('click', function () { setTrick(sh, k); pk.classList.remove('open'); b.blur(); o.blur(); });
       li.appendChild(o); ul.appendChild(li);
     };
@@ -428,7 +498,7 @@
     b.addEventListener('click', function (e) { e.stopPropagation(); pk.classList.toggle('open'); });
     LIFE.on(document, 'click', function (e) { if (!pk.contains(e.target)) pk.classList.remove('open'); });
     b.setAttribute('aria-label', 'Trick: ' + TRICKS[sh.kind].label);
-    pixText(b, TRICKS[sh.kind].label + ' ▾', 26, COL.yellow);
+    pixText(b, TRICKS[sh.kind].label + ' ▾', PICK, COL.yellow);
     drawCard(sh.kind);
   });
   // the approved Laboratory tricks, added to the dropdown (and opened, if the address asks for one: ?trick=lab12)

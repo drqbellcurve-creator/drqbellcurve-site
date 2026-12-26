@@ -1,7 +1,6 @@
 /* The store (SHOP.html: the products; product.html?p=<link name>: one product; the cart is the side column's Cart
-   box, js/side.js, opened by the cart icon in the header). Phase 1: no
-   payments yet. Owner-only for now (the arcade's dev gate): everyone else still sees the offline note and the mailing
-   list. Products, prices and stock come from the store's server (drq-store); the cart is kept in this browser
+   box, js/side.js, opened by the cart icon in the header). Open to
+   everyone since 2026-12-26 (the launch; to close it again, put the offline note back in the builder and stop here). Products, prices and stock come from the store's server (drq-store); the cart is kept in this browser
    (localStorage drqCart: [{ slug, opt, qty }]). A Preview link from the Products admin page carries the admin key in
    the address's # part (never sent anywhere but the store server): it's kept in this browser so drafts show too.
    Safe to run again after js/nav.js swaps the Store page in (it only fills in the page it finds). */
@@ -48,9 +47,6 @@
     }
     return;
   }
-  var dev = ls('zipDev') === '1' || location.protocol === 'file:';
-  if (!dev) return;   // (everyone else: the offline note and the mailing list, as the page has them)
-  [].forEach.call(document.querySelectorAll('.store-public'), function (el) { el.hidden = true; });
   root.hidden = false;
   var akey = ls('storeAdminKey') || '', view = root.getAttribute('data-view') || 'grid';
   var q = akey ? 'key=' + encodeURIComponent(akey) : '';
@@ -87,9 +83,10 @@
         a.appendChild(el('span', 'st-name', p.name));
         var line = el('span', 'st-price'); line.appendChild(el('span', '', fromPrice(p)));
         var tags = el('span', 'st-tags');
-        if (p.soldOut) tags.appendChild(el('span', 'st-sold', 'Sold out'));
-        if (p.groupBuy) tags.appendChild(el('span', 'st-gbtag', p.groupBuy.state === 'open' ? 'Group buy' : p.groupBuy.state === 'full' ? 'Group buy · Full' : 'Group buy · Ended'));
-        if (p.status && p.status !== 'live') tags.appendChild(el('span', 'st-draft', 'DRAFT'));
+        if (p.unavailable) tags.appendChild(el('span', 'st-sold', 'Unavailable'));   // (2026-12-25: a status of its own, set in the product's editor)
+        else if (p.soldOut) tags.appendChild(el('span', 'st-sold', 'Sold out'));
+        if (p.groupBuy && !p.unavailable) tags.appendChild(el('span', 'st-gbtag', p.groupBuy.state === 'open' ? 'Group buy' : p.groupBuy.state === 'full' ? 'Group buy · Full' : 'Group buy · Ended'));
+        if (p.status === 'draft') tags.appendChild(el('span', 'st-draft', 'DRAFT'));
         line.appendChild(tags); a.appendChild(line);
         grid.appendChild(a);
       });
@@ -128,7 +125,7 @@
   function drawProduct(p) {
     document.title = p.name + ' · Store';
     var box = el('article', 'entry st-prod');
-    if (p.status && p.status !== 'live') box.appendChild(el('p', 'st-draftnote', 'DRAFT: only you can see this (a preview).'));
+    if (p.status === 'draft') box.appendChild(el('p', 'st-draftnote', 'DRAFT: only you can see this (a preview).'));
     // the photos: a square frame; the thumbnails in a strip down its side (the two together no wider than the column),
     // the strip scrolling with a fade at its foot when there are more than fit; a thumbnail picks a photo. A click on
     // the big one opens it full screen (the user, 2026-12-23: as ZIP's full screen, the photo alone on the blue; a
@@ -159,6 +156,7 @@
         full = el('div', 'st-full'); fi = el('img'); fi.alt = p.name; full.appendChild(fi);
         var cur = pics[at] ? p.photos.map(function (x) { return x.id; }).indexOf(pics[at].id) : 0; fullShow(cur < 0 ? 0 : cur);
         full.onclick = function () { fullOpen(false); };
+        swipe(full, function (d) { fullShow(fat + d); });
         document.body.appendChild(full); document.documentElement.classList.add('st-full-open');
       } else if (!on && full) { full.parentNode.removeChild(full); full = null; fi = null; document.documentElement.classList.remove('st-full-open'); }
     }
@@ -168,6 +166,18 @@
       if (e.key === 'Escape') { fullOpen(false); e.preventDefault(); }
       else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { fullShow(fat + (e.key === 'ArrowRight' ? 1 : -1)); e.preventDefault(); }
     });
+    // touch: swipe sideways through the photos, in the page and full screen (a tap still opens and closes it)
+    function swipe(node, go) {
+      var x0 = null, y0 = 0, moved = false;
+      node.addEventListener('touchstart', function (e) { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; moved = false; }, { passive: true });
+      node.addEventListener('touchend', function (e) {
+        if (x0 === null || (window.visualViewport && visualViewport.scale > 1.05)) return;
+        var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { moved = true; go(dx < 0 ? 1 : -1); setTimeout(function () { moved = false; }, 150); }
+      }, { passive: true });
+      node.addEventListener('click', function (e) { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+    }
+    swipe(viewer, function (d) { if (pics.length > 1) show(at + d); });
     gallery.appendChild(viewer);
     if (p.photos.length) box.appendChild(gallery);
     box.appendChild(el('h3', 'st-title', p.name)); fitAll();
@@ -223,7 +233,7 @@
     if (two) {
       var sizes = []; p.options.forEach(function (op) { if (sizes.indexOf(op.size) < 0) sizes.push(op.size); });
       cPick = chooser(p.optionLabel || 'Colour', p.colours.map(function (c) { return { key: c.id, text: c.name }; }), function (k) {
-        colour = k; if (size != null && !sizeOk(colour, size)) size = null; n = 1;
+        colour = k; if (size != null && !p.unavailable && !sizeOk(colour, size)) size = null; n = 1;
         pics = colourPics(colour); buildStrip(); show(0); update();
       });
       sPick = chooser(label2, sizes.map(function (z) { return { key: z, text: z }; }), function (k) { size = k; n = 1; update(); });
@@ -236,15 +246,15 @@
       if (few) {
         var row = el('div', 'st-chips');
         p.options.forEach(function (op) {
-          var b = el('button', 'st-chip', op.name); b.type = 'button'; b.disabled = !!op.soldOut; b.setAttribute('data-id', op.id);
-          if (op.soldOut) b.title = 'Sold out';
+          var b = el('button', 'st-chip', op.name); b.type = 'button'; b.disabled = !!op.soldOut && !p.unavailable; b.setAttribute('data-id', op.id);
+          if (b.disabled) b.title = 'Sold out';
           b.onclick = function () { chosen = op; n = 1; update(); };
           row.appendChild(b);
         });
         lab.appendChild(row);
       } else {
         sel = el('select', 'st-in');
-        p.options.forEach(function (op) { var oe = el('option', '', op.name + (op.soldOut ? ' (sold out)' : '')); oe.value = op.id; oe.disabled = !!op.soldOut; sel.appendChild(oe); });
+        p.options.forEach(function (op) { var oe = el('option', '', op.name + (op.soldOut && !p.unavailable ? ' (sold out)' : '')); oe.value = op.id; oe.disabled = !!op.soldOut && !p.unavailable; sel.appendChild(oe); });
         sel.onchange = function () { chosen = p.options.filter(function (op) { return String(op.id) === sel.value; })[0]; n = 1; update(); };
         lab.appendChild(sel);
       }
@@ -271,19 +281,20 @@
       n = Math.max(1, Math.min(n, Math.max(1, max)));
       if (need) { var cps = ofColour(colour).map(function (op) { return op.price; }), lo = Math.min.apply(null, cps), hi = Math.max.apply(null, cps); price.textContent = (lo !== hi ? 'from ' : '') + money(lo); }
       else price.textContent = money(chosen ? chosen.price : p.price);
-      if (out) price.appendChild(el('span', 'st-psold', 'Sold out'));
+      if (p.unavailable) out = true;   // (its colours and options can still be looked at: only buying is off)
+      if (out) price.appendChild(el('span', 'st-psold', p.unavailable ? 'Unavailable' : 'Sold out'));
       [].forEach.call(form.querySelectorAll('.st-chip'), function (b) { b.classList.toggle('on', !!chosen && b.getAttribute('data-id') === String(chosen.id)); });
       qn.textContent = String(n); minus.disabled = n <= 1 || out; plus.disabled = n >= max || out;
-      add.disabled = !!out || max < 1; add.textContent = out ? 'Sold out' : max < 1 ? (p.perCart && inCart() >= p.perCart ? p.perCart + ' in your cart (the most)' : 'All in your cart') : 'Add to cart';
-      if (gb) {
+      add.disabled = !!out || max < 1; add.textContent = p.unavailable ? 'Unavailable' : out ? 'Sold out' : max < 1 ? (p.perCart && inCart() >= p.perCart ? p.perCart + ' in your cart (the most)' : 'All in your cart') : 'Add to cart';
+      if (gb && !p.unavailable) {
         var shut = gb.state !== 'open';
         minus.disabled = minus.disabled || shut; plus.disabled = plus.disabled || shut;
         add.disabled = shut || max < 1;
         add.textContent = gb.state === 'full' ? 'Full' : gb.state === 'ended' ? 'Ended' : max < 1 ? gb.perJoin + ' in your cart (the most)' : 'Add to group buy';
       }
       if (two) {
-        cPick.set(colour, function (c) { return !colourOut(c); });
-        sPick.set(size, function (z) { return sizeOk(colour, z); });
+        cPick.set(colour, function (c) { return p.unavailable || !colourOut(c); });
+        sPick.set(size, function (z) { return sizeOk(colour, z) || (p.unavailable && ofColour(colour).some(function (op) { return op.size === z; })); });
         if (need && !out) { add.disabled = true; add.textContent = 'Choose a ' + label2.toLowerCase(); minus.disabled = plus.disabled = true; }
         return;
       }
@@ -297,7 +308,7 @@
       // no mixing: a group buy alone in the cart, or only normal items
       var clash = gb ? c.some(function (x) { return x.slug !== p.slug || !x.gb; }) : c.some(function (x) { return x.gb; });
       if (clash) {
-        said.textContent = 'See the Cart box.';
+        said.textContent = S0 && S0.cartBump ? 'See your cart.' : 'See the Cart box.';
         if (S0 && S0.cartMsg) { S0.cartMsg(mixMsg(!!gb)); if (S0.cartOpen) S0.cartOpen(true); }
         return;
       }
@@ -305,9 +316,12 @@
       var have = c.filter(function (x) { return x.slug === p.slug && x.opt === k; })[0];
       if (have) have.qty = Math.min(99, have.qty + m); else c.push(gb ? { slug: p.slug, opt: k, qty: m, gb: 1 } : { slug: p.slug, opt: k, qty: m });
       saveCart(c); n = 1; update();
-      said.textContent = gb ? 'Added to your cart. Join the group buy from the Cart box.' : 'Added to your cart.';
+      said.textContent = gb ? 'Added to your cart. Join the group buy from the cart.' : 'Added to your cart.';
       var S = window.DRQside;   // (the Cart box, in the side column: opened, the item just added lit up a moment)
-      if (S && S.cartOpen) { S.cartOpen(true); if (S.cartFlash) S.cartFlash(p.slug, k); }
+      if (S && S.cartBump) {   // (a touch screen: the page stays, the cart icon's number jumps, and a link to the cart)
+        S.cartBump(); said.textContent += ' ';
+        var vc = el('button', 'st-viewcart', 'View cart'); vc.type = 'button'; vc.onclick = function () { S.cartOpen(true); }; said.appendChild(vc);
+      } else if (S && S.cartOpen) { S.cartOpen(true); if (S.cartFlash) S.cartFlash(p.slug, k); }
     };
     show(0); update();
     // the links under it: the previous product on the left, the next on the right (both round the ends). Visitors are
@@ -315,12 +329,12 @@
     var back = el('p', 'st-back');
     get('/products' + (q ? '?' + q : '')).then(function (o) {
       var list = (o && o.products) || [], n = list.length, i = list.map(function (x) { return x.slug; }).indexOf(p.slug);
-      function live(x) { return x.slug !== p.slug && (akey || !x.status || x.status === 'live'); }
+      function live(x) { return x.slug !== p.slug && (akey || x.status !== 'draft'); }
       function step(d) { for (var k = 1; k <= n; k++) { var x = list[(((i < 0 ? (d > 0 ? -1 : n) : i) + d * k) % n + n) % n]; if (live(x)) return x; } return null; }
       var pv = step(-1), nx = step(1);
       function link(x, cls, text) { var a = el('a', cls, text); a.href = 'product.html?p=' + encodeURIComponent(x.slug); return a; }
-      back.appendChild(pv ? link(pv, 'st-prev', '← ' + pv.name) : el('span'));
-      if (nx) back.appendChild(link(nx, 'st-next', nx.name + ' →'));
+      back.appendChild(pv ? link(pv, 'st-prev', '←\u00a0' + pv.name) : el('span'));
+      if (nx) back.appendChild(link(nx, 'st-next', nx.name + '\u00a0→'));
     }).catch(function () {});
     root.appendChild(box); root.appendChild(back);
   }

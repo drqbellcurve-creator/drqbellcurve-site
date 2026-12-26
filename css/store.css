@@ -65,6 +65,7 @@
 .st-field .st-btn.st-small { align-self: center; }
 .st-qn { min-width: 1.6em; text-align: center; font-style: normal; align-self: center; }
 .st-said { min-height: 1.3em; margin: 8px 0 0; font-size: 15px; }
+.st-viewcart { font: inherit; color: var(--yellow); background: none; border: 0; padding: 6px 4px; margin: -6px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .st-back { margin: 0 0 18px; display: flex; justify-content: space-between; gap: 12px; }
 .st-next { text-align: right; }
 
@@ -99,3 +100,17 @@
 .st-full { position: fixed; inset: 0; z-index: 1001; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: var(--blue); cursor: zoom-out; }
 .st-full img { width: 100%; height: 100%; object-fit: contain; display: block; }
 html.st-full-open { overflow: hidden; }
+
+/* phones and tablets (2026-12-25): bigger places to tap, the specs a little smaller so each stays on its line, and a
+   button tapped doesn't stay in its pointed-at red */
+@media (pointer: coarse) {
+  .st-chip { min-width: 42px; min-height: 38px; padding: 4px 11px; font-size: 16px; }
+  .st-chips { gap: 8px; }
+  .st-btn { padding: 7px 18px; touch-action: manipulation; }
+  .st-btn.st-small { min-width: 42px; min-height: 38px; padding: 0 9px; font-size: 19px; }
+  .st-qn { min-width: 2em; font-size: 18px; }
+  .st-in { min-height: 36px; }
+  .st-btn:not(:disabled):hover:not(:active) { background: var(--sticker); color: var(--red); border-color: var(--sticker); }
+  .st-view { touch-action: pan-y pinch-zoom; }
+}
+@media (max-width: 480px) and (pointer: coarse) { .st-specs { font-size: 13.5px; gap: 2px 8px; } .st-specs div { gap: .3em; } .st-back a { line-height: 1.7; } }

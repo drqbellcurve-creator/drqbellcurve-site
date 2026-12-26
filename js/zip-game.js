@@ -14,8 +14,8 @@ var COL = { blue: (window.matchMedia && matchMedia('(color-gamut: p3)').matches 
 var FONT = 'Georgia, serif';
 // CLOSED: while the game's being worked on, it only plays on the owner's own browser (marked once by opening
 // zip.html?dev=<their key>; only the key's SHA-256 is here); everyone else gets GAME IMPROVEMENTS IN PROGRESS on the
-// game and the leaderboard. Local copies (file://) and the practice pages always play. Set to false to reopen.
-var CLOSED = true, DEV_HASH = '6f6e8aca8068687025fe4afa747da21ee05352e69f22692783dcb16fe6064fb3', CLOSED_MSG = 'GAME IMPROVEMENTS IN PROGRESS';
+// game and the leaderboard. Local copies (file://) and the practice pages always play. Open (false) since 2026-12-26; keep arcade.js, lobby.js and side.js in step.
+var CLOSED = false, DEV_HASH = '6f6e8aca8068687025fe4afa747da21ee05352e69f22692783dcb16fe6064fb3', CLOSED_MSG = 'GAME IMPROVEMENTS IN PROGRESS';
 (function () {
   var m = /[?&]dev=([^&]+)/.exec(location.search);
   if (!m || !window.crypto || !crypto.subtle) return;
@@ -123,30 +123,39 @@ var NAME_CYCLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
 
 /* ---------- phones ---------- */
 // ZIP needs arrow keys, so on the phone layout (js/mobile.js marks the page html.m) the game doesn't start:
-// the game box shows where to play it, the live leaderboards (all-time on top) and the character instead.
+// the game box shows its logo, where to play it and the character, and the box under it the live leaderboards (all-time
+// on top) (the user, 2026-12-25: two boxes, as on a computer).
 if (document.documentElement.classList.contains('m')) { phoneBoards(); return; }
 function phoneBoards() {
   var box = document.getElementById('zip-game');
   box = box && box.parentNode;
   if (!box) return;
+  window.ZIP_PHONE = { crt: phoneCrt, yoyo: phoneYoyo };   // (the other tabs' boxes, js/buddha1v1-phone.js and js/arcade-show.js, use these)
   box.innerHTML =
     '<div class="zipm" data-m-flow>' +
       // the text sits on a CRT: glow, scanlines and a flicker (css). (No pixel filter: iPhone Safari drew the
       // filtered text blank.)
       '<div class="zipm-crt" style="filter: none">' +
-      '<p class="zipm-visit">Visit the Dr. Q Bellcurve site on your desktop to play ' +
-        '<img class="zipm-logo" src="assets/zipindex.png" alt="ZIP"></p>' +
-      (OPEN ? '<h3>ALL-TIME TOP 10 LEADERBOARD</h3><ol class="zipm-list" data-n="10" data-board="all"></ol>' +
-      '<h3>TODAY\'S TOP 5 LEADERBOARD</h3><ol class="zipm-list" data-n="5" data-board="today"></ol>' : '<h3>' + CLOSED_MSG + '</h3>') +
-      '<p class="zipm-note"></p>' +
+      '<img class="zipm-logo" src="assets/zipindex.png" alt="ZIP">' +
+      '<p class="zipm-visit">Visit the Dr. Q site on your desktop to play</p>' +
+      (OPEN ? '' : '<h3>' + CLOSED_MSG + '</h3>') +
       '</div>' +
       '<img class="zipm-char" src="assets/zip-character-cutout.png" alt="">' +
       '<canvas class="zipm-txt" aria-hidden="true"></canvas>' +
       '<canvas class="zipm-fx"></canvas>' +
     '</div>';
+  phoneCrt(box.querySelector('.zipm'));
+  phoneYoyo(box.querySelector('.zipm'), 'assets/zip-yoyo.png');
+  box = document.querySelector('.arc-lb[data-g="zip"]');
+  if (!OPEN || !box) return;
+  box.innerHTML =
+    '<div class="zipm" data-m-flow><div class="zipm-crt" style="filter: none">' +
+      '<h3>ALL-TIME TOP 10 LEADERBOARD</h3><ol class="zipm-list" data-n="10" data-board="all"></ol>' +
+      '<h3>TODAY\'S TOP 5 LEADERBOARD</h3><ol class="zipm-list" data-n="5" data-board="today"></ol>' +
+      '<p class="zipm-note"></p>' +
+    '</div><canvas class="zipm-txt" aria-hidden="true"></canvas></div>';
   var note = box.querySelector('.zipm-note');
   var crt = phoneCrt(box.querySelector('.zipm'));
-  phoneYoyo(box.querySelector('.zipm'));
   function fill(data) {
     [].forEach.call(box.querySelectorAll('.zipm-list'), function (ol) {
       var rows = (data && data[ol.getAttribute('data-board')]) || [], n = +ol.getAttribute('data-n');
@@ -168,7 +177,7 @@ function phoneBoards() {
     if (!window.fetch) { note.textContent = 'Leaderboard offline'; return; }
     fetch(LB_URL, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.all) { fill(j); note.textContent = ''; } else throw 0;
-    }).catch(function () { note.textContent = 'Leaderboard offline'; });
+    }).catch(function () { note.textContent = 'Leaderboard offline'; if (crt) crt(); });
   }
   fill(null);
   load();
@@ -195,12 +204,13 @@ function phoneCrt(panel) {
       g.setTransform(1 / B, 0, 0, 1 / B, 0, 0);
       g.clearRect(0, 0, W, H);
       g.textBaseline = 'alphabetic';
-      var ink = getComputedStyle(panel).color;              // the real text is see-through once drawn
+      var full = getComputedStyle(panel).color;             // the real text is see-through once drawn
       var walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT, null, false), node, range = document.createRange();
       while ((node = walker.nextNode())) {
         var el = node.parentNode, cs = getComputedStyle(el), txt = node.nodeValue, m, re = /\S+/g;
         g.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
         var clip = cs.overflow === 'hidden' ? el.getBoundingClientRect() : null;
+        var ink = el.closest('.zipm-dim') ? 'rgba(255, 229, 41, .62)' : full;   // (Buddha 1v1's losers and small print)
         while ((m = re.exec(txt))) {
           range.setStart(node, m.index); range.setEnd(node, m.index + m[0].length);
           var r = range.getClientRects()[0];
@@ -241,11 +251,11 @@ function phoneCrt(panel) {
 // The phone panel's character holds his yoyo on its mounted string, as in the game. Every few seconds he zips
 // it up in an arc to the ZIP logo at the top of the panel and it whips back to his hand. Drawn on a canvas laid
 // over the whole panel; the character picture itself is the <img>.
-function phoneYoyo(panel) {
+function phoneYoyo(panel, pic) {
   var cv = panel.querySelector('.zipm-fx'), who = panel.querySelector('.zipm-char'), logo = panel.querySelector('.zipm-logo');
   var ctx = cv.getContext && cv.getContext('2d');
   if (!ctx) return;
-  var yoyo = new Image(); yoyo.src = 'assets/zip-yoyo.png';
+  var yoyo = new Image(); yoyo.src = pic;
   // in the original picture's pixels (896 x 1200), like the game's own numbers
   var REST0 = { x: TRAPEZE.x, y: TRAPEZE.y }, KNOT0 = { x: 240, y: 641 };
   var STRINGS0 = TRAPEZE_STRINGS;
@@ -298,6 +308,7 @@ function phoneYoyo(panel) {
     }
   }
   function tick(now) {
+    if (panel.closest('.arc-off')) { LIFE.frame(tick); return; }   // (its tab isn't the one showing)
     if (!still && !shot && now >= nextAt && !document.hidden) { measure(); shot = { t0: now }; nextAt = now + 1100 + 4000 + Math.random() * 3500; }
     draw(now);
     LIFE.frame(tick);

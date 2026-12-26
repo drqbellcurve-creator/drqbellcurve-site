@@ -17,17 +17,20 @@
      keeps it): items, options, quantity − and +, Remove, the subtotal and Checkout (coming soon); prices and names from
      the store's server (drq-store). A count on the icon while it isn't empty.
    Owner-only for now, like the arcade (CLOSED: keep it in step with js/arcade.js, js/zip-game.js and js/lobby.js);
-   everyone else keeps just the music player as before. Phones: only the arcade's read-only lobby and chat.
+   everyone else keeps just the music player as before. Touch screens: the cart only, as an icon at the page's top right
+   that opens over the whole screen (2026-12-25), and in the arcade the read-only lobby and chat.
    Stays running when js/nav.js swaps pages (its KEEP list), and moves into each new page's header (reattach). */
 (function () {
   'use strict';
   if (window.DRQside) return;
-  var CLOSED = true;
+  var CLOSED = false;   // (open since 2026-12-26: see js/arcade.js. This closes the cart too)
   var OPEN = !CLOSED || location.protocol === 'file:' || (function () { try { return localStorage.getItem('zipDev') === '1'; } catch (e) { return false; } })();
   if (!OPEN) return;
-  var phone = document.documentElement.classList.contains('m');
   function arcade() { return !!window.ARCADE; }
-  if (phone && !arcade()) return;
+  // touch: a phone or tablet (never a computer's narrow window); there the cart has its own icon and panel (pc below).
+  // phone: no column beside the page either (a wide tablet's games page still has one)
+  var touch = !(window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches);
+  var phone = document.documentElement.classList.contains('m') || (touch && !arcade());
   var SERVER = window.B1V1_SERVER || 'wss://buddha-1v1.tyler-vno.workers.dev/ws';
   var GAME_NAMES = { buddha: 'Buddha 1v1' };
   var YEL = 'rgb(255, 229, 41)', BLUE = (window.matchMedia && matchMedia('(color-gamut: p3)').matches ? 'rgb(20, 36, 186)' : 'rgb(0, 10, 168)');
@@ -123,6 +126,34 @@
     'html .arc-col .arc-cgbnote{margin:5px 0 0}' +
     '.arc-cline{display:flex;justify-content:space-between;font:12px "Times New Roman",Times,serif;color:#fff}' +
     '.arc-cerr{margin:4px 0 0;font:italic 12px "Times New Roman",Times,serif;color:rgb(255,140,120)}.arc-cerr:empty{display:none}' +
+    // the cart on touch screens: a small icon in the page's top right corner (the logo a little lower, to make room), and
+    // the cart over the whole screen: the title and ✕, the items scrolling, the totals and Checkout always in sight
+    'html.has-cart .page{position:relative;padding-top:44px}' +
+    '.pc-btn{position:absolute;top:0;right:0;z-index:40;width:52px;height:48px;padding:0;margin:0;display:grid;place-items:center;color:var(--yellow);background:transparent;border:0;border-radius:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
+    '.pc-btn svg{width:26px;height:26px;display:block}' +
+    '.pc-btn .n{position:absolute;top:4px;right:5px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--red);color:#fff;font:bold 12px/18px Georgia,serif;text-align:center;box-shadow:0 0 0 2px var(--blue)}.pc-btn .n:empty{display:none}' +
+    '.pc-btn.bump .n{animation:pc-bump .45s ease}@keyframes pc-bump{40%{transform:scale(1.55)}}' +
+    'html.pc-open,html.pc-open body{overflow:hidden}' +
+    '.pc{position:fixed;inset:0;z-index:1500;display:flex;flex-direction:column;background:var(--blue);color:#fff;font:17px/1.35 "Times New Roman",Times,serif;overscroll-behavior:contain}.pc[hidden]{display:none}' +
+    '.pc-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:calc(6px + env(safe-area-inset-top)) 4px 6px 16px;border-bottom:3px solid var(--red)}' +
+    '.pc-head b{font:bold 23px Georgia,serif;color:var(--yellow)}' +
+    '.pc-x{width:48px;height:44px;padding:0;font:26px/1 Georgia,serif;color:var(--yellow);background:transparent;border:0}' +
+    '.pc-body{flex:1;min-height:0;display:flex;flex-direction:column}' +
+    '.pc .arc-cartbox{flex:1;min-height:0;display:flex;flex-direction:column;padding:0;font:17px/1.35 "Times New Roman",Times,serif}' +
+    '.pc-list{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 16px 12px}' +
+    '.pc-foot{flex:none;border-top:3px solid var(--red);padding:10px 16px calc(14px + env(safe-area-inset-bottom))}' +
+    '.pc .arc-crow{grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto auto;gap:4px 12px;margin:0 -6px;padding:12px 6px}' +
+    '.pc .arc-cph{width:72px;height:72px;grid-row:1/3;align-self:start}' +
+    '.pc .arc-cl1 .arc-cname,.pc a.arc-cname{display:block;font:bold 17px/1.25 Georgia,serif;color:var(--yellow);text-decoration:none}' +
+    '.pc .arc-cl2{grid-column:2;gap:2px 4px}.pc .arc-cl2 .arc-copt{flex:1 0 100%;font-style:italic;font-size:16px;white-space:normal;margin:0 0 4px}.pc .arc-cl2 .arc-copt:empty{display:none}' +
+    '.pc .arc-cout{flex:1 0 100%;font:bold 16px Georgia,serif;color:rgb(255,140,120)}' +
+    '.pc .arc-cl2 .arc-pm{width:36px;height:36px;font-size:20px;touch-action:manipulation}.pc .arc-cl2 .q{min-width:30px;font-size:18px}' +
+    '.pc .arc-cl2 .arc-link{font-size:16px;margin-left:8px;padding:8px 4px}.pc .arc-cl2 .t{margin-left:auto;font-weight:bold;font-size:17px}' +
+    '.pc .arc-cship{font-size:17px;margin:0 0 8px;gap:12px}.pc .arc-csel{font-size:16px;padding:6px 0;height:36px}' +
+    '.pc .arc-cline{font-size:16px}.pc .arc-csub{font-size:19px;margin:4px 0 0}' +
+    '.pc .arc-cgo{font-size:20px;padding:9px 6px;margin-top:10px;touch-action:manipulation}' +
+    '.pc .arc-cnote{font-size:16px;margin:12px 0}.pc .arc-cgbnote{margin:8px 0 0}' +
+    '.pc .arc-cmsg,.pc .arc-cerr{font:italic 16px/1.35 "Times New Roman",Times,serif;color:rgb(255,140,120);margin:8px 0}.pc .arc-cclr{font-size:16px;padding:6px 0}' +
     // phones: the lobby and chat under the leaderboard, to read
     '.arc-col.ph{position:static;width:auto;margin:0 0 18px;padding-bottom:0}' +
     '.arc-collcv{display:block;width:100%;image-rendering:pixelated}' +
@@ -164,8 +195,17 @@
     return { el: el, body: body, open: false };
   }
   // down the column: the music player, lobby & chat, the collection
-  var secMusic = phone ? null : section('music'), secChat = section('chat'), secColl = phone ? null : section('coll'), secCart = phone ? null : section('cart');
-  function boxes() { return [secMusic, secChat, secColl, secCart].filter(Boolean); }
+  var secMusic = phone ? null : section('music'), secChat = section('chat'), secColl = phone ? null : section('coll'), secCart = touch ? cartPanel() : section('cart');
+  // the touch cart: the same cart, over the whole screen
+  function cartPanel() {
+    var p = document.createElement('div'); p.className = 'pc'; p.hidden = true; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', 'Cart');
+    p.innerHTML = '<div class="pc-head"><b>Cart</b><button type="button" class="pc-x" aria-label="Close the cart">✕</button></div><div class="pc-body"></div>';
+    p.querySelector('.pc-x').addEventListener('click', function () { cartOpen(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && secCart.open) cartOpen(false); });
+    document.body.appendChild(p);
+    return { el: p, body: p.lastChild, open: false, pc: true };
+  }
+  function boxes() { return [secMusic, secChat, secColl, touch ? null : secCart].filter(Boolean); }
   // open or close a box: sideways out of the page's column if it's the only one open, else down from the box above
   var DUR = 300;
   function show(sec, open, quick) {
@@ -202,8 +242,8 @@
     if (getComputedStyle(head).position === 'static') head.style.position = 'relative';
     if (col.parentNode !== head) head.appendChild(col);
   }
-  if (phone) { var lbp = document.querySelector('.lbbox') || document.querySelector('main .entry'); if (lbp) lbp.parentNode.insertBefore(col, lbp.nextSibling); }
-  else place();
+  if (phone && arcade()) { var lbp = document.querySelector('.lbbox') || document.querySelector('main .entry'); if (lbp) lbp.parentNode.insertBefore(col, lbp.nextSibling); }
+  else if (!phone) place();
   window.addEventListener('resize', place);
 
   /* ---------- the icons above the header line: the yoyo (collection) and the bubble (lobby & chat), beside the note ---------- */
@@ -219,13 +259,17 @@
   var cartBtn = document.createElement('button'); cartBtn.type = 'button'; cartBtn.className = 'arc-bub arc-cartbtn'; cartBtn.title = 'Cart'; cartBtn.setAttribute('aria-label', 'Cart');
   cartBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3.6h3.1l3.1 11.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M6.3 7h16.3l-2.4 7.4c-.2.5-.6.8-1.1.8H8.4z" fill="currentColor"/><circle cx="9.5" cy="19.5" r="2" fill="currentColor"/><circle cx="17.5" cy="19.5" r="2" fill="currentColor"/></svg><span class="n"></span>';
   cartBtn.addEventListener('click', function () { cartOpen(!(secCart && secCart.open)); });
+  if (touch) {   // (its own place, at the page's top right)
+    cartBtn.className = 'pc-btn'; document.documentElement.classList.add('has-cart');
+    (document.querySelector('.page') || document.body).appendChild(cartBtn);
+  }
   function iconsIn() {
     if (phone) return;
     var bar = document.querySelector('.mu-bar');
-    if (bar && bub.parentNode !== bar) { bub.style.right = ''; yoBtn.style.right = ''; cartBtn.style.right = ''; bar.appendChild(bub); bar.appendChild(yoBtn); bar.appendChild(cartBtn); }
+    if (bar && bub.parentNode !== bar) { bub.style.right = ''; yoBtn.style.right = ''; cartBtn.style.right = ''; bar.appendChild(bub); bar.appendChild(yoBtn); if (!touch) bar.appendChild(cartBtn); }
   }
   // (no music on the page after a while: the icons go at the header line's right end by themselves)
-  setTimeout(function () { if (!bub.parentNode && head && !phone) { bub.style.right = '0'; yoBtn.style.right = '26px'; cartBtn.style.right = '52px'; head.appendChild(bub); head.appendChild(yoBtn); head.appendChild(cartBtn); } }, 3000);
+  setTimeout(function () { if (!bub.parentNode && head && !phone) { bub.style.right = '0'; yoBtn.style.right = '26px'; cartBtn.style.right = '52px'; head.appendChild(bub); head.appendChild(yoBtn); if (!touch) head.appendChild(cartBtn); } }, 3000);
 
   /* ---------- the music player: moved into its box; the note (js/music.js's) opens and closes it ---------- */
   var musicDone = false;
@@ -665,7 +709,7 @@
   // second while they slide behind it; the first placing on a page just puts it there
   var cartAtTop = null;
   function cartPlace(full) {
-    if (!secCart || cartAtTop === full) return;
+    if (!secCart || secCart.pc || cartAtTop === full) return;
     var first = cartAtTop === null; cartAtTop = full;
     var shown = [].slice.call(col.children).filter(function (e) { return !e.hidden && e.offsetHeight; });
     var was = shown.map(function (e) { return e.getBoundingClientRect().top; });
@@ -686,10 +730,14 @@
     cartBtn.querySelector('.n').textContent = n ? String(n) : '';
     cartPlace(n > 0);
     if (!secCart || !secCart.open) return;
-    if (!cartBody) { secCart.body.appendChild(el('div', 'arc-h', 'Cart')); cartBody = el('div', 'arc-cartbox'); secCart.body.appendChild(cartBody); }
+    if (!cartBody) { if (!secCart.pc) secCart.body.appendChild(el('div', 'arc-h', 'Cart')); cartBody = el('div', 'arc-cartbox'); secCart.body.appendChild(cartBody); }
+    var wasAt = secCart.pc && cartBody.querySelector('.pc-list'), scr = wasAt ? wasAt.scrollTop : 0;
     cartBody.innerHTML = '';
-    if (!c.length) { cartBody.appendChild(el('p', 'arc-cnote', 'Your cart is empty.')); var a = el('a', 'arc-cname', 'Visit the Store'); a.href = 'SHOP.html'; a.style.display = 'inline-block'; cartBody.appendChild(a); return; }   // (the link's highlight just its words)
-    if (!prods) { cartBody.appendChild(el('p', 'arc-cnote', failed ? 'The store couldn’t be reached.' : 'Loading…')); if (!failed) loadProds(); return; }
+    // (the touch panel: everything goes in its scrolling list, then the totals part under it)
+    var cartBox = cartBody, foot = cartBody;
+    if (secCart.pc) { cartBox = el('div', 'pc-list'); cartBody.appendChild(cartBox); foot = cartBox; }
+    if (!c.length) { cartBox.appendChild(el('p', 'arc-cnote', 'Your cart is empty.')); var a = el('a', 'arc-cname', 'Visit the Store'); a.href = 'SHOP.html'; a.style.display = 'inline-block'; cartBox.appendChild(a); return; }   // (the link's highlight just its words)
+    if (!prods) { cartBox.appendChild(el('p', 'arc-cnote', failed ? 'The store couldn’t be reached.' : 'Loading…')); if (!failed) loadProds(); return; }
     loadProds();   // (fresh prices and stock, now and then)
     var total = 0;
     // group buys (the user, 2026-12-22): a cart holds normal items or one group buy, never both. (A group buy item: its
@@ -699,7 +747,7 @@
     var gbP = isGb ? prods.filter(function (x) { return x.slug === gbs[0].slug; })[0] : null, gbN = gbs.reduce(function (t, x) { return t + x.qty; }, 0);
     var msg = mixed ? 'Group buys can’t share a cart with other items. Finish or clear your cart first.' : cartMsgText;
     if (msg) {
-      var mp = el('p', 'arc-cmsg', msg); cartBody.appendChild(mp);
+      var mp = el('p', 'arc-cmsg', msg); cartBox.appendChild(mp);
       var clr = el('button', 'arc-link arc-cclr', 'Clear cart'); clr.type = 'button'; clr.onclick = function () { cartMsgText = ''; cartSave([]); }; mp.appendChild(document.createTextNode(' ')); mp.appendChild(clr);
     }
     c.forEach(function (it, idx) {
@@ -717,7 +765,7 @@
       var l1 = el('div', 'arc-cl1'), nm = el(p ? 'a' : 'span', 'arc-cname', p ? p.name : it.slug); if (p) nm.href = 'product.html?p=' + encodeURIComponent(p.slug);
       l1.appendChild(nm);
       var l2 = el('div', 'arc-cl2');
-      l2.appendChild(gone ? el('span', 'arc-cout', 'No longer available') : out ? el('span', 'arc-cout', shut ? (g.state === 'full' ? 'Group buy full' : 'Group buy ended') : 'Sold out') : el('span', 'arc-copt', o ? o.name : ''));
+      l2.appendChild(gone ? el('span', 'arc-cout', 'No longer available') : out ? el('span', 'arc-cout', p.unavailable ? 'Unavailable' : shut ? (g.state === 'full' ? 'Group buy full' : 'Group buy ended') : 'Sold out') : el('span', 'arc-copt', o ? o.name : ''));
       function step(d) { var cc = cartItems(); if (!cc[idx]) return; cc[idx].qty = Math.min(99, cc[idx].qty + d); if (cc[idx].qty < 1) cc.splice(idx, 1); cartSave(cc); }
       if (!gone && !out) {
         var mi = el('button', 'arc-pm', '−'), pl = el('button', 'arc-pm', '+'); mi.type = pl.type = 'button'; mi.setAttribute('aria-label', 'One fewer'); pl.setAttribute('aria-label', 'One more');
@@ -730,23 +778,24 @@
       row.appendChild(l1); row.appendChild(l2);
       var wait = flashUntil - Date.now();   // (lit for a moment, then fading; still lit if the box is redrawn meanwhile)
       if (flashKey === it.slug + '|' + (it.opt || 0) && wait > 0) { row.classList.add('flash'); setTimeout(function () { row.classList.remove('flash'); }, wait); }
-      cartBody.appendChild(row);
+      cartBox.appendChild(row);
     });
+    if (secCart.pc) { cartBox.scrollTop = scr; foot = el('div', 'pc-foot'); cartBody.appendChild(foot); }
     // where it's shipping to (one flat fee an order; the store's server sets the real fee and only takes addresses there),
     // the subtotal, shipping and total, and Checkout (the returns line is on Stripe's page, by the Pay button)
     var region = shipTo(), shipRow = el('label', 'arc-cship'); shipRow.appendChild(el('span', '', 'Ship to'));
     var sel = el('select', 'arc-csel');
     Object.keys(SHIP).forEach(function (k) { var o = el('option', '', SHIP[k][0] + ' $' + SHIP[k][1] / 100); o.value = k; sel.appendChild(o); });
     sel.value = region; sel.onchange = function () { try { localStorage.setItem('storeShipTo', sel.value); } catch (e) {} cartDraw(); };
-    shipRow.appendChild(sel); cartBody.appendChild(shipRow);
-    function row(a, b, big) { var r = el('div', big ? 'arc-csub' : 'arc-cline'); r.appendChild(el('span', '', a)); r.appendChild(el('span', '', b)); cartBody.appendChild(r); }
+    shipRow.appendChild(sel); foot.appendChild(shipRow);
+    function row(a, b, big) { var r = el('div', big ? 'arc-csub' : 'arc-cline'); r.appendChild(el('span', '', a)); r.appendChild(el('span', '', b)); foot.appendChild(r); }
     row('Subtotal', money(total)); row('Shipping', money(SHIP[region][1])); row('Total', money(total + SHIP[region][1]) + ' USD', true);
     var blocked = mixed || c.some(function (it) { var p = prods.filter(function (x) { return x.slug === it.slug; })[0], o = p && it.opt ? p.options.filter(function (x) { return x.id === it.opt; })[0] : null; return !p || (it.opt && !o) || (!it.opt && p.options.length) || (p.groupBuy ? p.groupBuy.state !== 'open' : o ? o.soldOut : p.soldOut); });
     var join = isGb && !mixed;
     var go = el('button', 'arc-cgo', checkingOut ? 'Opening the payment page…' : join ? 'Join group buy' : 'Checkout'); go.type = 'button'; go.disabled = blocked || checkingOut || total <= 0;
-    go.onclick = join ? joinGroupBuy : checkout; cartBody.appendChild(go);
-    if (join) cartBody.appendChild(el('p', 'arc-cnote arc-cgbnote', 'Your card is only charged if the goal is met after the group buy ends.'   /* (the user's wording, 2026-12-22) */));
-    var err = el('p', 'arc-cerr', mixed ? '' : blocked ? (isGb ? 'This group buy is closed. Remove it to shop.' : 'Remove what’s sold out or gone first.') : checkoutErr); cartBody.appendChild(err);
+    go.onclick = join ? joinGroupBuy : function () { checkout(); }; foot.appendChild(go);
+    if (join) foot.appendChild(el('p', 'arc-cnote arc-cgbnote', 'Your card is only charged if the goal is met after the group buy ends.'   /* (the user's wording, 2026-12-22) */));
+    var err = el('p', 'arc-cerr', mixed ? '' : blocked ? (isGb ? 'This group buy is closed. Remove it to shop.' : 'Remove what’s sold out or unavailable first.') : checkoutErr); foot.appendChild(err);
   }
   // Checkout: the cart and where it's going to the store's server, which checks it all and answers with Stripe's page
   var SHIP = { us: ['United States', 700], ca: ['Canada', 1500], intl: ['Everywhere else', 2000] }, checkingOut = false, checkoutErr = '', cartMsgText = '';
@@ -763,14 +812,24 @@
       .then(function (o) { if (o.url) { location.href = o.url; return; } checkingOut = false; checkoutErr = o.err || 'Checkout didn’t work. Please try again.'; prodsAt = 0; cartDraw(); })
       .catch(function () { checkingOut = false; checkoutErr = 'Couldn’t reach the store. Please try again.'; cartDraw(); });
   }
+  // back from Stripe's page with the browser's own Back: the page as it was left, so its button works again
+  window.addEventListener('pageshow', function (e) { if (e.persisted && checkingOut) { checkingOut = false; cartDraw(); } });
   function cartOpen(on, quick) {
     if (!secCart) return;
+    if (secCart.pc) {
+      if (secCart.open === on) { cartDraw(); return; }
+      secCart.open = on; secCart.el.hidden = !on; document.documentElement.classList.toggle('pc-open', on);
+      cartDraw(); (on ? secCart.el.querySelector('.pc-x') : cartBtn).focus({ preventScroll: true });
+      return;
+    }
     if (on) { var was = secCart.open; secCart.open = true; cartDraw(); secCart.open = was; }   // (filled before it grows, so it grows to its height)
     show(secCart, on, quick); cartBtn.classList.toggle('on', on);
     try { localStorage.setItem('storeCartOpen', on ? '1' : '0'); } catch (e) {}
     cartDraw();
   }
   S.cartOpen = function (on) { cartOpen(on !== false); };
+  // (js/store.js: on a touch screen an item added just makes the icon's number jump; the cart opens from the icon)
+  if (touch) S.cartBump = function () { cartBtn.classList.remove('bump'); void cartBtn.offsetWidth; cartBtn.classList.add('bump'); };
   S.cartRefresh = function () { prodsAt = 0; cartDraw(); };
   var flashKey = '', flashUntil = 0;
   S.cartFlash = function (slug, opt) { flashKey = slug + '|' + (opt || 0); flashUntil = Date.now() + 700; cartDraw(); };
@@ -783,7 +842,8 @@
   var keepColl = (function () { try { var k = localStorage.getItem('zipCollOpen'); return k === '1' || (k === null && (arcade() || /(^|\/)zip\.html$/i.test(location.pathname))); } catch (e) { return false; } })();
   if (secColl && keepColl) collOpen(true, true);
   var keepCart = (function () { try { return localStorage.getItem('storeCartOpen') === '1'; } catch (e) { return false; } })();
-  if (secCart && keepCart) cartOpen(true, true); else cartDraw();
+  if (secCart && keepCart && !touch) cartOpen(true, true); else cartDraw();
+  if (phone && !arcade()) return;   // (a phone's other pages: the cart only, no lobby or chat)
   chatOpen(keepChat, true);
   drawLobby(); drawLog();
   connect();

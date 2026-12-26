@@ -12,7 +12,7 @@
 (function () {
   'use strict';
   var LIFE = window.DRQlife;   // (js/life.js: whatever this starts through it stops when the page is left)
-  var CLOSED = true;
+  var CLOSED = false;   // (open to everyone since 2026-12-26, the launch; true closes the games again, in all four files)
   var OPEN = !CLOSED || location.protocol === 'file:' || (function () { try { return localStorage.getItem('zipDev') === '1'; } catch (e) { return false; } })();
   var phone = document.documentElement.classList.contains('m');
   var scrs = [].slice.call(document.querySelectorAll('.arc-scr')), lbs = [].slice.call(document.querySelectorAll('.arc-lb'));
@@ -61,6 +61,7 @@
   var tabs = document.createElement('div'); tabs.className = 'arc-tabs'; tabs.setAttribute('role', 'tablist');
   Object.keys(GAMES).forEach(function (g) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'arc-tab'; b.textContent = GAMES[g]; b.setAttribute('data-g', g); b.setAttribute('role', 'tab');
+    if (phone) b.innerHTML = GAMES[g].replace(' ', '<br>');   // (two short lines, so all four fit across a phone)
     b.addEventListener('click', function () { pickTab(g); });
     tabs.appendChild(b);
   });
@@ -86,6 +87,7 @@
     document.documentElement.classList.add('arc-ready');
     scrs.concat(lbs).forEach(function (el) { el.classList.toggle('arc-off', el.getAttribute('data-g') !== g); });
     [].forEach.call(tabs.children, function (b) { var on = b.getAttribute('data-g') === g; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    if (phone && lbBox) lbBox.style.display = g === 'lab' ? 'none' : 'block';   // (on phones the Laboratory's words are all in the one box)
     if (window.ZIP_PAUSE) window.ZIP_PAUSE.set('tab', g !== 'zip');
     if (A.onTab) A.onTab(g);
     if (window.DRQlobby) window.DRQlobby.mark();   // (the "!": on the Buddha tab, or, once it's open, in its game)

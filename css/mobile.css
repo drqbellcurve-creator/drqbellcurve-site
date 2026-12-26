@@ -49,8 +49,7 @@ html.m .m-oneline { line-height: 1.15em !important; text-wrap: balance; }
 html.m .zipm { position: relative; color: rgb(255, 229, 41); font-family: Georgia, serif; font-weight: bold; text-align: center; padding: 4px 2px 0; }
 html.m .zipm-visit { font-size: 20px; line-height: 1.35; margin: 4px 0 0; }
 /* the ZIP logo: twice its old size, on its own line, the same gap above (to the text) and below (to the board) */
-html.m .zipm-logo { display: block; height: 3.4em; width: auto; max-width: 100%; margin: 18px auto 22px; }
-html.m .zipm-visit + h3 { margin-top: 0; }
+html.m .zipm-logo { display: block; height: 3.4em; width: auto; max-width: 100%; margin: 14px auto 12px; }
 html.m .zipm h3 { font-size: 17px; margin: 14px 0 6px; letter-spacing: .02em; }
 html.m .zipm-list { list-style: none; margin: 0 auto; padding: 0; max-width: 320px; font-size: 17px; text-align: left; }
 html.m .zipm-list li { display: flex; gap: 8px; padding: 3px 4px; border-bottom: 1px solid rgba(255, 229, 41, .18); }
@@ -90,5 +89,29 @@ html.m [id="Welcome.head.173472888726"] { padding-top: 7px !important; padding-b
    then the loser's, smaller and dimmer, each with the games won; the victory lap note small at the end */
 html.m .b1m-matches li { display: block; }
 html.m .b1m-w, html.m .b1m-l { display: flex; gap: 8px; }
-html.m .b1m-l { font-size: 14px; color: rgba(255, 229, 41, .62); }
-html.m .b1m-lap { font-size: 13px; line-height: 1.35; margin: 10px 8px 0; color: rgba(255, 229, 41, .62); }
+html.m .b1m-l { font-size: 14px; }
+html.m .zipm-dim { color: rgba(255, 229, 41, .62); }
+html.m .b1m-lap { font-size: 13px; line-height: 1.35; margin: 10px 8px 0; }
+/* the games page's two boxes (the user, 2026-12-25): a card fills its box, with room at the foot */
+html.m .arc-scr .zipm, html.m .arc-lb .zipm { line-height: 1.4; padding: 6px 8px 14px; }
+html.m .arc-lb { line-height: normal; }
+/* the file tabs: two short lines each, sharing the box's width, big enough to tap, with the CRT's glow */
+html.m .arc-tabs { margin-left: 0; margin-right: 0; gap: 4px; align-items: flex-end; }
+html.m .arc-tab { flex: 1 1 auto; min-height: 44px; padding: 4px 3px; font-size: 12px; line-height: 1.2; letter-spacing: 0; touch-action: manipulation;
+  text-shadow: -1px 0 rgba(255, 40, 20, .35), 1px 0 rgba(60, 170, 255, .3), 0 0 6px rgba(255, 229, 41, .55); }
+html.m .arc-tab.on { min-height: 50px; }
+html.m .arc-tab:hover { color: var(--yellow); background: var(--blue); }
+/* the Trick Library: the trick in a tall box (js/arcade-show.js), its credits under it */
+html.m .arc-show { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+html.m .zipm.zipm-lib { padding: 0; }
+html.m .arc-pick { left: 6px; right: 6px; top: 4px; z-index: 5; pointer-events: none; }
+html.m .arc-pick > button, html.m .arc-pick ul { pointer-events: auto; }
+html.m .arc-pick > button { padding: 9px 6px; touch-action: manipulation; }
+html.m .arc-pick ul { width: max-content; max-width: 100%; max-height: 62vh; overflow-y: auto; border: 2px solid var(--red); box-sizing: border-box; }
+html.m .arc-pick li button { padding: 9px 10px; touch-action: manipulation; }
+html.m .zipm-card p { font-size: 16px; margin: 0 0 4px; }
+html.m .zipm-card h3 { font-size: 20px; margin: 6px 0 8px; }
+/* the Trick Laboratory's words */
+html.m .zipm-lab { padding: 26px 14px 30px !important; }
+html.m .zipm-lab p { font-size: 20px; line-height: 1.4; margin: 0; text-wrap: balance; }
+html.m .zipm-lab p + p { margin-top: 20px; }

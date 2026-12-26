@@ -7,7 +7,7 @@
   'use strict';
   var desk = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (!desk || !window.fetch || window.DRQlobby) return;
-  var CLOSED = true;
+  var CLOSED = false;   // (open since 2026-12-26: see js/arcade.js)
   var OPEN = !CLOSED || location.protocol === 'file:' || (function () { try { return localStorage.getItem('zipDev') === '1'; } catch (e) { return false; } })();
   if (!OPEN) { window.DRQlobby = { mark: function () {} }; return; }
   var URL_ = (window.B1V1_SERVER || 'wss://buddha-1v1.tyler-vno.workers.dev/ws').replace(/^ws/, 'http').replace(/\/ws$/, '/status'), POLL = 30, polled = [];

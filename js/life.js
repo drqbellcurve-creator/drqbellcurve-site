@@ -11,7 +11,7 @@
   var over = false, offs = [], ends = [], held = [], timers = {}, frames = {};
   // (swapped in: the browser's own DOMContentLoaded and load are long past, so those wait for begin(), once every script has run)
   var swapped = document.readyState === 'complete' && !!window.DRQswapping;
-  var GLOBALS = ['ARCADE', 'ARCADE_SHOW', 'B1V1', 'TRICK_LAB', 'TRICK_LAB_LASTVIDEO', 'TRICK_PLAYER', 'ZIP_COLL', 'ZIP_PAUSE', 'ZIP_RANCID', 'ZIP_TRICK', 'ZIP_YOYO', 'ZIP_YUUKI'];
+  var GLOBALS = ['ARCADE', 'ARCADE_SHOW', 'B1V1', 'TRICK_LAB', 'TRICK_LAB_LASTVIDEO', 'TRICK_PLAYER', 'ZIP_COLL', 'ZIP_PAUSE', 'ZIP_PHONE', 'ZIP_RANCID', 'ZIP_TRICK', 'ZIP_YOYO', 'ZIP_YUUKI'];
   var CLASSES = ['arc-ready', 'arc-lab-on', 'zip-big-open', 'zip-coll-out'];
   function safe(f) { try { f(); } catch (e) { if (window.console) console.error(e); } }
   var L = window.DRQlife = {
