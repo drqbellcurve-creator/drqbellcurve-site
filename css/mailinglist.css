@@ -59,6 +59,5 @@
 .entry .mailing-list .ml-text p.ml-dear { -webkit-text-stroke: 0.5px currentColor; }
 /* more room between the letter and the signature */
 .entry .mailing-list .ml-text .ml-sign { margin-top: 14px; }
-/* the Store page's (the user, 2026-12-26): a small title above the box, and only the email line in it */
-.store-mail { margin: 26px 0 6px; font-size: 17px; }
-.mailing-list[data-plain] .ml-form { padding: 4px 0; }
+/* the Store page's (the user, 2026-12-26): the Contact page's box, with only the email line under its title */
+.mailing-list[data-plain] .ml-form { padding: 10px 0 0; }
