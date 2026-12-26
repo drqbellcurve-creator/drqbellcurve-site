@@ -61,3 +61,4 @@
 .entry .mailing-list .ml-text .ml-sign { margin-top: 14px; }
 /* the Store page's (the user, 2026-12-26): the Contact page's box, with only the email line under its title */
 .mailing-list[data-plain] .ml-form { padding: 10px 0 0; }
+.entry.notifybox .top .t { font-weight: normal; }   /* (its title not bold: the user) */
