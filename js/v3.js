@@ -48,6 +48,17 @@
   // YQ-YQs specs: three to a line; one font size for both lines, as large as lets the longer line fill the box
   function fitSpecs() {
     [].forEach.call(document.querySelectorAll('.specfit'), function (box) {
+      // phones: three to a line, the last two on their own line at the left (the user, 2026-12-26); computers: four
+      var per = matchMedia('(max-width: 760px) and (pointer: coarse), (max-width: 760px) and (hover: none)').matches ? 3 : 4;
+      var bits = [].slice.call(box.querySelectorAll('.ln span')), row;
+      if (box.querySelector('.ln').children.length !== per) {
+        box.textContent = '';
+        bits.forEach(function (b, i) {
+          if (i % per === 0) { row = document.createElement('p'); row.className = 'ln'; box.appendChild(row); }
+          row.appendChild(b);
+        });
+        if (bits.length % per) row.className = 'ln short';
+      }
       var lines = box.querySelectorAll('.ln'), w = box.clientWidth, lo = 6, hi = 40;
       if (!w) return;
       for (var k = 0; k < 18; k++) {
