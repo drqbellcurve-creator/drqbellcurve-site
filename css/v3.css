@@ -630,3 +630,9 @@ footer a.copyleft:hover, footer a.copyleft:focus-visible { background: var(--sti
 .entry.emptybox { min-height: 460px; box-sizing: border-box; }
 /* YQ-YQs specs on phones: the last line's two keep to the left (js/v3.js puts them three to a line) */
 .entry.yqspec .specfit .ln.short { justify-content: flex-start; }
+/* Home's announcements: one box, three short paragraphs, the ZIP logo right under the first (the user, 2026-12-26) */
+.entry .annlist > p { margin: 0 0 12px; }
+.entry .annlist > p:last-child { margin-bottom: 0; }
+.entry .annlist > p:first-child { margin-bottom: 0; }
+.entry .annlist .nb { white-space: nowrap; }
+.entry .annlist .anngames { padding-left: 0; }
