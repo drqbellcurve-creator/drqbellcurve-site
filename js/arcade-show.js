@@ -32,7 +32,8 @@
 
   /* ---------- the characters ---------- */
   function ready(i) { return !!(i && i.complete && i.naturalWidth > 0); }
-  function img(src) { var i = new Image(); i.onload = function () { shows.forEach(draw); }; if (PH) later.push([i, src]); else i.src = src; return i; }
+  function img(src) { var i = new Image(); i.onload = function () { shows.forEach(draw); if (still) still(); }; if (PH) later.push([i, src]); else i.src = src; return i; }
+  var still = null;   // (phones: draws the Trick Laboratory's picture, below)
   var later = [];   // (on a phone the pictures are fetched when the tab is first opened)
   function fetchPics() { later.splice(0).forEach(function (a) { a[0].src = a[1]; }); }
   var CHARS = {
@@ -370,7 +371,7 @@
     var slk = !!TRICKS[sh.kind].slack;   // (a slack trick on a fitted character: its loose string keeps its shape)
     strings(g, c, sc.back, k, sc.yo, slk);
     // the yoyo (the one picked when it was thrown; at rest, the one picked now), its shape kept, a shimmy as it spins
-    var im = yoyoPic(sh.run ? sh.yoyo : yoyoName());
+    var im = sh.pic || yoyoPic(sh.run ? sh.yoyo : yoyoName());
     if (ready(im)) {
       var w = SPRITE.w * c.yoScale, h = SPRITE.h * c.yoScale, y = c.map(sc.yo);
       if (im !== red) { var kk = Math.min(w / im.naturalWidth, h / im.naturalHeight) * 1.05; w = im.naturalWidth * kk; h = im.naturalHeight * kk; }
@@ -400,7 +401,7 @@
   function frame(ts) {
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0; last = ts;
     var tab = window.ARCADE && window.ARCADE.tab;
-    if (tab === TAB && later.length) fetchPics();
+    if ((tab === TAB || (PH && tab === 'lab')) && later.length) fetchPics();
     shows.forEach(function (sh) { if (tab === TAB) { step(sh, dt); draw(sh); } else { if (sh.run) sh.run = null; if (big) setBig(sh, false); } });
     LIFE.frame(frame);
   }
@@ -476,9 +477,19 @@
     shows.forEach(function (sh) { var z = document.createElement('div'); z.className = 'zipm zipm-lib'; z.setAttribute('data-m-flow', ''); sh.cv.parentNode.insertBefore(z, sh.cv); z.appendChild(sh.cv); sh.cv.width = W; sh.cv.height = H; });
     var labBox = document.querySelector('.arc-scr[data-g="lab"]');
     if (labBox) {
-      labBox.innerHTML = '<div class="zipm zipm-lab" data-m-flow><div class="zipm-crt" style="filter: none"><p>Animate your own yo-yo trick, frame by frame, and submit it to the Trick Library.</p>' +
+      labBox.innerHTML = '<div class="zipm zipm-lab" data-m-flow><div class="zipm-crt" style="filter: none"><h3>Animate your own trick frame by frame</h3>' +
+        '<canvas class="zipm-still" role="img" aria-label="Bubble Mode holding the Renegade yo-yo in a trapeze"></canvas><p>Animate your own yo-yo trick, frame by frame, and submit it to the Trick Library.</p>' +
         '<p>Visit the Dr. Q site on your desktop to start animating.</p></div><canvas class="zipm-txt" aria-hidden="true"></canvas></div>';
-      PHONE.crt(labBox.firstChild);
+      var labCrt = PHONE.crt(labBox.firstChild), sc = labBox.querySelector('.zipm-still'), ren = img('assets/renegade-yoyo.png');
+      // Bubble Mode, whole, with the Renegade resting in a trapeze: the Trick Library's own drawing, sharp and still
+      still = function () {
+        var c = CHARS.bubblefull, I = INK.bubblefull, a = c.place({ x: I.x0, y: I.y0 }), b = c.place({ x: I.x1, y: I.y1 }), pad = 6, k = 2.2;
+        sc.width = Math.round((b.x - a.x + 2 * pad) * k); sc.height = Math.round((b.y - a.y + 2 * pad) * k);
+        var g = sc.getContext('2d'); g.imageSmoothingQuality = 'high'; g.translate((pad - a.x) * k, (pad - a.y) * k);
+        if (ready(c.pic) && ready(ren)) drawTrick({ kind: 'rancidbubble', run: null, pic: ren }, g, k, c);
+        labCrt();
+      };
+      still();
     }
   }
   shows.forEach(function (sh) {

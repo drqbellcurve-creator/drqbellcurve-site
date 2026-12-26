@@ -25,6 +25,7 @@
   var GAMES = { zip: 'ZIP', buddha: 'BUDDHA 1v1', library: 'TRICK LIBRARY', lab: 'TRICK LABORATORY' };
   // the page header's line under the title, for each tab (the user, 2026-12-21)
   var SUBS = { zip: 'Play to unlock the YQYQ Collection', buddha: 'Join a live game in the lobby', library: 'Browse the library', lab: 'Animate a yo-yo trick and submit it to the Trick Library' };
+  if (phone) SUBS.buddha = 'Live leaderboard';   // (phones have no lobby)
   var GAME_NAMES = { buddha: 'Buddha 1v1' };   // (in the lobby and chat)
   var YEL = 'rgb(255, 229, 41)', RED = 'rgb(242, 32, 15)';
   var A = window.ARCADE = { tab: 'zip', send: function (m) { send(m); }, queue: function (g, n, y) { queueUp(g, n, y); }, queueList: function () { return side() ? side().queueList() : []; } };
@@ -66,6 +67,14 @@
     tabs.appendChild(b);
   });
   gameBox.parentNode.insertBefore(tabs, gameBox);
+  // phones: every tab the same height and lettering; the lettering comes down a touch, for all four alike, if a phone's
+  // own fonts are too wide for them
+  function fitTabs() {
+    if (!phone) return;
+    for (var s = 12.5; s >= 8; s -= 0.25) { tabs.style.setProperty('--ts', s + 'px'); if (tabs.scrollWidth <= tabs.clientWidth) break; }
+  }
+  fitTabs(); LIFE.on(window, 'resize', fitTabs); LIFE.on(window, 'load', fitTabs);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTabs);
   function tabBorder() { tabs.style.setProperty('--bw', getComputedStyle(gameBox).borderTopWidth || '2px'); }
   tabBorder(); LIFE.on(window, 'resize', tabBorder);
   function pickTab(g, first) {

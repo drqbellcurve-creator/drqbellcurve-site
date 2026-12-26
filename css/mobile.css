@@ -95,11 +95,15 @@ html.m .b1m-lap { font-size: 13px; line-height: 1.35; margin: 10px 8px 0; }
 /* the games page's two boxes (the user, 2026-12-25): a card fills its box, with room at the foot */
 html.m .arc-scr .zipm, html.m .arc-lb .zipm { line-height: 1.4; padding: 6px 8px 14px; }
 html.m .arc-lb { line-height: normal; }
-/* the file tabs: two short lines each, sharing the box's width, big enough to tap, with the CRT's glow */
-html.m .arc-tabs { margin-left: 0; margin-right: 0; gap: 4px; align-items: flex-end; }
-html.m .arc-tab { flex: 1 1 auto; min-height: 44px; padding: 4px 3px; font-size: 12px; line-height: 1.2; letter-spacing: 0; touch-action: manipulation;
+/* the file tabs (the user, 2026-12-26): all four the same height and lettering (--ts: js/arcade.js), wide enough for their
+   words. The line along the top of the game box is the tabs' own, not the box's: each closed tab and each gap carries its
+   piece of it, and the chosen tab has none, so it always opens straight into the box, whatever the phone rounds */
+html.m.arc-ready .arc-tabs + .entry.frame { border-top-width: 0; margin-top: 0; }
+html.m .arc-tabs { margin: 0; padding: 0 8px; gap: 5px; align-items: stretch; background: linear-gradient(var(--red), var(--red)) left bottom / 100% 4px no-repeat; }
+html.m .arc-tab, html.m .arc-tab.on { -webkit-appearance: none; appearance: none; flex: 1 1 auto; box-sizing: border-box; height: 52px; margin: 0; padding: 0 5px; border: 3px solid var(--red); border-bottom: 4px solid var(--red);
+  font-size: var(--ts, 12px); line-height: 1.25; letter-spacing: 0; text-align: center; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   text-shadow: -1px 0 rgba(255, 40, 20, .35), 1px 0 rgba(60, 170, 255, .3), 0 0 6px rgba(255, 229, 41, .55); }
-html.m .arc-tab.on { min-height: 50px; }
+html.m .arc-tab.on { border-bottom: 0; padding-bottom: 4px; }
 html.m .arc-tab:hover { color: var(--yellow); background: var(--blue); }
 /* the Trick Library: the trick in a tall box (js/arcade-show.js), its credits under it */
 html.m .arc-show { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -111,7 +115,8 @@ html.m .arc-pick ul { width: max-content; max-width: 100%; max-height: 62vh; ove
 html.m .arc-pick li button { padding: 9px 10px; touch-action: manipulation; }
 html.m .zipm-card p { font-size: 16px; margin: 0 0 4px; }
 html.m .zipm-card h3 { font-size: 20px; margin: 6px 0 8px; }
-/* the Trick Laboratory's words */
-html.m .zipm-lab { padding: 26px 14px 30px !important; }
-html.m .zipm-lab p { font-size: 20px; line-height: 1.4; margin: 0; text-wrap: balance; }
-html.m .zipm-lab p + p { margin-top: 20px; }
+/* the Trick Laboratory: the title, Bubble Mode standing still with the Renegade (drawn by js/arcade-show.js), the words */
+html.m .zipm-lab { padding: 14px 14px 26px !important; }
+html.m .zipm-lab h3 { font-size: 21px; line-height: 1.3; margin: 4px 0 12px; text-wrap: balance; }
+html.m .zipm-lab p { font-size: 18px; line-height: 1.4; margin: 14px 0 0; text-wrap: balance; }
+html.m .zipm-still { display: block; width: 54%; max-width: 220px; margin: 0 auto; height: auto; }

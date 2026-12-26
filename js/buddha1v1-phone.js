@@ -1,7 +1,7 @@
 /* Buddha's Revenge 1v1 on phones (the page's html.m, as on ZIP's page): the game needs arrow keys, so its two boxes show
    ZIP's style of CRT card instead (the user, 2026-12-25). The game's box: the Buddha 1v1 logo, where to play it, and the
    yellow Buddha, who now and then zips his yellow yoyo up to the logo and back. The box under it: the all-time top 10 and
-   the recent matches from the game's server. The CRT text and the yoyo are js/zip-game.js's (window.ZIP_PHONE). */
+   the 7 latest matches from the game's server. The CRT text and the yoyo are js/zip-game.js's (window.ZIP_PHONE). */
 (function () {
   'use strict';
   var P = window.ZIP_PHONE, LIFE = window.DRQlife;
@@ -42,7 +42,7 @@
     }
     // each match: the winner, then the loser, each with the games they won
     rec.innerHTML = '';
-    var ms = (data && (data.recent || data.today)) || [];
+    var ms = ((data && (data.recent || data.today)) || []).slice(0, 7);   // (the user: the latest 7)
     if (!ms.length) { var e = document.createElement('li'); e.appendChild(span('zipm-name', data ? 'No matches yet' : '—')); rec.appendChild(e); }
     ms.forEach(function (m) {
       var li = document.createElement('li');

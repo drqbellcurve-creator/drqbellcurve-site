@@ -130,8 +130,8 @@
     // the cart over the whole screen: the title and ✕, the items scrolling, the totals and Checkout always in sight
     'html.has-cart .page{position:relative;padding-top:44px}' +
     '.pc-btn{position:absolute;top:0;right:0;z-index:40;width:52px;height:48px;padding:0;margin:0;display:grid;place-items:center;color:var(--yellow);background:transparent;border:0;border-radius:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
-    '.pc-btn svg{width:26px;height:26px;display:block}' +
-    '.pc-btn .n{position:absolute;top:4px;right:5px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--red);color:#fff;font:bold 12px/18px Georgia,serif;text-align:center;box-shadow:0 0 0 2px var(--blue)}.pc-btn .n:empty{display:none}' +
+    '.pc-btn svg{width:23px;height:23px;display:block}' +
+    '.pc-btn .n{position:absolute;top:5px;right:5px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--red);color:#fff;font:bold 11px/16px Georgia,serif;text-align:center;box-shadow:0 0 0 2px var(--blue)}.pc-btn .n:empty{display:none}' +
     '.pc-btn.bump .n{animation:pc-bump .45s ease}@keyframes pc-bump{40%{transform:scale(1.55)}}' +
     'html.pc-open,html.pc-open body{overflow:hidden}' +
     '.pc{position:fixed;inset:0;z-index:1500;display:flex;flex-direction:column;background:var(--blue);color:#fff;font:17px/1.35 "Times New Roman",Times,serif;overscroll-behavior:contain}.pc[hidden]{display:none}' +
@@ -242,8 +242,7 @@
     if (getComputedStyle(head).position === 'static') head.style.position = 'relative';
     if (col.parentNode !== head) head.appendChild(col);
   }
-  if (phone && arcade()) { var lbp = document.querySelector('.lbbox') || document.querySelector('main .entry'); if (lbp) lbp.parentNode.insertBefore(col, lbp.nextSibling); }
-  else if (!phone) place();
+  if (!phone) place();   // (phones: no lobby or chat anywhere, the games page included: the user, 2026-12-26)
   window.addEventListener('resize', place);
 
   /* ---------- the icons above the header line: the yoyo (collection) and the bubble (lobby & chat), beside the note ---------- */
@@ -260,6 +259,13 @@
   cartBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3.6h3.1l3.1 11.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M6.3 7h16.3l-2.4 7.4c-.2.5-.6.8-1.1.8H8.4z" fill="currentColor"/><circle cx="9.5" cy="19.5" r="2" fill="currentColor"/><circle cx="17.5" cy="19.5" r="2" fill="currentColor"/></svg><span class="n"></span>';
   cartBtn.addEventListener('click', function () { cartOpen(!(secCart && secCart.open)); });
   if (touch) {   // (its own place, at the page's top right)
+    // (the user, 2026-12-26: a thin line drawing in the manner of a serif letter: fine and heavier strokes, a small serif on
+    // the handle)
+    cartBtn.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M2.6 4.6v2.4" stroke-width="1.1"/><path d="M2.6 5.8h2.7c1.2 0 1.9.6 2.2 1.8l3.2 12.6" stroke-width="1.7"/>' +
+      '<path d="M8 9.6h20.6" stroke-width="1"/><path d="M28.6 9.6c-.7 3.6-1.7 6.300-2.800 8-.6.9-1.400 1.300-2.500 1.400l-12.900 1.200" stroke-width="1.5"/>' +
+      '<path d="M10.700 20.200c-1.700.9-1.600 3.200.6 3.200h14.500" stroke-width="1"/>' +
+      '<circle cx="13" cy="27" r="1.700" stroke-width="1.2"/><circle cx="23.400" cy="27" r="1.700" stroke-width="1.2"/></svg><span class="n"></span>';
     cartBtn.className = 'pc-btn'; document.documentElement.classList.add('has-cart');
     (document.querySelector('.page') || document.body).appendChild(cartBtn);
   }
@@ -843,7 +849,7 @@
   if (secColl && keepColl) collOpen(true, true);
   var keepCart = (function () { try { return localStorage.getItem('storeCartOpen') === '1'; } catch (e) { return false; } })();
   if (secCart && keepCart && !touch) cartOpen(true, true); else cartDraw();
-  if (phone && !arcade()) return;   // (a phone's other pages: the cart only, no lobby or chat)
+  if (phone) return;   // (phones: the cart only)
   chatOpen(keepChat, true);
   drawLobby(); drawLog();
   connect();
