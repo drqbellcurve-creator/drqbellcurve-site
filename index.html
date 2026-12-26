@@ -9,7 +9,7 @@
 <link rel="icon" href="img/favicon-32.png?v=7" type="image/png" sizes="32x32">
 <link rel="icon" href="img/favicon-16.png?v=7" type="image/png" sizes="16x16">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=7">
-<link rel="stylesheet" href="css/v3.css?v=134">
+<link rel="stylesheet" href="css/v3.css?v=135">
 <link rel="stylesheet" href="css/music.css?v=26">
 </head>
 <body><div class="page entrance blue">
@@ -28,9 +28,25 @@
     </nav>
   </div>
   <main>
-    <a class="gif" href="Welcome.html" title="Enter"><picture class="p3"><source media="(color-gamut: p3)" srcset="assets/logo-loop-p3.webp?v=4"><img class="logo-loop" src="assets/logo-loop.webp?v=4" width="640" height="480" alt="Dr. Q Bellcurve: enter"></picture></a>
+    <a class="gif" href="Welcome.html" title="Enter"><picture class="p3"><source media="(pointer: coarse) and (color-gamut: p3)" srcset="assets/logo-loop-poster-p3.webp?v=4"><source media="(pointer: coarse)" srcset="assets/logo-loop-poster.webp?v=4"><source media="(color-gamut: p3)" srcset="assets/logo-loop-p3.webp?v=4"><img class="logo-loop" src="assets/logo-loop.webp?v=4" width="640" height="480" alt="Dr. Q Bellcurve: enter"></picture></a>
   </main>
 </div>
+<script>/* touch screens: the entrance logo as a small video over its poster picture */(function () {
+  if (!window.matchMedia || !matchMedia('(pointer: coarse)').matches) return;
+  var a = document.querySelector('.entrance.blue .gif'); if (!a) return;
+  var v = document.createElement('video'), p3 = matchMedia('(color-gamut: p3)').matches;
+  v.className = 'logo-vid'; v.muted = v.defaultMuted = v.loop = v.autoplay = v.playsInline = true; v.controls = false; v.disablePictureInPicture = true; v.preload = 'auto';
+  ['muted', 'loop', 'autoplay', 'playsinline', 'webkit-playsinline'].forEach(function (n) { v.setAttribute(n, ''); });
+  v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
+  v.poster = 'assets/logo-loop-poster' + (p3 ? '-p3' : '') + '.webp?v=4';
+  v.src = 'assets/logo-loop-phone' + (p3 ? '-p3' : '') + '.mp4?v=1';
+  v.addEventListener('playing', function () { v.classList.add('on'); });
+  function play() { var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+  a.appendChild(v); play();
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) play(); });
+  window.addEventListener('pageshow', play);
+  document.addEventListener('touchstart', play, { once: true, passive: true });   /* (a phone saving power: starts at the first touch) */
+})();</script>
 <script src="js/playlist.js?v=57150"></script>
 <script src="js/music.js?v=29"></script>
 <script src="js/lobby.js?v=15"></script>

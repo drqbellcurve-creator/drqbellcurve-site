@@ -416,6 +416,11 @@ html.zip-big-open { overflow: hidden; }
    frame shows behind it (the poster; wide-colour screens get their lighter-blue copy, as they do the animation) */
 .entrance .gif img.logo-loop { aspect-ratio: 4 / 3; background: var(--blue) url("../assets/logo-loop-poster.webp?v=4") center / cover no-repeat; }
 @media (color-gamut: p3) { .entrance .gif img.logo-loop { background-image: url("../assets/logo-loop-poster-p3.webp?v=4"); } }
+/* touch screens: the logo's video, over its poster picture, unseen until it plays (its script is in index.html) */
+.entrance .gif { position: relative; }
+.logo-vid { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; }
+.logo-vid.on { opacity: 1; }
+.logo-vid::-webkit-media-controls, .logo-vid::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
 .entrance.green .gif { border-color: rgb(21, 194, 0); }
 .entrance.green .gif:hover, .entrance.green .gif:focus-visible { border-color: rgb(255, 92, 205); }
 
