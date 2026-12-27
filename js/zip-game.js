@@ -2040,10 +2040,12 @@ function drawBar(level, mark) {
   g.restore();
   barShape(); g.strokeStyle = COL.yellow; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke();
   text('POWER', BAR.cx, BAR.y + BAR.h + 30, 18, 'center');
-  // mark: how far down from the top still counts (Yuuki Slack's bars), a white line across with a notch beside it
+  // mark: how far down from the top still counts (Yuuki Slack's bars): a yellow triangle each side, just outside the bar,
+  // pointing in at that height; nothing over the bar itself (the user, 2026-12-27)
   if (mark !== undefined) {
-    var my = BAR.y + BAR.h * mark, half = (BAR.top + (BAR.bottom - BAR.top) * mark) / 2 + 10;
-    g.strokeStyle = '#ffffff'; g.lineWidth = 3; line({ x: BAR.cx - half, y: my }, { x: BAR.cx + half, y: my });
+    var my = BAR.y + BAR.h * mark, half = (BAR.top + (BAR.bottom - BAR.top) * mark) / 2 + 6;   // (the tips, clear of the bar's outline)
+    g.fillStyle = COL.yellow;
+    [-1, 1].forEach(function (d) { var x = BAR.cx + d * half; g.beginPath(); g.moveTo(x, my); g.lineTo(x + d * 16, my - 9.5); g.lineTo(x + d * 16, my + 9.5); g.closePath(); g.fill(); });
   }
 }
 function drawCombo() {
@@ -2168,7 +2170,7 @@ function drawTrick() {
     if (c.bar && c.phase === 'run') {
       drawBar(c.level, YU_NEED_AT[nd]);
       text(ESC_NAMES[nd].replace('!', '') + ' OR BETTER', BAR.cx, BAR.y - 14, 15, 'center', '#ffffff');
-      if (c.seg === 'trapeze') { tText('YUUKI SLACK!', cx, HEAD.y, HEAD.size); tText('Press ↑ above the line for every rep', cx, HEAD.y2, HEAD.size2); }
+      if (c.seg === 'trapeze') { tText('YUUKI SLACK!', cx, HEAD.y, HEAD.size); tText('Press ↑ above the arrows for every rep', cx, HEAD.y2, HEAD.size2); }
     } else if (c.stopped >= 0 && c.st < 0.6) drawBar(c.stopped, YU_NEED_AT[nd]);
     BAR.cx = bx;
   } else if (c.phase === 'run' && c.round === 1 && c.hit === 0 && !c.ann) {
@@ -2226,7 +2228,7 @@ function drawOverlay() {
   if (PRACTICE) {
     if (s.practiceWait && !s.unlock) {   // (not over an unlock announcement)
       tText(PRACTICE === 'escolar' ? 'ESCOLAR COMBO!' : PRACTICE === 'yuuki' ? 'YUUKI SLACK!' : PRACTICE === 'rancid' ? 'RANCID MILK!' : "BUDDHA'S REVENGE", cx, HEAD.y, HEAD.size);
-      tText(s.score ? 'Last run: ' + fmt(s.score) : PRACTICE === 'escolar' ? 'Stop the bar as close to the top as you can' : PRACTICE === 'yuuki' ? 'Stop each bar above its line for another rep' : PRACTICE === 'rancid' && RMODE === 'drops' ? 'Press each drop\'s arrow as its ring closes: fill the glass' : 'Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2, '#ffffff');
+      tText(s.score ? 'Last run: ' + fmt(s.score) : PRACTICE === 'escolar' ? 'Stop the bar as close to the top as you can' : PRACTICE === 'yuuki' ? 'Stop each bar above its arrows for another rep' : PRACTICE === 'rancid' && RMODE === 'drops' ? 'Press each drop\'s arrow as its ring closes: fill the glass' : 'Press each arrow as its ring closes', cx, HEAD.y2, HEAD.size2, '#ffffff');
       if (blink) tText('Press ↑ to play', cx, HEAD.y3 + 12, 28);
     }
     return;
