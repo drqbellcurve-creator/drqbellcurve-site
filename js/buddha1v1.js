@@ -482,7 +482,7 @@
     else if (m.t === 'match') {
       them.name = String(m.opp && m.opp.name || 'PLAYER').slice(0, 12); them.hitman = m.opp && m.opp.yoyo === 'hitman';
       them.yoyo = m.opp && /^[a-z0-9]{1,16}$/.test(m.opp.yoyo || '') ? m.opp.yoyo : 'red'; me.yoyo = myYoyo();
-      me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.newYoyo = ''; M.overNext = false; M.forfeit = false; M.oppGone = false; SFX.start();
+      me.wins = 0; them.wins = 0; M.game = 0; M.mode = 'matched'; M.t = 0; M.newYoyo = ''; M.overNext = false; M.forfeit = false; M.oppGone = false; M.fun = !!m.fun; SFX.start();
     }
     else if (m.t === 'game') { if (m.n === 1) { me.wins = 0; them.wins = 0; } startGame(m.n, m.seed >>> 0); }
     else if (m.t === 'ev') them.queue.push({ tt: +m.tt, key: m.key });
@@ -533,7 +533,8 @@
   }
   // (the user, 2026-12-25) a live best of 5 won (a forfeit too): the Pyro yoyo, once. It's theirs the moment the match is
   // decided; ZIP's announcement of it comes over the match's end screen
-  function winPyro() { var Z = window.ZIP_YOYO; if (Z && Z.unlock && Z.unlock('pyro', true)) M.newYoyo = 'pyro'; }
+  // (the user, 2026-12-31) not when both players are on the same connection (M.fun): that match is just for fun
+  function winPyro() { if (M.fun) return; var Z = window.ZIP_YOYO; if (Z && Z.unlock && Z.unlock('pyro', true)) M.newYoyo = 'pyro'; }
   // the arcade's messages for this game (window.ARCADE passes them on): the shared queue's, and a match's
   function arcNet(m) {
     if (m.t === 'queued') { if (M.mode === 'title' || M.mode === 'connecting' || M.mode === 'name' || M.mode === 'gone' || M.mode === 'lobby') { M.viaArc = true; M.online = true; M.solo = null; M.mode = 'lobby'; M.t = 0; M.ask = ''; } return; }
@@ -823,6 +824,7 @@
       t('No one online? Press ↓ to leave a Best of 3 instead', mid + 104, 19, 'rgba(255, 229, 41, .8)'); }
     } else if (M.mode === 'matched') {
       shade(); if (M.viaArc) t('OPPONENT FOUND', mid - 52, 30); t(me.name + '  vs  ' + them.name, mid, 44); t('Game 1 is coming up', mid + 38, 22);
+      if (M.fun) t('Same connection: just for fun', mid + 74, 20, 'rgba(255, 229, 41, .8)');
     } else if (M.mode === 'again') {
       shade(); t('Waiting for ' + them.name + dots, mid, 32); t('They need to press ↑ too   ·   ← to leave', mid + 34, 19);
     } else if (M.mode === 'gone') {
@@ -831,7 +833,8 @@
       var n = Math.ceil(3 - M.t / 0.7);
       // (a challenge: the score to beat in this game; the winner's best game counts for the leaderboard)
       msgBlock([[n > 0 ? String(n) : 'GO!', M.solo ? 84 : 64], [M.solo === 'practice' ? 'Practice' : M.solo ? 'Game ' + M.game + ' of ' + (M.of || 3) : 'Game ' + M.game, 24],
-        M.solo === 'take' && M.target ? ['To beat: Round ' + M.target[0] + '  ·  ' + fmt(M.target[1]), 18] : null]);
+        M.solo === 'take' && M.target ? ['To beat: Round ' + M.target[0] + '  ·  ' + fmt(M.target[1]), 18] : !M.solo && M.fun && M.game === 1 ? ['Same connection:', 17] : null,
+        !M.solo && M.fun && M.game === 1 ? ['just for fun', 17] : null]);
     } else if (M.mode === 'between' && M.solo === 'practice' && M.t > 0.3) {
       msgBlock([[M.msg, 34], [M.msg2, 20], ['Press ↑ to go again', 19, blink ? COL.yellow : 'rgba(255, 229, 41, .7)'], ['← to go back', 19, blink ? COL.yellow : 'rgba(255, 229, 41, .7)']]);
     } else if (M.mode === 'between' && M.t > 0.6) {
@@ -895,7 +898,8 @@
         t(mn.counted ? (mn.rank <= 10 ? '#' + mn.rank + ' on the leaderboard!' : 'On the leaderboard at #' + mn.rank) : 'It didn’t count for the leaderboard', top0 + 110, 18, mn.counted ? null : COL.red);
         drawBoardList(scores.data && scores.data.all, CW / 2, top0 + 146, 5, mn.counted ? mn.name : '', mn.score);
       }
-      if (M.oppGone && !M.forfeit) t(them.name + ' has gone', TOP + PH - 52, 18, 'rgba(255, 229, 41, .8)');
+      var foot = [M.oppGone && !M.forfeit ? them.name + ' has gone' : '', M.fun ? 'Same connection: just for fun' : ''].filter(Boolean).join('   ·   ');
+      if (foot) t(foot, TOP + PH - 52, 18, 'rgba(255, 229, 41, .8)');
       if (M.t > 1 && blink) t(M.forfeit || M.oppGone ? 'Press ← to leave' : 'Press ↑ for a rematch   ·   ← to leave', TOP + PH - 22, 22);
       if (M.newYoyo) {   // (a yoyo just won: ZIP's announcement, then the end screen)
         ctx.save(); ctx.globalAlpha = 0.92; ctx.fillStyle = COL.blue; ctx.fillRect(0, TOP, CW, PH); ctx.globalAlpha = 1;
